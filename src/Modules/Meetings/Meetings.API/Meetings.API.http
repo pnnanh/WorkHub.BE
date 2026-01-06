@@ -1,0 +1,6 @@
+@Meetings.API_HostAddress = http://localhost:5120
+
+GET {{Meetings.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
