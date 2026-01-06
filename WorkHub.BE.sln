@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.0.31903.59
+# Visual Studio Version 18
+VisualStudioVersion = 18.1.11312.151 d18.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
@@ -132,6 +132,15 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IntegrationTests", "tests\IntegrationTests\IntegrationTests.csproj", "{69C1DB55-D40C-4A97-907A-B8A5CAC4A9E9}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EndToEndTests", "tests\EndToEndTests\EndToEndTests.csproj", "{E4E79D56-AC52-4D3C-B3B2-E2C36ADE1278}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{D51A0705-0668-485F-8267-1DED370E9905}"
+	ProjectSection(SolutionItems) = preProject
+		docs\ai_backend_autocoding_guide.md = docs\ai_backend_autocoding_guide.md
+		docs\ai_backend_prompt_templates.md = docs\ai_backend_prompt_templates.md
+		docs\architecture_decisions.md = docs\architecture_decisions.md
+		docs\backend-feature-analysis.md = docs\backend-feature-analysis.md
+		docs\company_management_project_architecture.md = docs\company_management_project_architecture.md
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
