@@ -30,6 +30,7 @@
     <ProjectReference Include="..\Modules\Calendar\Calendar.API\Calendar.API.csproj" />
     <ProjectReference Include="..\Modules\Meetings\Meetings.API\Meetings.API.csproj" />
     <ProjectReference Include="..\Modules\Chat\Chat.API\Chat.API.csproj" />
+    <ProjectReference Include="..\Modules\Notifications\Notifications.API\Notifications.API.csproj" />
   </ItemGroup>
 
   <ItemGroup>

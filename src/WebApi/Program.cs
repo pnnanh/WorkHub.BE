@@ -6,6 +6,7 @@ using Infrastructure;
 using Meetings.API;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Notifications.API;
 using Organization.API;
 using Serilog;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -98,6 +99,7 @@ builder.Services.AddTasksModule(builder.Configuration);
 builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddMeetingsModule(builder.Configuration);
 builder.Services.AddChatModule(builder.Configuration);
+builder.Services.AddNotificationsModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -125,7 +127,8 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
 
-// Map SignalR Hub
+// Map SignalR Hubs
 app.MapChatHub();
+app.MapNotificationHub();
 
 app.Run();
