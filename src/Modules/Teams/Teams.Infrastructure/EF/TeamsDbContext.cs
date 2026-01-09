@@ -1,0 +1,23 @@
+using Microsoft.EntityFrameworkCore;
+using SharedKernel.Interfaces;
+using Teams.Domain.Entities;
+using TeamAggregate = Teams.Domain.Aggregates.Team;
+
+namespace Teams.Infrastructure.EF;
+
+public sealed class TeamsDbContext : DbContext, IUnitOfWork
+{
+    public DbSet<TeamAggregate> Teams => Set<TeamAggregate>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+
+    public TeamsDbContext(DbContextOptions<TeamsDbContext> options) : base(options)
+    {
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema("teams");
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(TeamsDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
+}

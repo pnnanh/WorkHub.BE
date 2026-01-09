@@ -1,4 +1,15 @@
+using System.Text;
+using Auth.API;
+using Calendar.API;
+using Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using Organization.API;
 using Serilog;
+using Swashbuckle.AspNetCore.SwaggerGen;
+using Tasks.API;
+using Teams.API;
+using Users.API;
 using WebApi.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +22,32 @@ builder.Host.UseSerilog((context, configuration) =>
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// JWT Authentication
+var jwtSettings = builder.Configuration.GetSection("Jwt");
+var secretKey = jwtSettings["SecretKey"] ?? throw new InvalidOperationException("JWT SecretKey is not configured");
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = jwtSettings["Issuer"],
+        ValidAudience = jwtSettings["Audience"],
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+        ClockSkew = TimeSpan.Zero
+    };
+});
+
+builder.Services.AddAuthorization();
 
 // Add CORS
 builder.Services.AddCors(options =>
@@ -32,9 +69,16 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 // Health Checks
 builder.Services.AddHealthChecks();
 
-// Module Registration (to be added in subsequent phases)
-// builder.Services.AddAuthModule(builder.Configuration);
-// builder.Services.AddUsersModule(builder.Configuration);
+// Infrastructure Services (includes CurrentUserService)
+builder.Services.AddInfrastructureServices();
+
+// Module Registration
+builder.Services.AddAuthModule(builder.Configuration);
+builder.Services.AddUsersModule(builder.Configuration);
+builder.Services.AddOrganizationModule(builder.Configuration);
+builder.Services.AddTeamsModule(builder.Configuration);
+builder.Services.AddTasksModule(builder.Configuration);
+builder.Services.AddCalendarModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -44,7 +88,10 @@ app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "WorkHub API V1");
+    });
 }
 
 app.UseHttpsRedirection();

@@ -1,0 +1,46 @@
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Result;
+using SharedKernel.Interfaces;
+using Teams.Domain.Aggregates;
+using Teams.Domain.Repositories;
+
+namespace Teams.Application.Commands.ArchiveTeam;
+
+internal sealed class ArchiveTeamCommandHandler : ICommandHandler<ArchiveTeamCommand, Result>
+{
+    private readonly ITeamRepository _teamRepository;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public ArchiveTeamCommandHandler(
+        ITeamRepository teamRepository,
+        ICurrentUserService currentUserService,
+        IUnitOfWork unitOfWork)
+    {
+        _teamRepository = teamRepository;
+        _currentUserService = currentUserService;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(ArchiveTeamCommand request, CancellationToken cancellationToken)
+    {
+        var team = await _teamRepository.GetByIdAsync(
+            TeamId.From(request.TeamId),
+            cancellationToken);
+
+        if (team is null)
+            return Result.Failure(Error.NotFound("Team.NotFound", "Team not found"));
+
+        var currentUserId = _currentUserService.UserId
+            ?? throw new InvalidOperationException("User must be authenticated");
+
+        var archiveResult = team.Archive(currentUserId);
+        if (archiveResult.IsFailure)
+            return archiveResult;
+
+        await _teamRepository.UpdateAsync(team, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

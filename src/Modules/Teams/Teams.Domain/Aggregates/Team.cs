@@ -1,0 +1,193 @@
+using BuildingBlocks.Domain;
+using BuildingBlocks.Result;
+using Teams.Domain.Entities;
+using Teams.Domain.Events;
+using Teams.Domain.ValueObjects;
+using SharedKernel.Domain.Enums;
+
+namespace Teams.Domain.Aggregates;
+
+public sealed class Team : AggregateRoot<TeamId>
+{
+    private readonly List<TeamMember> _members = new();
+
+    public Guid OrganizationId { get; private set; }
+    public TeamName Name { get; private set; } = null!;
+    public string? Description { get; private set; }
+    public Guid LeadId { get; private set; }
+    public TeamStatus Status { get; private set; }
+    public IReadOnlyCollection<TeamMember> Members => _members.AsReadOnly();
+
+    private Team() { } // EF Core
+
+    private Team(
+        TeamId id,
+        Guid organizationId,
+        TeamName name,
+        string? description,
+        Guid leadId) : base(id)
+    {
+        OrganizationId = organizationId;
+        Name = name;
+        Description = description;
+        LeadId = leadId;
+        Status = TeamStatus.Active;
+
+        // Lead becomes a member
+        var memberId = Guid.NewGuid();
+        _members.Add(new TeamMember(
+            memberId,
+            id.Value,
+            leadId,
+            TeamMemberRole.Lead,
+            DateTime.UtcNow));
+    }
+
+    public static Result<Team> Create(
+        Guid organizationId,
+        string name,
+        string? description,
+        Guid leadId)
+    {
+        var nameResult = TeamName.Create(name);
+        if (nameResult.IsFailure)
+            return Result<Team>.Failure(nameResult.Error);
+
+        var id = TeamId.New();
+        var team = new Team(id, organizationId, nameResult.Value, description, leadId);
+
+        team.RaiseDomainEvent(new TeamCreatedDomainEvent(
+            id.Value,
+            organizationId,
+            nameResult.Value.Value,
+            leadId));
+
+        return Result<Team>.Success(team);
+    }
+
+    public Result Update(string name, string? description)
+    {
+        if (Status == TeamStatus.Archived)
+            return Result.Failure(
+                Error.Validation("Team.Archived", "Cannot update archived team"));
+
+        var nameResult = TeamName.Create(name);
+        if (nameResult.IsFailure)
+            return Result.Failure(nameResult.Error);
+
+        Name = nameResult.Value;
+        Description = description;
+
+        RaiseDomainEvent(new TeamUpdatedDomainEvent(Id.Value, name));
+
+        return Result.Success();
+    }
+
+    public Result AddMember(Guid userId, Guid requestingUserId)
+    {
+        if (Status == TeamStatus.Archived)
+            return Result.Failure(
+                Error.Validation("Team.Archived", "Cannot add members to archived team"));
+
+        // Check if requesting user is lead
+        if (requestingUserId != LeadId)
+            return Result.Failure(
+                Error.Forbidden("Team.InsufficientPermissions", "Only team lead can add members"));
+
+        // Check if user is already a member
+        if (_members.Any(m => m.UserId == userId))
+            return Result.Failure(
+                Error.Validation("Team.MemberAlreadyExists", "User is already a member of this team"));
+
+        var memberId = Guid.NewGuid();
+        _members.Add(new TeamMember(
+            memberId,
+            Id.Value,
+            userId,
+            TeamMemberRole.Member,
+            DateTime.UtcNow));
+
+        RaiseDomainEvent(new TeamMemberAddedDomainEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result RemoveMember(Guid userId, Guid requestingUserId)
+    {
+        if (Status == TeamStatus.Archived)
+            return Result.Failure(
+                Error.Validation("Team.Archived", "Cannot remove members from archived team"));
+
+        // Check if requesting user is lead
+        if (requestingUserId != LeadId)
+            return Result.Failure(
+                Error.Forbidden("Team.InsufficientPermissions", "Only team lead can remove members"));
+
+        // Cannot remove the lead
+        if (userId == LeadId)
+            return Result.Failure(
+                Error.Validation("Team.CannotRemoveLead", "Cannot remove team lead. Transfer leadership first."));
+
+        var member = _members.FirstOrDefault(m => m.UserId == userId);
+        if (member is null)
+            return Result.Failure(
+                Error.NotFound("Team.MemberNotFound", "Member not found"));
+
+        _members.Remove(member);
+
+        RaiseDomainEvent(new TeamMemberRemovedDomainEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result TransferLead(Guid newLeadId, Guid requestingUserId)
+    {
+        if (Status == TeamStatus.Archived)
+            return Result.Failure(
+                Error.Validation("Team.Archived", "Cannot transfer leadership of archived team"));
+
+        // Only current lead can transfer
+        if (requestingUserId != LeadId)
+            return Result.Failure(
+                Error.Forbidden("Team.InsufficientPermissions", "Only current team lead can transfer leadership"));
+
+        // New lead must be a member
+        var newLeadMember = _members.FirstOrDefault(m => m.UserId == newLeadId);
+        if (newLeadMember is null)
+            return Result.Failure(
+                Error.Validation("Team.NewLeadNotMember", "New lead must be a team member"));
+
+        // Update old lead to member
+        var oldLeadMember = _members.FirstOrDefault(m => m.UserId == LeadId);
+        if (oldLeadMember is not null)
+        {
+            oldLeadMember.UpdateRole(TeamMemberRole.Member);
+        }
+
+        // Update new lead
+        newLeadMember.UpdateRole(TeamMemberRole.Lead);
+        LeadId = newLeadId;
+
+        RaiseDomainEvent(new TeamLeadTransferredDomainEvent(Id.Value, requestingUserId, newLeadId));
+
+        return Result.Success();
+    }
+
+    public Result Archive(Guid requestingUserId)
+    {
+        if (Status == TeamStatus.Archived)
+            return Result.Failure(
+                Error.Validation("Team.AlreadyArchived", "Team is already archived"));
+
+        // Only lead can archive
+        if (requestingUserId != LeadId)
+            return Result.Failure(
+                Error.Forbidden("Team.InsufficientPermissions", "Only team lead can archive the team"));
+
+        Status = TeamStatus.Archived;
+
+        RaiseDomainEvent(new TeamArchivedDomainEvent(Id.Value));
+
+        return Result.Success();
+    }
+}

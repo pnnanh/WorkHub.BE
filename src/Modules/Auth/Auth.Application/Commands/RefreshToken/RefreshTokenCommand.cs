@@ -1,0 +1,14 @@
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Result;
+
+namespace Auth.Application.Commands.RefreshToken;
+
+public record RefreshTokenResponse(
+    string AccessToken,
+    string RefreshToken,
+    DateTime ExpiresAt
+);
+
+public record RefreshTokenCommand(
+    string RefreshToken
+) : ICommand<Result<RefreshTokenResponse>>;

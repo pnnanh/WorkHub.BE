@@ -1,0 +1,51 @@
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Result;
+using SharedKernel.Domain.ValueObjects;
+using Users.Domain.Aggregates;
+using Users.Domain.Repositories;
+
+namespace Users.Application.Commands.UpdateProfile;
+
+internal sealed class UpdateProfileCommandHandler : ICommandHandler<UpdateProfileCommand, Result>
+{
+    private readonly IUserRepository _userRepository;
+
+    public UpdateProfileCommandHandler(IUserRepository userRepository)
+    {
+        _userRepository = userRepository;
+    }
+
+    public async Task<Result> Handle(UpdateProfileCommand request, CancellationToken cancellationToken)
+    {
+        var user = await _userRepository.GetByIdAsync(new UserId(request.UserId), cancellationToken);
+        if (user is null)
+        {
+            return Result.Failure(
+                Error.NotFound("User.NotFound", "User not found"));
+        }
+
+        PhoneNumber? phone = null;
+        if (!string.IsNullOrWhiteSpace(request.PhoneNumber))
+        {
+            var phoneResult = PhoneNumber.Create(request.PhoneNumber);
+            if (phoneResult.IsFailure)
+                return Result.Failure(phoneResult.Error);
+            
+            phone = phoneResult.Value;
+        }
+
+        var updateResult = user.UpdateProfile(
+            request.FirstName,
+            request.LastName,
+            phone,
+            request.Avatar,
+            request.Bio);
+
+        if (updateResult.IsFailure)
+            return updateResult;
+
+        await _userRepository.UpdateAsync(user, cancellationToken);
+
+        return Result.Success();
+    }
+}

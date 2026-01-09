@@ -1,0 +1,196 @@
+using BuildingBlocks.Domain;
+using BuildingBlocks.Result;
+using Calendar.Domain.Entities;
+using Calendar.Domain.Events;
+using Calendar.Domain.ValueObjects;
+using SharedKernel.Domain.Enums;
+
+namespace Calendar.Domain.Aggregates;
+
+public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
+{
+    private readonly List<EventAttendee> _attendees = new();
+
+    public Guid CreatorId { get; private set; }
+    public EventTitle Title { get; private set; } = null!;
+    public string? Description { get; private set; }
+    public DateTimeRange TimeRange { get; private set; } = null!;
+    public EventType EventType { get; private set; }
+    public string? Location { get; private set; }
+    public bool IsAllDay { get; private set; }
+    public IReadOnlyCollection<EventAttendee> Attendees => _attendees.AsReadOnly();
+
+    private CalendarEvent() { } // EF Core
+
+    private CalendarEvent(
+        CalendarEventId id,
+        Guid creatorId,
+        EventTitle title,
+        string? description,
+        DateTimeRange timeRange,
+        EventType eventType,
+        string? location,
+        bool isAllDay) : base(id)
+    {
+        CreatorId = creatorId;
+        Title = title;
+        Description = description;
+        TimeRange = timeRange;
+        EventType = eventType;
+        Location = location;
+        IsAllDay = isAllDay;
+    }
+
+    public static Result<CalendarEvent> Create(
+        Guid creatorId,
+        string title,
+        string? description,
+        DateTime startTime,
+        DateTime endTime,
+        EventType eventType,
+        string? location,
+        bool isAllDay,
+        List<Guid>? attendeeIds = null)
+    {
+        var titleResult = EventTitle.Create(title);
+        if (titleResult.IsFailure)
+            return Result<CalendarEvent>.Failure(titleResult.Error);
+
+        var timeRangeResult = DateTimeRange.Create(startTime, endTime);
+        if (timeRangeResult.IsFailure)
+            return Result<CalendarEvent>.Failure(timeRangeResult.Error);
+
+        var id = CalendarEventId.New();
+        var calendarEvent = new CalendarEvent(
+            id,
+            creatorId,
+            titleResult.Value,
+            description,
+            timeRangeResult.Value,
+            eventType,
+            location,
+            isAllDay);
+
+        // Add attendees if provided
+        if (attendeeIds != null && attendeeIds.Any())
+        {
+            foreach (var attendeeId in attendeeIds.Distinct())
+            {
+                if (attendeeId != creatorId) // Don't add creator as attendee
+                {
+                    var attendee = new EventAttendee(
+                        Guid.NewGuid(),
+                        id.Value,
+                        attendeeId,
+                        DateTime.UtcNow);
+                    calendarEvent._attendees.Add(attendee);
+                }
+            }
+        }
+
+        calendarEvent.RaiseDomainEvent(new CalendarEventCreatedDomainEvent(
+            id.Value,
+            creatorId,
+            titleResult.Value.Value,
+            startTime,
+            endTime,
+            eventType,
+            attendeeIds ?? new List<Guid>()));
+
+        return Result<CalendarEvent>.Success(calendarEvent);
+    }
+
+    public Result Update(
+        string title,
+        string? description,
+        DateTime startTime,
+        DateTime endTime,
+        string? location,
+        bool isAllDay)
+    {
+        var titleResult = EventTitle.Create(title);
+        if (titleResult.IsFailure)
+            return Result.Failure(titleResult.Error);
+
+        var timeRangeResult = DateTimeRange.Create(startTime, endTime);
+        if (timeRangeResult.IsFailure)
+            return Result.Failure(timeRangeResult.Error);
+
+        Title = titleResult.Value;
+        Description = description;
+        TimeRange = timeRangeResult.Value;
+        Location = location;
+        IsAllDay = isAllDay;
+
+        RaiseDomainEvent(new CalendarEventUpdatedDomainEvent(
+            Id.Value,
+            title,
+            startTime,
+            endTime,
+            _attendees.Select(a => a.UserId).ToList()));
+
+        return Result.Success();
+    }
+
+    public Result AddAttendee(Guid userId)
+    {
+        if (TimeRange.StartTime < DateTime.UtcNow)
+            return Result.Failure(
+                Error.Validation("CalendarEvent.EventStarted", "Cannot add attendees to past or ongoing events"));
+
+        if (_attendees.Any(a => a.UserId == userId))
+            return Result.Failure(
+                Error.Validation("CalendarEvent.AttendeeAlreadyExists", "User is already an attendee"));
+
+        if (userId == CreatorId)
+            return Result.Failure(
+                Error.Validation("CalendarEvent.CreatorAsAttendee", "Creator cannot be added as attendee"));
+
+        var attendee = new EventAttendee(
+            Guid.NewGuid(),
+            Id.Value,
+            userId,
+            DateTime.UtcNow);
+
+        _attendees.Add(attendee);
+
+        RaiseDomainEvent(new AttendeeAddedDomainEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result RemoveAttendee(Guid userId)
+    {
+        if (TimeRange.StartTime < DateTime.UtcNow)
+            return Result.Failure(
+                Error.Validation("CalendarEvent.EventStarted", "Cannot remove attendees from past or ongoing events"));
+
+        var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
+        if (attendee is null)
+            return Result.Failure(
+                Error.NotFound("CalendarEvent.AttendeeNotFound", "Attendee not found"));
+
+        _attendees.Remove(attendee);
+
+        RaiseDomainEvent(new AttendeeRemovedDomainEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result UpdateAttendeeResponse(Guid userId, AttendeeResponseStatus status)
+    {
+        var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
+        if (attendee is null)
+            return Result.Failure(
+                Error.NotFound("CalendarEvent.AttendeeNotFound", "Attendee not found"));
+
+        attendee.UpdateResponse(status);
+
+        return Result.Success();
+    }
+
+    public bool HasOverlapWith(DateTimeRange otherRange)
+    {
+        return TimeRange.OverlapsWith(otherRange);
+    }
+}
