@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.1.11312.151 d18.0
+VisualStudioVersion = 18.1.11312.151
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
@@ -140,6 +140,15 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{D51A0705-0
 		docs\architecture_decisions.md = docs\architecture_decisions.md
 		docs\backend-feature-analysis.md = docs\backend-feature-analysis.md
 		docs\company_management_project_architecture.md = docs\company_management_project_architecture.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{26F3DB70-D794-4F2F-8FEF-0EADDAE71FD6}"
+	ProjectSection(SolutionItems) = preProject
+		tools\add-migration.ps1 = tools\add-migration.ps1
+		tools\add-new-module.ps1 = tools\add-new-module.ps1
+		tools\create-webapi-project.ps1 = tools\create-webapi-project.ps1
+		tools\setup-dev.ps1 = tools\setup-dev.ps1
+		tools\update-apigateway.ps1 = tools\update-apigateway.ps1
 	EndProjectSection
 EndProject
 Global

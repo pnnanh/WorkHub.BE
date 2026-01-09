@@ -1,0 +1,56 @@
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Result;
+using SharedKernel.Domain.Enums;
+using Tasks.Domain.Repositories;
+using SharedKernel.Interfaces;
+using TaskAggregate = Tasks.Domain.Aggregates.Task;
+
+namespace Tasks.Application.Commands.CreateTask;
+
+internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskCommand, Result<Guid>>
+{
+    private readonly ITaskRepository _taskRepository;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public CreateTaskCommandHandler(
+        ITaskRepository taskRepository,
+        ICurrentUserService currentUserService,
+        IUnitOfWork unitOfWork)
+    {
+        _taskRepository = taskRepository;
+        _currentUserService = currentUserService;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result<Guid>> Handle(CreateTaskCommand request, CancellationToken cancellationToken)
+    {
+        // Check for duplicate title in organization
+        var exists = await _taskRepository.ExistsByTitleAsync(request.OrganizationId, request.Title, cancellationToken);
+        if (exists)
+        {
+            return Result<Guid>.Failure(
+                Error.Validation("Task.TitleAlreadyExists", "A task with this title already exists in the organization"));
+        }
+
+        var currentUserId = _currentUserService.UserId
+            ?? throw new InvalidOperationException("User must be authenticated");
+
+        var taskResult = TaskAggregate.Create(
+            request.OrganizationId,
+            request.TeamId,
+            request.Title,
+            request.Description,
+            request.Priority,
+            currentUserId,
+            request.DueDate);
+
+        if (taskResult.IsFailure)
+            return Result<Guid>.Failure(taskResult.Error);
+
+        await _taskRepository.AddAsync(taskResult.Value, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result<Guid>.Success(taskResult.Value.Id.Value);
+    }
+}

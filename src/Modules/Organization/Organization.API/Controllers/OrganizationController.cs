@@ -1,0 +1,181 @@
+using BuildingBlocks.Pagination;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Organization.Application.Commands.AddMember;
+using Organization.Application.Commands.ArchiveOrganization;
+using Organization.Application.Commands.CreateOrganization;
+using Organization.Application.Commands.RemoveMember;
+using Organization.Application.Commands.UpdateMemberRole;
+using Organization.Application.Commands.UpdateOrganization;
+using Organization.Application.Queries.GetOrganizationDetails;
+using Organization.Application.Queries.ListMembers;
+using Organization.Application.Queries.ListOrganizations;
+
+namespace Organization.API.Controllers;
+
+[ApiController]
+[Route("api/organizations")]
+[Authorize]
+public sealed class OrganizationController : ControllerBase
+{
+    private readonly ISender _sender;
+
+    public OrganizationController(ISender sender)
+    {
+        _sender = sender;
+    }
+
+    [HttpPost]
+    [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> CreateOrganization(
+        [FromBody] CreateOrganizationCommand command,
+        CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetOrganization), new { id = result.Value }, result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(OrganizationDetailsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetOrganization(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetOrganizationDetailsQuery(id);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(result.Error);
+    }
+
+    [HttpPut("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateOrganization(
+        Guid id,
+        [FromBody] UpdateOrganizationCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (id != command.OrganizationId)
+            return BadRequest("Organization ID mismatch");
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(PagedList<OrganizationListItemDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListOrganizations(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new ListOrganizationsQuery(pageNumber, pageSize);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("{id:guid}/members")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> AddMember(
+        Guid id,
+        [FromBody] AddMemberCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (id != command.OrganizationId)
+            return BadRequest("Organization ID mismatch");
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpDelete("{id:guid}/members/{userId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveMember(
+        Guid id,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var command = new RemoveMemberCommand(id, userId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("{id:guid}/members/{userId:guid}/role")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateMemberRole(
+        Guid id,
+        Guid userId,
+        [FromBody] UpdateMemberRoleCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (id != command.OrganizationId || userId != command.UserId)
+            return BadRequest("ID mismatch");
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("{id:guid}/members")]
+    [ProducesResponseType(typeof(PagedList<OrganizationMemberDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMembers(
+        Guid id,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new ListMembersQuery(id, pageNumber, pageSize);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : NotFound(result.Error);
+    }
+
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ArchiveOrganization(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var command = new ArchiveOrganizationCommand(id);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+}

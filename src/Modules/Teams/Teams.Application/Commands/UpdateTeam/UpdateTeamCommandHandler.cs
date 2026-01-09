@@ -1,0 +1,40 @@
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Result;
+using SharedKernel.Interfaces;
+using Teams.Domain.Aggregates;
+using Teams.Domain.Repositories;
+
+namespace Teams.Application.Commands.UpdateTeam;
+
+internal sealed class UpdateTeamCommandHandler : ICommandHandler<UpdateTeamCommand, Result>
+{
+    private readonly ITeamRepository _teamRepository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public UpdateTeamCommandHandler(
+        ITeamRepository teamRepository,
+        IUnitOfWork unitOfWork)
+    {
+        _teamRepository = teamRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(UpdateTeamCommand request, CancellationToken cancellationToken)
+    {
+        var team = await _teamRepository.GetByIdAsync(
+            TeamId.From(request.TeamId),
+            cancellationToken);
+
+        if (team is null)
+            return Result.Failure(Error.NotFound("Team.NotFound", "Team not found"));
+
+        var updateResult = team.Update(request.Name, request.Description);
+        if (updateResult.IsFailure)
+            return updateResult;
+
+        await _teamRepository.UpdateAsync(team, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}
