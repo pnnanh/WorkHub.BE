@@ -1,0 +1,147 @@
+using BuildingBlocks.Domain;
+using BuildingBlocks.Result;
+using Chat.Domain.Entities;
+using Chat.Domain.Events;
+using SharedKernel.Domain.Enums;
+
+namespace Chat.Domain.Aggregates;
+
+public sealed class ChatRoom : AggregateRoot<ChatRoomId>
+{
+    private readonly List<RoomMember> _members = new();
+
+    public string? Name { get; private set; }
+    public ChatRoomType Type { get; private set; }
+    public Guid CreatorId { get; private set; }
+    public new DateTime CreatedAt { get; private set; }
+    public IReadOnlyCollection<RoomMember> Members => _members.AsReadOnly();
+
+    private ChatRoom() { } // EF Core
+
+    private ChatRoom(
+        ChatRoomId id,
+        string? name,
+        ChatRoomType type,
+        Guid creatorId) : base(id)
+    {
+        Name = name;
+        Type = type;
+        CreatorId = creatorId;
+        CreatedAt = DateTime.UtcNow;
+    }
+
+    public static Result<ChatRoom> Create(
+        string? name,
+        ChatRoomType type,
+        Guid creatorId,
+        List<Guid> memberIds)
+    {
+        // Validation
+        if (type == ChatRoomType.Direct && memberIds.Count != 2)
+            return Result<ChatRoom>.Failure(
+                Error.Validation("ChatRoom.DirectRoomMembers", "Direct chat must have exactly 2 members"));
+
+        if (type == ChatRoomType.Group && memberIds.Count < 2)
+            return Result<ChatRoom>.Failure(
+                Error.Validation("ChatRoom.GroupMinMembers", "Group chat must have at least 2 members"));
+
+        if (type == ChatRoomType.Group && string.IsNullOrWhiteSpace(name))
+            return Result<ChatRoom>.Failure(
+                Error.Validation("ChatRoom.GroupNameRequired", "Group chat must have a name"));
+
+        if (!string.IsNullOrWhiteSpace(name) && name.Length > 100)
+            return Result<ChatRoom>.Failure(
+                Error.Validation("ChatRoom.NameTooLong", "Room name cannot exceed 100 characters"));
+
+        var id = ChatRoomId.New();
+        var chatRoom = new ChatRoom(id, name, type, creatorId);
+
+        // Add creator as Creator role
+        chatRoom._members.Add(new RoomMember(
+            Guid.NewGuid(),
+            id.Value,
+            creatorId,
+            RoomMemberRole.Creator));
+
+        // Add other members
+        foreach (var memberId in memberIds.Where(m => m != creatorId).Distinct())
+        {
+            chatRoom._members.Add(new RoomMember(
+                Guid.NewGuid(),
+                id.Value,
+                memberId,
+                RoomMemberRole.Member));
+        }
+
+        chatRoom.RaiseDomainEvent(new ChatRoomCreatedDomainEvent(
+            id.Value,
+            name,
+            type,
+            creatorId,
+            memberIds));
+
+        return Result<ChatRoom>.Success(chatRoom);
+    }
+
+    public Result AddMember(Guid userId)
+    {
+        if (Type == ChatRoomType.Direct)
+            return Result.Failure(
+                Error.Validation("ChatRoom.CannotAddToDirectChat", "Cannot add members to direct chat"));
+
+        if (_members.Any(m => m.UserId == userId))
+            return Result.Failure(
+                Error.Validation("ChatRoom.MemberAlreadyExists", "User is already a member"));
+
+        _members.Add(new RoomMember(
+            Guid.NewGuid(),
+            Id.Value,
+            userId,
+            RoomMemberRole.Member));
+
+        RaiseDomainEvent(new RoomMemberAddedDomainEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result RemoveMember(Guid userId)
+    {
+        if (Type == ChatRoomType.Direct)
+            return Result.Failure(
+                Error.Validation("ChatRoom.CannotRemoveFromDirectChat", "Cannot remove members from direct chat"));
+
+        if (userId == CreatorId)
+            return Result.Failure(
+                Error.Validation("ChatRoom.CannotRemoveCreator", "Cannot remove the creator"));
+
+        var member = _members.FirstOrDefault(m => m.UserId == userId);
+        if (member is null)
+            return Result.Failure(
+                Error.NotFound("ChatRoom.MemberNotFound", "Member not found"));
+
+        _members.Remove(member);
+
+        RaiseDomainEvent(new RoomMemberRemovedDomainEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result UpdateLastRead(Guid userId, Guid messageId)
+    {
+        var member = _members.FirstOrDefault(m => m.UserId == userId);
+        if (member is null)
+            return Result.Failure(
+                Error.NotFound("ChatRoom.MemberNotFound", "Member not found"));
+
+        member.UpdateLastRead(messageId);
+
+        RaiseDomainEvent(new MessagesReadDomainEvent(Id.Value, userId, messageId));
+
+        return Result.Success();
+    }
+
+    public bool IsMember(Guid userId)
+    {
+        return _members.Any(m => m.UserId == userId);
+    }
+}

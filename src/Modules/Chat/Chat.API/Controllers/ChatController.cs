@@ -1,0 +1,129 @@
+using Chat.Application.Commands.CreateRoom;
+using Chat.Application.Commands.DeleteMessage;
+using Chat.Application.Commands.EditMessage;
+using Chat.Application.Commands.ReactToMessage;
+using Chat.Application.Commands.SendMessage;
+using Chat.Application.Queries.GetHistory;
+using Chat.Application.Queries.GetRooms;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Domain.Enums;
+
+namespace Chat.API.Controllers;
+
+[ApiController]
+[Route("api/chat")]
+[Authorize]
+public sealed class ChatController : ControllerBase
+{
+    private readonly ISender _sender;
+
+    public ChatController(ISender sender)
+    {
+        _sender = sender;
+    }
+
+    [HttpPost("rooms")]
+    public async Task<IActionResult> CreateRoom([FromBody] CreateRoomRequest request, CancellationToken cancellationToken)
+    {
+        var command = new CreateRoomCommand(
+            request.Name,
+            request.Type,
+            request.MemberIds);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetRooms), new { id = result.Value }, result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("rooms/{roomId:guid}/messages")]
+    public async Task<IActionResult> SendMessage(Guid roomId, [FromBody] SendMessageRequest request, CancellationToken cancellationToken)
+    {
+        var command = new SendMessageCommand(
+            roomId,
+            request.Content,
+            request.AttachmentUrls);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("messages/{id:guid}")]
+    public async Task<IActionResult> EditMessage(Guid id, [FromBody] EditMessageRequest request, CancellationToken cancellationToken)
+    {
+        var command = new EditMessageCommand(id, request.NewContent);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpDelete("messages/{id:guid}")]
+    public async Task<IActionResult> DeleteMessage(Guid id, CancellationToken cancellationToken)
+    {
+        var command = new DeleteMessageCommand(id);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("messages/{id:guid}/react")]
+    public async Task<IActionResult> ReactToMessage(Guid id, [FromBody] ReactToMessageRequest request, CancellationToken cancellationToken)
+    {
+        var command = new ReactToMessageCommand(id, request.Reaction);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("rooms/{roomId:guid}/messages")]
+    public async Task<IActionResult> GetHistory(
+        Guid roomId,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] Guid? beforeMessageId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetHistoryQuery(roomId, pageSize, beforeMessageId);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("rooms")]
+    public async Task<IActionResult> GetRooms(CancellationToken cancellationToken)
+    {
+        var query = new GetRoomsQuery();
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+}
+
+// Request DTOs
+public record CreateRoomRequest(
+    string? Name,
+    ChatRoomType Type,
+    List<Guid> MemberIds);
+
+public record SendMessageRequest(
+    string Content,
+    List<string>? AttachmentUrls);
+
+public record EditMessageRequest(string NewContent);
+
+public record ReactToMessageRequest(Reaction Reaction);
