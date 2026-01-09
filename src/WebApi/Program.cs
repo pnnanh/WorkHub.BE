@@ -2,6 +2,7 @@ using System.Text;
 using Auth.API;
 using Calendar.API;
 using Chat.API;
+using FileStorage.API;
 using Infrastructure;
 using Meetings.API;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -100,6 +101,7 @@ builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddMeetingsModule(builder.Configuration);
 builder.Services.AddChatModule(builder.Configuration);
 builder.Services.AddNotificationsModule(builder.Configuration);
+builder.Services.AddFileStorageModule(builder.Configuration);
 
 var app = builder.Build();
 

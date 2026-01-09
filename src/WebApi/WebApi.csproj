@@ -31,6 +31,7 @@
     <ProjectReference Include="..\Modules\Meetings\Meetings.API\Meetings.API.csproj" />
     <ProjectReference Include="..\Modules\Chat\Chat.API\Chat.API.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Notifications.API\Notifications.API.csproj" />
+    <ProjectReference Include="..\Modules\FileStorage\FileStorage.API\FileStorage.API.csproj" />
   </ItemGroup>
 
   <ItemGroup>
