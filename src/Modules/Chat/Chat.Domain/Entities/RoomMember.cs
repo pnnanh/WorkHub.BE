@@ -1,0 +1,38 @@
+using BuildingBlocks.Domain;
+using SharedKernel.Domain.Enums;
+
+namespace Chat.Domain.Entities;
+
+public sealed class RoomMember : Entity<Guid>
+{
+    public Guid ChatRoomId { get; private set; }
+    public Guid UserId { get; private set; }
+    public RoomMemberRole Role { get; private set; }
+    public DateTime JoinedAt { get; private set; }
+    public Guid? LastReadMessageId { get; private set; }
+
+    private RoomMember() { } // EF Core
+
+    internal RoomMember(
+        Guid id,
+        Guid chatRoomId,
+        Guid userId,
+        RoomMemberRole role) : base(id)
+    {
+        ChatRoomId = chatRoomId;
+        UserId = userId;
+        Role = role;
+        JoinedAt = DateTime.UtcNow;
+    }
+
+    internal void UpdateLastRead(Guid messageId)
+    {
+        LastReadMessageId = messageId;
+    }
+
+    internal void PromoteToAdmin()
+    {
+        if (Role == RoomMemberRole.Member)
+            Role = RoomMemberRole.Admin;
+    }
+}

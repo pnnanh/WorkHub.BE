@@ -1,6 +1,7 @@
 using System.Text;
 using Auth.API;
 using Calendar.API;
+using Chat.API;
 using Infrastructure;
 using Meetings.API;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -46,6 +47,21 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
         ClockSkew = TimeSpan.Zero
     };
+
+    // Add JWT for SignalR
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+            {
+                context.Token = accessToken;
+            }
+            return System.Threading.Tasks.Task.CompletedTask;
+        }
+    };
 });
 
 builder.Services.AddAuthorization();
@@ -81,6 +97,7 @@ builder.Services.AddTeamsModule(builder.Configuration);
 builder.Services.AddTasksModule(builder.Configuration);
 builder.Services.AddCalendarModule(builder.Configuration);
 builder.Services.AddMeetingsModule(builder.Configuration);
+builder.Services.AddChatModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -107,5 +124,8 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHealthChecks("/health");
+
+// Map SignalR Hub
+app.MapChatHub();
 
 app.Run();

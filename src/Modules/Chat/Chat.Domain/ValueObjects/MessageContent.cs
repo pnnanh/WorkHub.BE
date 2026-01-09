@@ -1,0 +1,32 @@
+using BuildingBlocks.Domain;
+using BuildingBlocks.Result;
+
+namespace Chat.Domain.ValueObjects;
+
+public sealed record MessageContent : ValueObject
+{
+    public string Value { get; private init; }
+
+    private MessageContent(string value)
+    {
+        Value = value;
+    }
+
+    public static Result<MessageContent> Create(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            return Result<MessageContent>.Failure(
+                Error.Validation("Message.Content.Empty", "Message content is required"));
+
+        if (content.Length > 5000)
+            return Result<MessageContent>.Failure(
+                Error.Validation("Message.Content.TooLong", "Message content cannot exceed 5000 characters"));
+
+        return Result<MessageContent>.Success(new MessageContent(content.Trim()));
+    }
+
+    protected override IEnumerable<object?> GetEqualityComponents()
+    {
+        yield return Value;
+    }
+}
