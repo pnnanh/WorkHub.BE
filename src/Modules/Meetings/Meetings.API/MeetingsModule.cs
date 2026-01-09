@@ -1,0 +1,41 @@
+using FluentValidation;
+using Meetings.Domain.Repositories;
+using Meetings.Infrastructure.EF;
+using Meetings.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Meetings.API;
+
+public static class MeetingsModule
+{
+    public static IServiceCollection AddMeetingsModule(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Add DbContext
+        services.AddDbContext<MeetingsDbContext>(options =>
+            options.UseSqlServer(
+                configuration.GetConnectionString("DefaultConnection"),
+                b => b.MigrationsHistoryTable("__EFMigrationsHistory", "meetings")));
+
+        // Add UnitOfWork
+        services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>
+            sp.GetRequiredService<MeetingsDbContext>());
+
+        // Add Repositories
+        services.AddScoped<IMeetingRepository, MeetingRepository>();
+
+        // Add MediatR
+        services.AddMediatR(cfg =>
+        {
+            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.CreateMeeting.CreateMeetingCommand).Assembly);
+        });
+
+        // Add FluentValidation
+        services.AddValidatorsFromAssembly(typeof(Application.Commands.CreateMeeting.CreateMeetingCommand).Assembly);
+
+        return services;
+    }
+}

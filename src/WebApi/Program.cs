@@ -2,6 +2,7 @@ using System.Text;
 using Auth.API;
 using Calendar.API;
 using Infrastructure;
+using Meetings.API;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Organization.API;
@@ -79,6 +80,7 @@ builder.Services.AddOrganizationModule(builder.Configuration);
 builder.Services.AddTeamsModule(builder.Configuration);
 builder.Services.AddTasksModule(builder.Configuration);
 builder.Services.AddCalendarModule(builder.Configuration);
+builder.Services.AddMeetingsModule(builder.Configuration);
 
 var app = builder.Build();
 
