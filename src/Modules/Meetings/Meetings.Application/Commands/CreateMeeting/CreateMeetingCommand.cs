@@ -1,0 +1,14 @@
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Result;
+
+namespace Meetings.Application.Commands.CreateMeeting;
+
+public sealed record CreateMeetingCommand(
+    string Title,
+    string? Description,
+    DateTime StartTime,
+    DateTime EndTime,
+    string? Location,
+    string? MeetingUrl,
+    List<Guid>? AttendeeIds,
+    bool RequiredAttendees) : ICommand<Result<Guid>>;

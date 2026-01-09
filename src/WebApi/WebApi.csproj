@@ -28,6 +28,7 @@
     <ProjectReference Include="..\Modules\Teams\Teams.API\Teams.API.csproj" />
     <ProjectReference Include="..\Modules\Tasks\Tasks.API\Tasks.API.csproj" />
     <ProjectReference Include="..\Modules\Calendar\Calendar.API\Calendar.API.csproj" />
+    <ProjectReference Include="..\Modules\Meetings\Meetings.API\Meetings.API.csproj" />
   </ItemGroup>
 
   <ItemGroup>

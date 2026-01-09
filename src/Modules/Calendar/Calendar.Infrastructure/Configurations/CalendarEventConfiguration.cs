@@ -29,7 +29,8 @@ public sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Calend
         builder.Property(e => e.CreatorId)
             .IsRequired();
 
-        builder.ComplexProperty(e => e.Title, titleBuilder =>
+        // Use OwnsOne instead of ComplexProperty for Title
+        builder.OwnsOne(e => e.Title, titleBuilder =>
         {
             titleBuilder.Property(t => t.Value)
                 .HasColumnName("Title")
@@ -40,7 +41,8 @@ public sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Calend
         builder.Property(e => e.Description)
             .HasMaxLength(2000);
 
-        builder.ComplexProperty(e => e.TimeRange, rangeBuilder =>
+        // Use OwnsOne instead of ComplexProperty for TimeRange
+        builder.OwnsOne(e => e.TimeRange, rangeBuilder =>
         {
             rangeBuilder.Property(r => r.StartTime)
                 .HasColumnName("StartTime")
@@ -79,8 +81,6 @@ public sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Calend
 
         // Indexes
         builder.HasIndex(e => e.CreatorId);
-        builder.HasIndex("StartTime");
-        builder.HasIndex("EndTime");
         builder.HasIndex(e => e.EventType);
 
         // Ignore public readonly collection
