@@ -51,10 +51,13 @@ public sealed record PasswordHash : ValueObject
         var salt = Convert.FromBase64String(parts[1]);
         var key = Convert.FromBase64String(parts[2]);
         
-        using var pbkdf2 = new System.Security.Cryptography.Rfc2898DeriveBytes(
-            rawPassword, salt, iterations, System.Security.Cryptography.HashAlgorithmName.SHA256);
-        var computed = pbkdf2.GetBytes(key.Length);
-        
+        var computed = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
+            rawPassword,
+            salt,
+            iterations,
+            System.Security.Cryptography.HashAlgorithmName.SHA256,
+            key.Length);
+
         return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(computed, key);
     }
 
@@ -63,11 +66,14 @@ public sealed record PasswordHash : ValueObject
         using var rng = System.Security.Cryptography.RandomNumberGenerator.Create();
         var salt = new byte[SaltSize];
         rng.GetBytes(salt);
-        
-        using var pbkdf2 = new System.Security.Cryptography.Rfc2898DeriveBytes(
-            password, salt, Iterations, System.Security.Cryptography.HashAlgorithmName.SHA256);
-        var key = pbkdf2.GetBytes(KeySize);
-        
+
+        var key = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
+            password,
+            salt,
+            Iterations,
+            System.Security.Cryptography.HashAlgorithmName.SHA256,
+            KeySize);
+
         return $"{Iterations}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(key)}";
     }
 

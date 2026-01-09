@@ -22,8 +22,8 @@ public class User : AggregateRoot<UserId>
     public DateTime? VerificationTokenExpiresAt { get; private set; }
     public string? ResetToken { get; private set; }
     public DateTime? ResetTokenExpiresAt { get; private set; }
-    public DateTime CreatedAt { get; private set; }
-    public DateTime? UpdatedAt { get; private set; }
+    public new DateTime CreatedAt { get; private set; }
+    public new DateTime? UpdatedAt { get; private set; }
 
     private User() { }
 
@@ -228,8 +228,12 @@ internal static class PasswordHashing
         using var rng = System.Security.Cryptography.RandomNumberGenerator.Create();
         var salt = new byte[SaltSize];
         rng.GetBytes(salt);
-        using var pbkdf2 = new System.Security.Cryptography.Rfc2898DeriveBytes(password, salt, Iterations, System.Security.Cryptography.HashAlgorithmName.SHA256);
-        var key = pbkdf2.GetBytes(KeySize);
+        var key = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
+            password,
+            salt,
+            Iterations,
+            System.Security.Cryptography.HashAlgorithmName.SHA256,
+            KeySize);
         return $"{Iterations}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(key)}";
     }
 
@@ -240,8 +244,12 @@ internal static class PasswordHashing
         if (!int.TryParse(parts[0], out var iterations)) return false;
         var salt = Convert.FromBase64String(parts[1]);
         var key = Convert.FromBase64String(parts[2]);
-        using var pbkdf2 = new System.Security.Cryptography.Rfc2898DeriveBytes(password, salt, iterations, System.Security.Cryptography.HashAlgorithmName.SHA256);
-        var computed = pbkdf2.GetBytes(key.Length);
+        var computed = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
+            password,
+            salt,
+            iterations,
+            System.Security.Cryptography.HashAlgorithmName.SHA256,
+            key.Length);
         return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(computed, key);
     }
 }
