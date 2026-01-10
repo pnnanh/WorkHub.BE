@@ -1,3 +1,4 @@
+using AuditLog.API.Request;
 using AuditLog.Application.Commands.LogAction;
 using AuditLog.Application.Queries.GetEntityAudit;
 using AuditLog.Application.Queries.GetUserActivity;
