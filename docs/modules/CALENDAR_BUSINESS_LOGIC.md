@@ -1,137 +1,228 @@
 # CALENDAR MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
-**Purpose:** Calendar events and scheduling  
+**Purpose:** Calendar and scheduling management  
 **Schema:** `calendar`  
 **Aggregate Roots:** CalendarEvent  
-**Dependencies:** Users
+**Dependencies:** Users module
 
 ---
 
 ## Domain Model
 
 ### CalendarEvent Aggregate
-- CalendarEventId, CreatorId, EventTitle, Description
-- DateTimeRange (StartTime, EndTime with validation)
-- EventType (MEETING, PERSONAL, LEAVE, TASK_DEADLINE)
-- Location, IsAllDay
-- Attendees: Collection of EventAttendee (UserId, ResponseStatus)
+- **ID:** CalendarEventId (strongly-typed)
+- **Properties:**
+  - CreatorId (Guid)
+  - Title (EventTitle value object, max 200)
+  - Description (string, optional)
+  - TimeRange (DateTimeRange value object)
+  - EventType (EventType enum)
+  - Location (string, optional)
+  - IsAllDay (bool)
+  - Attendees (collection of EventAttendee entities)
 
 **Business Rules:**
 1. EndTime must be > StartTime
-2. No overlap for same user (optional enforcement)
-3. Attendees receive notifications
-4. Creator controls event modifications
-5. Attendees can update their response status
+2. No overlapping events for same user
+3. Cannot add attendees to past events
+4. Cannot remove attendees after event starts
+5. Creator not added as attendee (implicitly owner)
 
 ---
 
-## Features (9 Endpoints)
+## Features
 
 ### 1. Create Event
-- **POST** `/api/v1/calendar/events`
-- Validates time range, attendees
+**Endpoint:** `POST /api/v1/calendar/events`
+- Title, Description?, StartTime, EndTime, EventType, Location?, IsAllDay, AttendeeIds?
+- Validates no overlaps for creator
 - Event: `CalendarEventCreatedDomainEvent`
 
 ### 2. Update Event
-- **PUT** `/api/v1/calendar/events/{id}`
+**Endpoint:** `PUT /api/v1/calendar/events/{id}`
 - Creator only
-- Notifies attendees of changes
+- Check overlaps with new time
+- Notify attendees of changes
 - Event: `CalendarEventUpdatedDomainEvent`
 
 ### 3. Delete Event
-- **DELETE** `/api/v1/calendar/events/{id}`
+**Endpoint:** `DELETE /api/v1/calendar/events/{id}`
 - Creator only
-- Soft delete, notifies attendees
+- Soft delete
+- Notify attendees
 - Event: `CalendarEventDeletedDomainEvent`
 
 ### 4. Add Attendee
-- **POST** `/api/v1/calendar/events/{id}/attendees`
+**Endpoint:** `POST /api/v1/calendar/events/{id}/attendees`
 - Before event start only
 - User not already attendee
+- Cannot add creator
 - Event: `AttendeeAddedDomainEvent`
 
 ### 5. Remove Attendee
-- **DELETE** `/api/v1/calendar/events/{id}/attendees/{userId}`
-- Creator only, before event start
+**Endpoint:** `DELETE /api/v1/calendar/events/{id}/attendees/{userId}`
+- Creator only
+- Before event start only
 - Event: `AttendeeRemovedDomainEvent`
 
-### 6. Get Calendar
-- **GET** `/api/v1/calendar`
-- Query params: StartDate, EndDate (max 3 months range)
-- Returns user's events
+### 6. Get Calendar (User's Events)
+**Endpoint:** `GET /api/v1/calendar`
+- Query: UserId, StartDate, EndDate (max 3 months)
+- Returns creator's events + events where user is attendee
+- No pagination (limited by date range)
 
 ### 7. Get Event Details
-- **GET** `/api/v1/calendar/events/{id}`
-- Returns event + attendees list
-- Attendees only
+**Endpoint:** `GET /api/v1/calendar/events/{id}`
+- Creator or Attendee only
+- Include attendees list with response status
 
 ### 8. Suggest Meeting Times
-- **GET** `/api/v1/calendar/suggest-times`
-- Query params: AttendeeIds[], Duration, DateRange
-- Finds free slots for all attendees
-- (Future implementation)
+**Endpoint:** `GET /api/v1/calendar/suggest-times`
+- Query: AttendeeIds[], Duration (minutes), DateRange
+- Find free slots where all attendees available
+- Returns list of TimeSlot suggestions
 
 ### 9. Mark Leave
-- **POST** `/api/v1/calendar/leave`
-- Creates LEAVE type event
-- Blocks calendar
-- Validates leave balance (future)
+**Endpoint:** `POST /api/v1/calendar/leave`
+- StartDate, EndDate, LeaveType
+- Blocks calendar with EventType = LEAVE
+- Future: Validate leave balance
 - Event: `LeaveMarkedDomainEvent`
+
+---
+
+## Value Objects
+
+### EventTitle
+- Max 200 characters
+- Required
+
+### DateTimeRange
+- StartTime, EndTime
+- Validation: EndTime > StartTime
+- Overlap detection logic
+
+---
+
+## Enums
+
+```csharp
+public enum EventType 
+{ 
+    Meeting = 0, 
+    Personal = 1, 
+    Leave = 2, 
+    TaskDeadline = 3 
+}
+
+public enum AttendeeResponseStatus 
+{ 
+    Pending = 0, 
+    Accepted = 1, 
+    Declined = 2, 
+    Tentative = 3 
+}
+
+public enum LeaveType 
+{ 
+    Annual = 0, 
+    Sick = 1, 
+    Unpaid = 2 
+}
+```
 
 ---
 
 ## Database Schema
 
 ```sql
-calendar.CalendarEvents (Id, CreatorId, Title, Description, StartTime, EndTime, EventType, Location, IsAllDay, CreatedAt, UpdatedAt)
-calendar.EventAttendees (Id, EventId, UserId, ResponseStatus, AddedAt, RespondedAt)
+CREATE TABLE calendar.CalendarEvents (
+    Id UNIQUEIDENTIFIER PRIMARY KEY,
+    CreatorId UNIQUEIDENTIFIER NOT NULL,
+    Title NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(2000) NULL,
+    StartTime DATETIME2 NOT NULL,
+    EndTime DATETIME2 NOT NULL,
+    EventType NVARCHAR(20) NOT NULL,
+    Location NVARCHAR(200) NULL,
+    IsAllDay BIT NOT NULL DEFAULT 0,
+    CreatedAt DATETIME2 NOT NULL,
+    UpdatedAt DATETIME2 NULL,
+    
+    INDEX IX_CalendarEvents_CreatorId (CreatorId),
+    INDEX IX_CalendarEvents_StartTime (StartTime),
+    INDEX IX_CalendarEvents_EndTime (EndTime),
+    INDEX IX_CalendarEvents_EventType (EventType)
+);
 
-INDEX IX_CalendarEvents_CreatorId
-INDEX IX_CalendarEvents_StartTime
-INDEX IX_CalendarEvents_EventType
-INDEX IX_EventAttendees_EventId
-INDEX IX_EventAttendees_UserId
+CREATE TABLE calendar.EventAttendees (
+    Id UNIQUEIDENTIFIER PRIMARY KEY,
+    EventId UNIQUEIDENTIFIER NOT NULL,
+    UserId UNIQUEIDENTIFIER NOT NULL,
+    ResponseStatus NVARCHAR(20) NOT NULL DEFAULT 'Pending',
+    AddedAt DATETIME2 NOT NULL,
+    RespondedAt DATETIME2 NULL,
+    
+    FOREIGN KEY (EventId) REFERENCES calendar.CalendarEvents(Id) ON DELETE CASCADE,
+    INDEX IX_EventAttendees_EventId (EventId),
+    INDEX IX_EventAttendees_UserId (UserId),
+    UNIQUE (EventId, UserId)
+);
 ```
 
 ---
 
-## Event Types
-- **MEETING:** Regular meeting
-- **PERSONAL:** Personal appointment
-- **LEAVE:** Time off/vacation
-- **TASK_DEADLINE:** Linked to task due date
+## Integration Points
+
+**Dependencies:**
+- Users: Validate attendees exist and active
+
+**Outgoing Events:**
+- `CalendarEventCreatedDomainEvent` ? Notifications, AuditLog
+- `CalendarEventUpdatedDomainEvent` ? Notifications (attendees), AuditLog
+- `CalendarEventDeletedDomainEvent` ? Notifications (attendees), AuditLog
+- `AttendeeAddedDomainEvent` ? Notifications, AuditLog
+- `AttendeeRemovedDomainEvent` ? Notifications, AuditLog
+- `LeaveMarkedDomainEvent` ? Notifications, AuditLog
+
+**Consumed By:**
+- Meetings: Creates calendar events when meeting scheduled
+- Tasks: Optional deadline reminders
 
 ---
 
-## Attendee Response Status
-- **PENDING:** Invited, no response
-- **ACCEPTED:** Confirmed attendance
-- **DECLINED:** Won't attend
-- **TENTATIVE:** Maybe attending
+## Business Logic Highlights
+
+### Overlap Detection
+```csharp
+// Checks if two time ranges overlap
+public bool HasOverlapWith(DateTimeRange otherRange)
+{
+    return TimeRange.OverlapsWith(otherRange);
+}
+```
+
+### Suggest Meeting Times Algorithm
+1. Get all attendees' calendar events in date range
+2. Identify busy slots for each attendee
+3. Find free slots where all are available
+4. Return top N suggestions
 
 ---
 
-## Authorization
-- Create: Authenticated users
-- Update/Delete: Creator only
-- Add/Remove Attendee: Creator only
-- View: Event attendees or creator
+## Error Codes
+
+- `CalendarEvent.NotFound` (404)
+- `CalendarEvent.EventStarted` (400)
+- `CalendarEvent.InvalidTimeRange` (400)
+- `CalendarEvent.OverlapDetected` (409)
+- `CalendarEvent.AttendeeAlreadyExists` (400)
+- `CalendarEvent.AttendeeNotFound` (404)
+- `CalendarEvent.CreatorAsAttendee` (400)
+- `CalendarEvent.Forbidden` (403)
 
 ---
-
-## Key Validations
-- EventTitle: Required, max 200 chars
-- StartTime < EndTime: Required
-- DateRange: Max 3 months for calendar query
-- Attendees: Must exist as users
-
----
-
-## Integration
-- Outgoing: CalendarEventCreatedDomainEvent ? Meetings, Notifications
-- Outgoing: CalendarEventUpdatedDomainEvent ? Meetings, Notifications
-- Incoming: MeetingCreatedDomainEvent (creates calendar event)
 
 **Last Updated:** January 2026  
 **Status:** Production Ready

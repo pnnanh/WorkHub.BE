@@ -1,7 +1,7 @@
 # USERS MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
-**Purpose:** User profile management and user-related operations  
+**Purpose:** User profile management and administration  
 **Schema:** `users`  
 **Aggregate Roots:** User  
 **Dependencies:** None (foundation module)
@@ -15,27 +15,28 @@
 #### User
 - **ID:** UserId (strongly-typed)
 - **Properties:**
-  - Email (Email value object, unique)
+  - Email (Email value object from SharedKernel)
   - FirstName (string, max 100)
   - LastName (string, max 100)
   - PasswordHash (string, hashed)
-  - Status (UserStatus enum)
-  - Phone (PhoneNumber value object, optional)
+  - Status (UserStatus enum: Pending, Active, Inactive, Suspended)
+  - Phone (PhoneNumber value object from SharedKernel, optional)
   - Avatar (string URL, optional)
   - Bio (string, max 500, optional)
   - VerificationToken (string, optional)
-  - VerificationTokenExpiresAt (DateTime?, optional)
+  - VerificationTokenExpiresAt (DateTime?, 24h window)
   - ResetToken (string, optional)
-  - ResetTokenExpiresAt (DateTime?, optional)
+  - ResetTokenExpiresAt (DateTime?, 1h window)
   - CreatedAt (DateTime)
   - UpdatedAt (DateTime?)
 
 **Business Rules:**
-1. Email must be unique across system
-2. Only active users can perform actions
-3. Users can update their own profile or admins can
-4. Email cannot be changed after registration
-5. Phone number must be valid format if provided
+1. Email must be unique across the system
+2. User status controls access (only ACTIVE users can login)
+3. Email is immutable after creation
+4. VerificationToken expires after 24 hours
+5. ResetToken expires after 1 hour
+6. Password must be hashed (never stored plain)
 
 ---
 
@@ -46,19 +47,23 @@
 **Endpoint:** `GET /api/v1/users/{id}`
 
 **Input:**
-- UserId (Guid, required)
+- UserId (Guid, from route)
 
 **Business Rules:**
 - User must exist
-- User must be ACTIVE (not PENDING, INACTIVE, or SUSPENDED)
-- Returns full user profile
+- Only ACTIVE users profiles are returned
+- Returns full profile information
 
 **Output:** UserProfileDto
-- Id, Email, FirstName, LastName, Status
-- PhoneNumber, Avatar, Bio
+- Id, Email, FirstName, LastName
+- Status, PhoneNumber, Avatar, Bio
 - CreatedAt, UpdatedAt
 
-**Domain Events:** None (read-only)
+**Domain Events:** None (read operation)
+
+**Access Control:**
+- Any authenticated user can view profiles
+- Admin can view all statuses
 
 ---
 
@@ -67,27 +72,32 @@
 **Endpoint:** `PUT /api/v1/users/{id}/profile`
 
 **Input:**
-- UserId (Guid, required)
-- FirstName (string, required, max 100)
-- LastName (string, required, max 100)
-- PhoneNumber (string, optional, valid format)
+- UserId (Guid)
+- FirstName (string, required)
+- LastName (string, required)
+- PhoneNumber (string, optional)
 - Avatar (string URL, optional)
-- Bio (string, optional, max 500)
+- Bio (string, optional)
 
 **Business Rules:**
-- User can only update their own profile OR admin can update any
+- Only user themselves or admin can update
 - Email is immutable (cannot be changed)
-- Phone number must match valid format if provided
-- Bio limited to 500 characters
-- FirstName and LastName required
+- Phone number must be valid format if provided
+- Bio max 500 characters
+- FirstName/LastName max 100 characters each
+- UpdatedAt timestamp is set
 
 **Output:** Result (success/failure)
 
 **Domain Events:**
 - `UserProfileUpdatedDomainEvent`
 
-**Side Effects:**
-- UpdatedAt timestamp updated
+**Validation:**
+- FirstName: required, max 100 chars
+- LastName: required, max 100 chars
+- PhoneNumber: valid format (if provided)
+- Avatar: valid URL (if provided)
+- Bio: max 500 chars
 
 ---
 
@@ -96,14 +106,20 @@
 **Endpoint:** `DELETE /api/v1/users/{id}`
 
 **Input:**
-- UserId (Guid, required)
+- UserId (Guid)
 - Reason (string, optional)
 
 **Business Rules:**
-- Admin can deactivate any user OR user can deactivate themselves
-- User status changes to INACTIVE
-- Soft delete (user data preserved)
-- Cascades to organizations and teams (user removed as member)
+- Admin or user themselves can deactivate
+- Status changes from ACTIVE ? INACTIVE
+- Soft delete (user data retained)
+- Cascade effects:
+  - Remove from organizations
+  - Remove from teams
+  - Unassign from tasks
+  - Cancel meetings
+- All refresh tokens invalidated
+- Cannot deactivate already inactive user
 
 **Output:** Result (success/failure)
 
@@ -111,9 +127,11 @@
 - `UserDeactivatedDomainEvent`
 
 **Side Effects:**
-- User removed from all organizations and teams
-- User's active sessions invalidated
-- Audit log entry created
+- Cross-module events trigger cleanup in:
+  - Organization module
+  - Teams module
+  - Tasks module
+  - Meetings module
 
 ---
 
@@ -122,87 +140,117 @@
 **Endpoint:** `PUT /api/v1/users/{id}/activate`
 
 **Input:**
-- UserId (Guid, required)
+- UserId (Guid)
 
 **Business Rules:**
-- Admin only (not self-service)
-- User status must be INACTIVE
-- User status changes to ACTIVE
-- User can login and perform actions again
+- Admin only operation
+- Status changes from INACTIVE ? ACTIVE
+- User must exist
+- Cannot activate already active user
 
 **Output:** Result (success/failure)
 
 **Domain Events:**
 - `UserActivatedDomainEvent`
 
-**Security:**
-- Requires admin role
+**Access Control:**
+- Admin role required
 
 ---
 
-### 5. List Users
+### 5. List Users (Paginated)
 **Query:** `ListUsersQuery`
 **Endpoint:** `GET /api/v1/users`
 
-**Input:**
+**Input (Query Parameters):**
 - PageNumber (int, default 1)
 - PageSize (int, default 20, max 100)
-- SearchTerm (string, optional)
-- StatusFilter (string, optional)
+- SearchTerm (string, optional) - searches FirstName, LastName, Email
+- StatusFilter (string, optional) - "Active", "Inactive", "Pending", "Suspended"
 
 **Business Rules:**
-- Pagination mandatory
-- Search by FirstName, LastName, or Email
-- Filter by user status
-- Results sorted by CreatedAt descending
-- Only returns basic user info (not sensitive data)
+- Pagination is mandatory (cannot retrieve all users)
+- Default page size: 20
+- Maximum page size: 100
+- Search is case-insensitive
+- Results ordered by CreatedAt descending
 
 **Output:** PagedList<UserListItemDto>
-- Id, Email, FirstName, LastName, Status, CreatedAt
-- Pagination metadata
+- Items (list of users)
+- PageNumber, PageSize
+- TotalCount, TotalPages
+- HasPreviousPage, HasNextPage
 
-**Domain Events:** None (read-only)
+**UserListItemDto:**
+- Id, Email, FirstName, LastName
+- Status, CreatedAt
 
 **Performance:**
-- Indexed on Email and Status
-- Max 100 items per page
+- Indexed on: Email, Status
+- Query optimization with pagination
 
 ---
 
 ### 6. Get User By Email (Internal)
 **Query:** `GetUserByEmailQuery`
-**Endpoint:** Internal only (not exposed via API)
+**Endpoint:** None (internal use only)
 
 **Input:**
-- Email (string, required)
+- Email (string)
 
 **Business Rules:**
+- Internal use for authentication
 - Used by Auth module for login
-- Returns user if exists
-- No public API endpoint
+- No HTTP endpoint exposed
 
 **Output:** Result<UserDto>
 
-**Domain Events:** None
-
 **Usage:**
-- Auth module calls this during login
+- Auth module: Login validation
+- Auth module: Password reset
 
 ---
 
-## Security Considerations
+## Value Objects
 
-### Authorization Rules
-- **Get Profile:** User themselves OR Admin
-- **Update Profile:** User themselves OR Admin
-- **Deactivate:** User themselves OR Admin
-- **Activate:** Admin only
-- **List Users:** Authenticated users (basic info only)
+### Email (from SharedKernel)
+- **Properties:** Value (string)
+- **Validation:**
+  - Required
+  - Valid email format
+  - Max 255 characters
+  - Lowercase normalized
+- **Immutable:** Yes
 
-### Data Protection
-- Password hash never exposed via API
-- Verification/Reset tokens never returned in DTOs
-- Sensitive fields excluded from list queries
+### PhoneNumber (from SharedKernel)
+- **Properties:** Value (string)
+- **Validation:**
+  - Optional
+  - Valid phone format
+  - Max 20 characters
+- **Immutable:** Yes
+
+---
+
+## Enums
+
+### UserStatus
+```csharp
+public enum UserStatus
+{
+    Pending = 0,    // Registered, not verified
+    Active = 1,     // Email verified, can login
+    Inactive = 2,   // Deactivated by user/admin
+    Suspended = 3   // Suspended by admin (violation)
+}
+```
+
+**Status Transitions:**
+- Pending ? Active (email verification)
+- Active ? Inactive (deactivation)
+- Inactive ? Active (reactivation by admin)
+- Active ? Suspended (admin action)
+- Suspended ? Active (admin action)
 
 ---
 
@@ -241,13 +289,22 @@ CREATE TABLE users.Users (
 
 ## Integration Points
 
+### Incoming Dependencies
+- **Auth Module:**
+  - Creates users during registration
+  - Updates verification/reset tokens
+  - Validates credentials
+
 ### Outgoing Events
-- `UserProfileUpdatedDomainEvent` ? AuditLog
-- `UserDeactivatedDomainEvent` ? Organization, Teams, Tasks, AuditLog
+- `UserProfileUpdatedDomainEvent` ? AuditLog, Notifications
+- `UserDeactivatedDomainEvent` ? Organization, Teams, Tasks, Meetings, AuditLog
 - `UserActivatedDomainEvent` ? Notifications, AuditLog
 
-### Incoming Dependencies
-- **Auth Module:** User entity, email uniqueness
+### Cross-Module Usage
+- **Organization:** Validates user exists and is active before adding to org
+- **Teams:** Validates user exists and is active before adding to team
+- **Tasks:** Validates user exists for assignment
+- **Meetings:** Validates user exists for attendee
 
 ---
 
@@ -258,10 +315,13 @@ CREATE TABLE users.Users (
 | Email | Required, valid format, max 255 chars, unique, immutable |
 | FirstName | Required, max 100 chars |
 | LastName | Required, max 100 chars |
+| PasswordHash | Required, max 500 chars, hashed only |
+| Status | Required, valid enum value |
 | PhoneNumber | Optional, valid format, max 20 chars |
-| Avatar | Optional, URL format, max 500 chars |
+| Avatar | Optional, valid URL, max 500 chars |
 | Bio | Optional, max 500 chars |
-| Status | Must be valid UserStatus enum |
+| VerificationToken | System-generated, 24h expiry |
+| ResetToken | System-generated, 1h expiry |
 
 ---
 
@@ -271,27 +331,76 @@ CREATE TABLE users.Users (
 |------|---------|-------------|
 | User.NotFound | User not found | 404 |
 | User.EmailAlreadyExists | Email is already registered | 400 |
-| User.InvalidPhoneNumber | Invalid phone number format | 400 |
-| User.NotActive | User account is not active | 403 |
-| User.Unauthorized | You don't have permission to perform this action | 403 |
-| User.BioTooLong | Bio cannot exceed 500 characters | 400 |
+| User.InvalidStatus | Invalid user status | 400 |
+| User.AlreadyActive | User is already active | 400 |
+| User.AlreadyInactive | User is already inactive | 400 |
+| User.Forbidden | Insufficient permissions | 403 |
+| User.InvalidPhone | Invalid phone number format | 400 |
+
+---
+
+## Security Considerations
+
+### Password Security
+- Passwords never stored in Users module
+- Only PasswordHash stored (from Auth module)
+- BCrypt hashing with salt
+- Hash verification only in Auth module
+
+### Access Control
+- Profile updates: Self or Admin only
+- Deactivation: Self or Admin only
+- Activation: Admin only
+- List users: Authenticated users only
+- Profile view: Authenticated users only
+
+### Data Privacy
+- Soft delete preserves data for audit
+- Email is PII (handle with care)
+- Phone number is PII (optional)
+- Avatar URLs may be public
 
 ---
 
 ## Testing Scenarios
 
 ### Happy Path
-1. Get user profile ? Success
-2. Update profile with valid data ? Success
-3. List users with filters ? Paginated results
-4. Admin activates inactive user ? Success
+1. Create user ? Update profile ? View profile
+2. Create user ? Deactivate ? Activate ? View profile
+3. List users with filters ? Pagination working
 
 ### Edge Cases
-1. Get profile of non-existent user ? 404
-2. Update profile with invalid phone ? Error
-3. Non-admin tries to activate user ? 403
-4. Deactivate user cascades to organizations ? Success
-5. Search users with special characters ? Proper escaping
+1. Update profile with invalid phone ? Error
+2. Deactivate already inactive user ? Error
+3. Activate with non-admin user ? Forbidden
+4. Search users with special characters ? Sanitized results
+5. Page size exceeding max ? Capped at 100
+
+### Concurrent Operations
+1. Two users updating same profile ? Last write wins (optimistic concurrency)
+2. Deactivation while user is logging in ? Login fails
+
+---
+
+## Performance Considerations
+
+### Indexes
+- Email (unique) - for login/search
+- Status - for filtering active users
+- VerificationToken - for email verification
+- ResetToken - for password reset
+
+### Query Optimization
+- Pagination prevents full table scans
+- Search uses indexed columns (Email, FirstName, LastName)
+- Status filter uses indexed column
+
+### Caching Strategy (Future)
+```
+Key: "user:profile:{userId}"
+TTL: 15 minutes
+Invalidate on: Update, Deactivate, Activate
+```
 
 ---
 

@@ -1,148 +1,203 @@
 # TASKS MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
-**Purpose:** Task management and tracking  
+**Purpose:** Task/work item management and tracking  
 **Schema:** `tasks`  
 **Aggregate Roots:** Task  
-**Dependencies:** Teams, Users, Organizations
+**Dependencies:** Teams module, Users module, Organization module
 
 ---
 
 ## Domain Model
 
 ### Task Aggregate
-- TaskId, OrganizationId, TeamId (optional), TaskTitle, Description
-- Status (TODO, IN_PROGRESS, IN_REVIEW, DONE, CANCELLED)
-- Priority (LOW, MEDIUM, HIGH, URGENT)
-- CreatorId, AssigneeId, DueDate, CompletedAt
-- Comments: Collection of TaskComment
-- CreatedAt, UpdatedAt
+- **ID:** TaskId (strongly-typed)
+- **Properties:**
+  - OrganizationId, TeamId (optional - personal tasks)
+  - Title (TaskTitle value object, max 200)
+  - Description (string, max 5000, optional)
+  - Status (TaskStatus enum)
+  - Priority (TaskPriority enum)
+  - CreatorId, AssigneeId (Guid)
+  - DueDate (DateTime?, optional)
+  - CompletedAt (DateTime?, set when Done)
+  - Comments (collection of TaskComment entities)
 
 **Business Rules:**
-1. DueDate must be >= today for new tasks
-2. Assignee must be team member
-3. Status workflow: TODO ? IN_PROGRESS ? IN_REVIEW ? DONE or CANCELLED
-4. Cannot modify cancelled tasks
-5. Comments max 2000 chars
+1. DueDate cannot be in past (for incomplete tasks)
+2. Assignee must be team member (if TeamId set)
+3. Status workflow: TODO ? IN_PROGRESS ? IN_REVIEW ? DONE
+4. Can cancel from any status (except Done)
+5. CompletedAt set automatically when status = Done
 
 ---
 
-## Features (11 Endpoints)
+## Features
 
 ### 1. Create Task
-- **POST** `/api/v1/tasks`
-- Default status: TODO, Assignee: Creator
-- Validates DueDate, Priority, TeamId
+**Endpoint:** `POST /api/v1/tasks`
+- OrganizationId, TeamId?, Title, Description?, Priority, DueDate?
+- Default Status: TODO
+- Creator initially assigned
 - Event: `TaskCreatedDomainEvent`
 
 ### 2. Update Task
-- **PUT** `/api/v1/tasks/{id}`
+**Endpoint:** `PUT /api/v1/tasks/{id}`
 - Creator or Assignee only
-- Updates: Title, Description, Priority, DueDate
+- Cannot update cancelled/completed tasks
+- Title, Description, Priority, DueDate
 - Event: `TaskUpdatedDomainEvent`
 
 ### 3. Assign Task
-- **PUT** `/api/v1/tasks/{id}/assign`
-- Assignee must be team member
-- Cannot assign cancelled/completed tasks
+**Endpoint:** `PUT /api/v1/tasks/{id}/assign`
+- Team member only (if team task)
+- Cannot assign cancelled/completed
 - Event: `TaskAssignedDomainEvent`
 
 ### 4. Change Status
-- **PUT** `/api/v1/tasks/{id}/status`
-- Validates status workflow
-- Sets CompletedAt when DONE
+**Endpoint:** `PUT /api/v1/tasks/{id}/status`
+- Valid workflow transitions
+- Auto-set CompletedAt when Done
 - Event: `TaskStatusChangedDomainEvent`
 
 ### 5. Complete Task
-- **POST** `/api/v1/tasks/{id}/complete`
-- Sets Status=DONE, CompletedAt=now
+**Endpoint:** `POST /api/v1/tasks/{id}/complete`
+- Shortcut for status = Done
+- Sets CompletedAt timestamp
 - Event: `TaskCompletedDomainEvent`
 
 ### 6. Add Comment
-- **POST** `/api/v1/tasks/{id}/comments`
-- Max 2000 chars, min 1 char
+**Endpoint:** `POST /api/v1/tasks/{id}/comments`
 - Team members only
+- Content: 1-2000 chars
 - Event: `TaskCommentAddedDomainEvent`
 
-### 7. Update Comment
-- **PUT** `/api/v1/tasks/{id}/comments/{commentId}`
-- Author only, within 24h
-- Event: `CommentUpdatedDomainEvent` (future)
+### 7. Cancel Task
+**Endpoint:** `POST /api/v1/tasks/{id}/cancel`
+- Cannot cancel completed
+- Status ? CANCELLED
+- Event: `TaskCancelledDomainEvent`
 
-### 8. Delete Comment
-- **DELETE** `/api/v1/tasks/{id}/comments/{commentId}`
-- Author or task creator only
-- Soft delete
-- Event: `CommentDeletedDomainEvent` (future)
-
-### 9. Add Checklist Item
-- **POST** `/api/v1/tasks/{id}/checklist`
+### 8. Get Task Details
+**Endpoint:** `GET /api/v1/tasks/{id}`
 - Team members only
-- Event: `ChecklistItemAddedDomainEvent` (future)
+- Include: Comments, ChecklistItems
 
-### 10. Toggle Checklist Item
-- **PUT** `/api/v1/tasks/{id}/checklist/{itemId}/toggle`
-- Toggles IsCompleted flag
-- Event: `ChecklistItemToggledDomainEvent` (future)
+### 9. List Tasks
+**Endpoint:** `GET /api/v1/tasks`
+- Filter: TeamId, AssigneeId, Status, Priority, DueDateRange
+- Paginated
+- Order: DueDate ASC, CreatedAt DESC
 
-### 11. Get Task Details
-- **GET** `/api/v1/tasks/{id}`
-- Returns task + comments + checklist
-- Team members only
+---
 
-### 12. List Tasks
-- **GET** `/api/v1/tasks`
-- Filters: TeamId, AssigneeId, Status, Priority, DueDateRange
-- Paginated, sorted
+## Enums
+
+```csharp
+public enum TaskStatus 
+{ 
+    ToDo = 0, 
+    InProgress = 1, 
+    InReview = 2, 
+    Done = 3, 
+    Cancelled = 4 
+}
+
+public enum TaskPriority 
+{ 
+    Low = 0, 
+    Medium = 1, 
+    High = 2, 
+    Urgent = 3 
+}
+```
 
 ---
 
 ## Database Schema
 
 ```sql
-tasks.Tasks (Id, OrganizationId, TeamId, Title, Description, Status, Priority, CreatorId, AssigneeId, DueDate, CompletedAt, CreatedAt, UpdatedAt)
-tasks.Comments (Id, TaskId, AuthorId, Content, CreatedAt, UpdatedAt, IsDeleted)
-tasks.ChecklistItems (Id, TaskId, Description, IsCompleted, Order, CreatedAt)
+CREATE TABLE tasks.Tasks (
+    Id UNIQUEIDENTIFIER PRIMARY KEY,
+    OrganizationId UNIQUEIDENTIFIER NOT NULL,
+    TeamId UNIQUEIDENTIFIER NULL,
+    Title NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(5000) NULL,
+    Status NVARCHAR(20) NOT NULL,
+    Priority NVARCHAR(20) NOT NULL,
+    CreatorId UNIQUEIDENTIFIER NOT NULL,
+    AssigneeId UNIQUEIDENTIFIER NULL,
+    DueDate DATETIME2 NULL,
+    CompletedAt DATETIME2 NULL,
+    CreatedAt DATETIME2 NOT NULL,
+    UpdatedAt DATETIME2 NULL,
+    
+    INDEX IX_Tasks_TeamId (TeamId),
+    INDEX IX_Tasks_AssigneeId (AssigneeId),
+    INDEX IX_Tasks_Status (Status),
+    INDEX IX_Tasks_Priority (Priority),
+    INDEX IX_Tasks_DueDate (DueDate),
+    INDEX IX_Tasks_OrganizationId (OrganizationId)
+);
 
-INDEX IX_Tasks_OrganizationId
-INDEX IX_Tasks_TeamId
-INDEX IX_Tasks_AssigneeId
-INDEX IX_Tasks_Status
-INDEX IX_Tasks_DueDate
-INDEX IX_Comments_TaskId
+CREATE TABLE tasks.Comments (
+    Id UNIQUEIDENTIFIER PRIMARY KEY,
+    TaskId UNIQUEIDENTIFIER NOT NULL,
+    UserId UNIQUEIDENTIFIER NOT NULL,
+    Content NVARCHAR(2000) NOT NULL,
+    CreatedAt DATETIME2 NOT NULL,
+    UpdatedAt DATETIME2 NULL,
+    IsDeleted BIT NOT NULL DEFAULT 0,
+    
+    FOREIGN KEY (TaskId) REFERENCES tasks.Tasks(Id) ON DELETE CASCADE,
+    INDEX IX_Comments_TaskId (TaskId),
+    INDEX IX_Comments_UserId (UserId)
+);
 ```
 
 ---
 
-## Status Workflow
-```
-TODO ? IN_PROGRESS ? IN_REVIEW ? DONE
-TODO ? CANCELLED (can cancel from any status except DONE)
-```
+## Integration Points
+
+**Dependencies:**
+- Teams: Validate team exists, user is member
+- Users: Validate user exists and active
+- Organization: Validate org exists
+
+**Outgoing Events:**
+- `TaskCreatedDomainEvent` ? Calendar (optional reminder), Notifications, AuditLog
+- `TaskAssignedDomainEvent` ? Notifications, AuditLog
+- `TaskStatusChangedDomainEvent` ? Notifications, AuditLog
+- `TaskCompletedDomainEvent` ? Notifications, AuditLog
+- `TaskCommentAddedDomainEvent` ? Notifications (mentions), AuditLog
+- `TaskCancelledDomainEvent` ? Notifications, AuditLog
 
 ---
 
-## Authorization
-- Create/Update: Team members
-- Assign: Team members (must assign to team member)
-- Change Status: Assignee or Creator
-- Comments: Team members
+## Access Control
+
+| Action | Creator | Assignee | Team Member | Non-Member |
+|--------|---------|----------|-------------|------------|
+| Create | ? | - | ? | ? |
+| Update | ? | ? | ? | ? |
+| Assign | ? | ? | ? | ? |
+| Change Status | ? | ? | ? | ? |
+| Add Comment | ? | ? | ? | ? |
+| View | ? | ? | ? | ? |
 
 ---
 
-## Key Validations
-- TaskTitle: Required, max 200 chars
-- Description: Max 5000 chars
-- DueDate: Must be >= today (for new tasks)
-- Comment: Min 1 char, max 2000 chars
+## Error Codes
+
+- `Task.NotFound` (404)
+- `Task.Cancelled` (400)
+- `Task.Completed` (400)
+- `Task.DueDateInPast` (400)
+- `Task.InvalidAssignee` (400)
+- `Task.Forbidden` (403)
+- `Task.InvalidStatusTransition` (400)
 
 ---
-
-## Integration
-- Outgoing: TaskCreatedDomainEvent ? Calendar, Notifications
-- Outgoing: TaskAssignedDomainEvent ? Notifications
-- Outgoing: TaskStatusChangedDomainEvent ? Notifications
-- Dependencies: Teams (membership check)
 
 **Last Updated:** January 2026  
 **Status:** Production Ready

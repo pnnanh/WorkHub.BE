@@ -1,7 +1,7 @@
 # ORGANIZATION MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
-**Purpose:** Company/organization structure and membership management  
+**Purpose:** Company/organization structure and member management  
 **Schema:** `organization`  
 **Aggregate Roots:** Organization  
 **Dependencies:** Users module
@@ -15,30 +15,39 @@
 #### Organization
 - **ID:** OrganizationId (strongly-typed)
 - **Properties:**
-  - Name (OrganizationName value object, unique, max 100)
+  - Name (OrganizationName value object, unique globally)
   - Description (string, optional)
   - Industry (string, optional)
   - LogoUrl (string URL, optional)
   - Status (OrganizationStatus enum: Active, Archived)
-  - Members (collection of OrganizationMember)
+  - Members (collection of OrganizationMember child entities)
   - CreatedAt (DateTime)
   - UpdatedAt (DateTime?)
 
-**Child Entities:**
-- **OrganizationMember:**
-  - Id (Guid)
+**Business Rules:**
+1. Organization name must be globally unique
+2. Creator automatically becomes Owner
+3. At least one Owner must exist at all times
+4. Cannot remove the last Owner
+5. Only Owner can archive organization
+6. Archived organizations cannot be modified
+
+---
+
+### Child Entities
+
+#### OrganizationMember
+- **ID:** Guid (entity ID)
+- **Properties:**
   - OrganizationId (Guid)
   - UserId (Guid)
   - Role (OrganizationMemberRole enum)
   - JoinedAt (DateTime)
 
-**Business Rules:**
-1. Organization name must be unique globally
-2. Creator automatically becomes Owner
-3. Must have at least one Owner
-4. Cannot remove the last Owner
-5. Only Owner/Admin can manage members
-6. Owner only can archive organization
+**Member Roles:**
+- **Owner:** Full control, can archive, manage all members
+- **Admin:** Can manage members (except Owner), update org
+- **Member:** Read-only access, can view org details
 
 ---
 
@@ -49,16 +58,17 @@
 **Endpoint:** `POST /api/v1/organizations`
 
 **Input:**
-- Name (string, required, max 100, unique)
+- Name (string, required)
 - Description (string, optional)
 - Industry (string, optional)
 - LogoUrl (string URL, optional)
 
 **Business Rules:**
-- Name must be unique across all organizations
+- Name must be unique globally
+- Name max 100 characters
 - Creator automatically becomes Owner
 - Initial member count = 1 (creator)
-- Status = Active by default
+- Status = Active on creation
 
 **Output:** OrganizationId (Guid)
 
@@ -66,8 +76,14 @@
 - `OrganizationCreatedDomainEvent`
 
 **Side Effects:**
-- Creator added as Owner member
-- Audit log entry created
+- Creator added as first member with Owner role
+- Notification sent to creator (welcome)
+
+**Validation:**
+- Name: required, max 100 chars, unique
+- Description: optional, max 500 chars
+- Industry: optional, max 100 chars
+- LogoUrl: optional, valid URL
 
 ---
 
@@ -76,22 +92,27 @@
 **Endpoint:** `PUT /api/v1/organizations/{id}`
 
 **Input:**
-- OrganizationId (Guid, required)
-- Name (string, required, max 100)
+- OrganizationId (Guid)
+- Name (string, required)
 - Description (string, optional)
 - Industry (string, optional)
 - LogoUrl (string URL, optional)
 
 **Business Rules:**
-- Owner or Admin only
+- Owner or Admin can update
 - Name must be unique if changed
 - Cannot update archived organization
-- All fields except Status can be updated
+- UpdatedAt timestamp is set
 
 **Output:** Result (success/failure)
 
 **Domain Events:**
 - `OrganizationUpdatedDomainEvent`
+
+**Access Control:**
+- Owner: ? Can update
+- Admin: ? Can update
+- Member: ? Cannot update
 
 ---
 
@@ -100,18 +121,22 @@
 **Endpoint:** `GET /api/v1/organizations/{id}`
 
 **Input:**
-- OrganizationId (Guid, required)
+- OrganizationId (Guid)
 
 **Business Rules:**
-- User must be a member to view details
-- Returns organization info + member count + teams count
+- User must be member to view details
+- Returns org info + counts (members, teams)
+- Include creation date and status
 
 **Output:** OrganizationDetailsDto
-- Id, Name, Description, Industry, LogoUrl, Status
-- MemberCount, TeamsCount (future)
+- Id, Name, Description, Industry, LogoUrl
+- Status
+- MemberCount (computed)
 - CreatedAt, UpdatedAt
 
-**Domain Events:** None (read-only)
+**Performance:**
+- Member count calculated via query
+- No sensitive data exposed
 
 ---
 
@@ -120,15 +145,16 @@
 **Endpoint:** `POST /api/v1/organizations/{id}/members`
 
 **Input:**
-- OrganizationId (Guid, required)
-- UserId (Guid, required)
+- OrganizationId (Guid)
+- UserId (Guid)
 - Role (OrganizationMemberRole: Owner, Admin, Member)
 
 **Business Rules:**
-- Owner or Admin only can add members
+- Owner or Admin can add members
 - User must exist and be ACTIVE
 - User cannot already be a member
-- Valid roles: Owner, Admin, Member
+- Role must be valid (Owner, Admin, Member)
+- Cannot add to archived organization
 
 **Output:** Result (success/failure)
 
@@ -136,9 +162,14 @@
 - `MemberAddedDomainEvent`
 
 **Side Effects:**
-- User added to organization
-- Welcome notification sent
-- Audit log entry created
+- Notification sent to new member
+- AuditLog entry created
+
+**Validation:**
+- UserId: must exist in Users module
+- UserId: must be ACTIVE status
+- UserId: not already in organization
+- Role: valid enum value
 
 ---
 
@@ -147,14 +178,15 @@
 **Endpoint:** `DELETE /api/v1/organizations/{id}/members/{userId}`
 
 **Input:**
-- OrganizationId (Guid, required)
-- UserId (Guid, required)
+- OrganizationId (Guid)
+- UserId (Guid)
 
 **Business Rules:**
-- Owner or Admin only can remove members
-- Cannot remove Owner (must transfer ownership first)
-- Cannot remove self if last Owner
-- Cascades: User removed from all teams in organization
+- Owner or Admin can remove members
+- Cannot remove the last Owner
+- Cannot remove from archived organization
+- Cascade: Remove user from all teams in this org
+- Cascade: Unassign from all tasks in this org
 
 **Output:** Result (success/failure)
 
@@ -162,9 +194,14 @@
 - `MemberRemovedDomainEvent`
 
 **Side Effects:**
-- User removed from all teams
-- User's tasks reassigned (future)
-- Audit log entry created
+- Cross-module event triggers:
+  - Teams: Remove from all teams
+  - Tasks: Unassign from all tasks
+- Notification sent to removed member
+- AuditLog entry created
+
+**Protection:**
+- Cannot remove last Owner (business rule enforced)
 
 ---
 
@@ -173,47 +210,55 @@
 **Endpoint:** `PUT /api/v1/organizations/{id}/members/{userId}/role`
 
 **Input:**
-- OrganizationId (Guid, required)
-- UserId (Guid, required)
+- OrganizationId (Guid)
+- UserId (Guid)
 - NewRole (OrganizationMemberRole)
 
 **Business Rules:**
-- Owner or Admin only
+- Only Owner can update roles
 - Cannot demote the last Owner
-- Cannot change self if last Owner
-- Valid role transitions enforced
+- New role must be valid
+- Cannot update role in archived organization
+- Cannot change own role (prevents accidental self-demotion)
 
 **Output:** Result (success/failure)
 
 **Domain Events:**
 - `MemberRoleUpdatedDomainEvent`
 
-**Side Effects:**
-- Member's permissions updated
-- Audit log entry created
+**Access Control:**
+- Owner: ? Can update any role
+- Admin: ? Cannot update roles
+- Member: ? Cannot update roles
+
+**Protection:**
+- Last Owner check prevents orphaned organization
 
 ---
 
-### 7. List Members
+### 7. List Members (Paginated)
 **Query:** `ListMembersQuery`
 **Endpoint:** `GET /api/v1/organizations/{id}/members`
 
 **Input:**
-- OrganizationId (Guid, required)
+- OrganizationId (Guid)
 - PageNumber (int, default 1)
 - PageSize (int, default 20, max 100)
 - RoleFilter (OrganizationMemberRole, optional)
 
 **Business Rules:**
-- Members only can view member list
+- User must be member to view members list
 - Pagination mandatory
-- Can filter by role
+- Can filter by role (Owner, Admin, Member)
+- Ordered by JoinedAt ascending
 
 **Output:** PagedList<OrganizationMemberDto>
-- UserId, UserName, Email, Role, JoinedAt
-- Pagination metadata
+- UserId, UserName, Email
+- Role, JoinedAt
 
-**Domain Events:** None (read-only)
+**Performance:**
+- Join with Users module for user details
+- Indexed on Role for filtering
 
 ---
 
@@ -222,13 +267,17 @@
 **Endpoint:** `DELETE /api/v1/organizations/{id}`
 
 **Input:**
-- OrganizationId (Guid, required)
+- OrganizationId (Guid)
 
 **Business Rules:**
-- Owner only
+- Only Owner can archive
 - Status changes to ARCHIVED
-- Soft delete (data preserved)
-- Cascades: All teams archived, all tasks archived
+- Soft delete (data retained for audit)
+- Cascade effects:
+  - Archive all teams in org
+  - Archive all tasks in teams
+  - Cancel all meetings
+- Cannot archive already archived org
 
 **Output:** Result (success/failure)
 
@@ -236,64 +285,90 @@
 - `OrganizationArchivedDomainEvent`
 
 **Side Effects:**
-- All teams in organization archived
-- All tasks in teams archived
-- Members notified
-- Audit log entry created
+- Cross-module cascade:
+  - Teams: Archive all teams
+  - Tasks: Archive all tasks
+  - Meetings: Cancel all meetings
+- Notifications sent to all members
+- AuditLog comprehensive entry
+
+**Recovery:**
+- No unarchive feature (permanent)
+- Data retained for compliance
 
 ---
 
-### 9. List Organizations
+### 9. List Organizations (User's Orgs)
 **Query:** `ListOrganizationsQuery`
 **Endpoint:** `GET /api/v1/organizations`
 
 **Input:**
-- UserId (from current user, implicit)
+- UserId (Guid, from authentication)
 - PageNumber (int, default 1)
-- PageSize (int, default 20, max 100)
+- PageSize (int, default 20)
 
 **Business Rules:**
 - Returns only organizations where user is a member
-- Pagination mandatory
-- Sorted by name
+- Excludes archived organizations by default
+- Ordered by Name ascending
 
 **Output:** PagedList<OrganizationListItemDto>
-- Id, Name, Industry, LogoUrl, MemberCount, Status
-- Pagination metadata
+- Id, Name, Description
+- LogoUrl, Status
+- MemberRole (user's role in this org)
+- CreatedAt
 
-**Domain Events:** None (read-only)
+**Performance:**
+- Join with OrganizationMembers
+- Filter by UserId
+- Exclude Status = Archived
 
 ---
 
-## Security Considerations
+## Value Objects
 
-### Authorization Rules
-- **Create:** Authenticated users
-- **Update:** Owner or Admin only
-- **Get Details:** Members only
-- **Add Member:** Owner or Admin only
-- **Remove Member:** Owner or Admin only
-- **Update Role:** Owner or Admin only
-- **Archive:** Owner only
-- **List:** Authenticated users (own organizations)
+### OrganizationName
+- **Properties:** Value (string)
+- **Validation:**
+  - Required
+  - Max 100 characters
+  - Globally unique
+  - No special characters except hyphen, underscore
+- **Immutable:** Yes (after creation, update creates new value object)
 
-### Business Constraints
-- Last Owner protection (cannot remove or demote)
-- Cascade deletion on archive
-- Member count tracking
+---
+
+## Enums
+
+### OrganizationMemberRole
+```csharp
+public enum OrganizationMemberRole
+{
+    Owner = 0,   // Full control
+    Admin = 1,   // Manage members, update org
+    Member = 2   // Read-only
+}
+```
+
+### OrganizationStatus
+```csharp
+public enum OrganizationStatus
+{
+    Active = 0,
+    Archived = 1
+}
+```
 
 ---
 
 ## Database Schema
 
-### Tables
-
-#### organization.Organizations
+### Table: organization.Organizations
 ```sql
 CREATE TABLE organization.Organizations (
     Id UNIQUEIDENTIFIER PRIMARY KEY,
     Name NVARCHAR(100) NOT NULL UNIQUE,
-    Description NVARCHAR(MAX) NULL,
+    Description NVARCHAR(500) NULL,
     Industry NVARCHAR(100) NULL,
     LogoUrl NVARCHAR(500) NULL,
     Status NVARCHAR(20) NOT NULL,
@@ -305,7 +380,7 @@ CREATE TABLE organization.Organizations (
 );
 ```
 
-#### organization.OrganizationMembers
+### Table: organization.OrganizationMembers
 ```sql
 CREATE TABLE organization.OrganizationMembers (
     Id UNIQUEIDENTIFIER PRIMARY KEY,
@@ -315,9 +390,10 @@ CREATE TABLE organization.OrganizationMembers (
     JoinedAt DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
     
     FOREIGN KEY (OrganizationId) REFERENCES organization.Organizations(Id) ON DELETE CASCADE,
-    INDEX IX_OrganizationMembers_OrgId (OrganizationId),
+    INDEX IX_OrganizationMembers_OrganizationId (OrganizationId),
     INDEX IX_OrganizationMembers_UserId (UserId),
-    UNIQUE INDEX IX_OrganizationMembers_OrgUser (OrganizationId, UserId)
+    INDEX IX_OrganizationMembers_Role (Role),
+    UNIQUE (OrganizationId, UserId)
 );
 ```
 
@@ -325,14 +401,20 @@ CREATE TABLE organization.OrganizationMembers (
 
 ## Integration Points
 
+### Dependencies
+- **Users Module:** Validates user exists and is ACTIVE
+
 ### Outgoing Events
 - `OrganizationCreatedDomainEvent` ? Notifications, AuditLog
 - `MemberAddedDomainEvent` ? Notifications, AuditLog
-- `MemberRemovedDomainEvent` ? Teams, AuditLog
-- `OrganizationArchivedDomainEvent` ? Teams, Tasks, Notifications, AuditLog
+- `MemberRemovedDomainEvent` ? Teams, Tasks, Notifications, AuditLog
+- `MemberRoleUpdatedDomainEvent` ? Notifications, AuditLog
+- `OrganizationUpdatedDomainEvent` ? AuditLog
+- `OrganizationArchivedDomainEvent` ? Teams, Tasks, Meetings, Notifications, AuditLog
 
-### Dependencies
-- **Users Module:** User existence validation
+### Consumed By
+- **Teams Module:** Validates organization exists before team creation
+- **Tasks Module:** Validates organization for task creation
 
 ---
 
@@ -340,11 +422,12 @@ CREATE TABLE organization.OrganizationMembers (
 
 | Field | Rules |
 |-------|-------|
-| Name | Required, max 100 chars, unique globally |
-| Description | Optional, max 5000 chars |
+| Name | Required, max 100 chars, globally unique, alphanumeric + hyphen/underscore |
+| Description | Optional, max 500 chars |
 | Industry | Optional, max 100 chars |
-| LogoUrl | Optional, URL format, max 500 chars |
-| Role | Must be Owner, Admin, or Member |
+| LogoUrl | Optional, valid URL, max 500 chars |
+| Role | Required, valid enum (Owner/Admin/Member) |
+| UserId | Required, must exist in Users module, must be ACTIVE |
 
 ---
 
@@ -354,28 +437,71 @@ CREATE TABLE organization.OrganizationMembers (
 |------|---------|-------------|
 | Organization.NotFound | Organization not found | 404 |
 | Organization.NameAlreadyExists | Organization name already exists | 400 |
-| Organization.Archived | Cannot perform action on archived organization | 400 |
+| Organization.Archived | Cannot modify archived organization | 400 |
+| Organization.AlreadyArchived | Organization is already archived | 400 |
 | Organization.InsufficientPermissions | Only owners/admins can perform this action | 403 |
 | Organization.MemberAlreadyExists | User is already a member | 400 |
 | Organization.MemberNotFound | Member not found | 404 |
 | Organization.LastOwner | Cannot remove or demote the last owner | 400 |
+| Organization.CannotRemoveSelf | Cannot remove yourself from organization | 400 |
+
+---
+
+## Security Considerations
+
+### Access Control Matrix
+
+| Action | Owner | Admin | Member | Non-Member |
+|--------|-------|-------|--------|------------|
+| Create Org | ? | ? | ? | ? |
+| Update Org | ? | ? | ? | ? |
+| View Details | ? | ? | ? | ? |
+| Add Member | ? | ? | ? | ? |
+| Remove Member | ? | ? | ? | ? |
+| Update Role | ? | ? | ? | ? |
+| Archive Org | ? | ? | ? | ? |
+| List Members | ? | ? | ? | ? |
+
+### Business Rule Protection
+- Last Owner protection prevents orphaned organizations
+- Cascade delete ensures data consistency
+- Archived state is immutable
 
 ---
 
 ## Testing Scenarios
 
 ### Happy Path
-1. Create organization ? Creator becomes Owner
-2. Add members with different roles ? Success
-3. Update organization details ? Success
-4. Archive organization ? Cascades to teams
+1. Create org ? Add members ? Update roles ? Archive
+2. Create org ? Add admin ? Admin adds members
+3. Create org ? Remove member ? Verify cascade to teams
 
 ### Edge Cases
 1. Create org with duplicate name ? Error
 2. Remove last owner ? Error
-3. Non-admin tries to add member ? 403
-4. Archive organization ? All teams archived
-5. Remove member cascades to teams ? Success
+3. Archive org ? Verify teams/tasks archived
+4. Add inactive user ? Error
+5. Non-member tries to view ? Forbidden
+
+### Concurrent Operations
+1. Two owners archiving simultaneously ? One succeeds
+2. Removing member while they're being added to team ? Consistent state
+
+---
+
+## Performance Considerations
+
+### Indexes
+- Name (unique) - for uniqueness check and search
+- Status - for filtering active organizations
+- OrganizationMembers.OrganizationId - for member queries
+- OrganizationMembers.UserId - for user's organizations
+- OrganizationMembers.Role - for role filtering
+
+### Query Optimization
+- Member count calculated efficiently
+- Pagination prevents large result sets
+- Composite index on (OrganizationId, UserId) for uniqueness
 
 ---
 
