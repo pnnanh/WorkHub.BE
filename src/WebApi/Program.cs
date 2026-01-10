@@ -1,4 +1,5 @@
 using System.Text;
+using AuditLog.API;
 using Auth.API;
 using Calendar.API;
 using Chat.API;
@@ -102,6 +103,7 @@ builder.Services.AddMeetingsModule(builder.Configuration);
 builder.Services.AddChatModule(builder.Configuration);
 builder.Services.AddNotificationsModule(builder.Configuration);
 builder.Services.AddFileStorageModule(builder.Configuration);
+builder.Services.AddAuditLogModule(builder.Configuration);
 
 var app = builder.Build();
 
