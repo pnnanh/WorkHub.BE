@@ -1,6 +1,9 @@
+using System;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Interfaces;
+using Tasks.API.Request;
 using Tasks.Application.Commands.AddComment;
 using Tasks.Application.Commands.AssignTask;
 using Tasks.Application.Commands.CancelTask;
@@ -11,7 +14,6 @@ using Tasks.Application.Commands.UpdateTask;
 using Tasks.Application.Queries.GetTaskComments;
 using Tasks.Application.Queries.GetTaskDetails;
 using Tasks.Application.Queries.ListTasks;
-using SharedKernel.Interfaces;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 
@@ -197,24 +199,3 @@ public sealed class TasksController : ControllerBase
             : BadRequest(result.Error);
     }
 }
-
-// Request DTOs
-public record CreateTaskRequest(
-    Guid OrganizationId,
-    Guid? TeamId,
-    string Title,
-    string? Description,
-    TaskPriorityEnum Priority,
-    DateTime? DueDate);
-
-public record UpdateTaskRequest(
-    string Title,
-    string? Description,
-    TaskPriorityEnum Priority,
-    DateTime? DueDate);
-
-public record AssignTaskRequest(Guid AssigneeId);
-
-public record ChangeTaskStatusRequest(TaskStatusEnum NewStatus);
-
-public record AddCommentRequest(string Content);

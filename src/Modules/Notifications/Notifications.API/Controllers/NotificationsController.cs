@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Notifications.API.Request;
 using Notifications.Application.Commands.DeleteNotification;
 using Notifications.Application.Commands.MarkAllAsRead;
 using Notifications.Application.Commands.MarkAsRead;
@@ -101,13 +102,3 @@ public sealed class NotificationsController : ControllerBase
             : BadRequest(result.Error);
     }
 }
-
-// Request DTOs
-public record SendNotificationRequest(
-    Guid UserId,
-    NotificationType Type,
-    string Title,
-    string Message,
-    string? Data,
-    string? RelatedEntityType,
-    Guid? RelatedEntityId);

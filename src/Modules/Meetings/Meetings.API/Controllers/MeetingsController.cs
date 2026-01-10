@@ -1,4 +1,5 @@
 using MediatR;
+using Meetings.API.Request;
 using Meetings.Application.Commands.AddAgendaItem;
 using Meetings.Application.Commands.AddAttendee;
 using Meetings.Application.Commands.AddMinutes;
@@ -142,36 +143,3 @@ public sealed class MeetingsController : ControllerBase
             : BadRequest(result.Error);
     }
 }
-
-// Request DTOs
-public record CreateMeetingRequest(
-    string Title,
-    string? Description,
-    DateTime StartTime,
-    DateTime EndTime,
-    string? Location,
-    string? MeetingUrl,
-    List<Guid>? AttendeeIds,
-    bool RequiredAttendees);
-
-public record RescheduleMeetingRequest(
-    DateTime NewStartTime,
-    DateTime NewEndTime);
-
-public record AddAttendeeRequest(
-    Guid UserId,
-    bool IsRequired);
-
-public record AddAgendaItemRequest(
-    string Title,
-    string? Description,
-    int DurationMinutes);
-
-public record ActionItemDto(
-    string Description,
-    Guid? AssignedToId,
-    DateTime? DueDate);
-
-public record AddMinutesRequest(
-    string Content,
-    List<ActionItemDto>? ActionItems);

@@ -146,9 +146,28 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{26F3DB70
 	ProjectSection(SolutionItems) = preProject
 		tools\add-migration.ps1 = tools\add-migration.ps1
 		tools\add-new-module.ps1 = tools\add-new-module.ps1
+		tools\apply-all-migrations.ps1 = tools\apply-all-migrations.ps1
+		tools\check-migration-status.ps1 = tools\check-migration-status.ps1
+		tools\cleanup-unused-folders.ps1 = tools\cleanup-unused-folders.ps1
 		tools\create-webapi-project.ps1 = tools\create-webapi-project.ps1
+		tools\rollback-all-migrations.ps1 = tools\rollback-all-migrations.ps1
 		tools\setup-dev.ps1 = tools\setup-dev.ps1
 		tools\update-apigateway.ps1 = tools\update-apigateway.ps1
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "modules", "modules", "{0D03747F-1E0F-43D6-8A70-57A7262B4983}"
+	ProjectSection(SolutionItems) = preProject
+		docs\modules\AUDITLOG_BUSINESS_LOGIC.md = docs\modules\AUDITLOG_BUSINESS_LOGIC.md
+		docs\modules\AUTH_BUSINESS_LOGIC.md = docs\modules\AUTH_BUSINESS_LOGIC.md
+		docs\modules\CALENDAR_BUSINESS_LOGIC.md = docs\modules\CALENDAR_BUSINESS_LOGIC.md
+		docs\modules\CHAT_BUSINESS_LOGIC.md = docs\modules\CHAT_BUSINESS_LOGIC.md
+		docs\modules\FILESTORAGE_BUSINESS_LOGIC.md = docs\modules\FILESTORAGE_BUSINESS_LOGIC.md
+		docs\modules\MEETINGS_BUSINESS_LOGIC.md = docs\modules\MEETINGS_BUSINESS_LOGIC.md
+		docs\modules\NOTIFICATIONS_BUSINESS_LOGIC.md = docs\modules\NOTIFICATIONS_BUSINESS_LOGIC.md
+		docs\modules\ORGANIZATION_BUSINESS_LOGIC.md = docs\modules\ORGANIZATION_BUSINESS_LOGIC.md
+		docs\modules\TASKS_BUSINESS_LOGIC.md = docs\modules\TASKS_BUSINESS_LOGIC.md
+		docs\modules\TEAMS_BUSINESS_LOGIC.md = docs\modules\TEAMS_BUSINESS_LOGIC.md
+		docs\modules\USERS_BUSINESS_LOGIC.md = docs\modules\USERS_BUSINESS_LOGIC.md
 	EndProjectSection
 EndProject
 Global
@@ -841,6 +860,7 @@ Global
 		{587FCF35-B86E-4567-A856-3EF33C6A75CC} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{69C1DB55-D40C-4A97-907A-B8A5CAC4A9E9} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{E4E79D56-AC52-4D3C-B3B2-E2C36ADE1278} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{0D03747F-1E0F-43D6-8A70-57A7262B4983} = {D51A0705-0668-485F-8267-1DED370E9905}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {AA1CC13C-7740-4AD7-BFED-4CCAEA0F9FCB}

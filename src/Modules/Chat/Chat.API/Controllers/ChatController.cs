@@ -1,3 +1,4 @@
+using Chat.API.Request;
 using Chat.Application.Commands.CreateRoom;
 using Chat.Application.Commands.DeleteMessage;
 using Chat.Application.Commands.EditMessage;
@@ -113,17 +114,3 @@ public sealed class ChatController : ControllerBase
             : BadRequest(result.Error);
     }
 }
-
-// Request DTOs
-public record CreateRoomRequest(
-    string? Name,
-    ChatRoomType Type,
-    List<Guid> MemberIds);
-
-public record SendMessageRequest(
-    string Content,
-    List<string>? AttachmentUrls);
-
-public record EditMessageRequest(string NewContent);
-
-public record ReactToMessageRequest(Reaction Reaction);

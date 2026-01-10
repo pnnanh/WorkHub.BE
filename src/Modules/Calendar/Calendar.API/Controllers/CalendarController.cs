@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using Calendar.API.Request;
 using Calendar.Application.Commands.AddAttendee;
 using Calendar.Application.Commands.CreateEvent;
 using Calendar.Application.Commands.DeleteEvent;
@@ -154,29 +157,3 @@ public sealed class CalendarController : ControllerBase
             : BadRequest(result.Error);
     }
 }
-
-// Request DTOs
-public record CreateEventRequest(
-    string Title,
-    string? Description,
-    DateTime StartTime,
-    DateTime EndTime,
-    EventType EventType,
-    string? Location,
-    bool IsAllDay,
-    List<Guid>? AttendeeIds);
-
-public record UpdateEventRequest(
-    string Title,
-    string? Description,
-    DateTime StartTime,
-    DateTime EndTime,
-    string? Location,
-    bool IsAllDay);
-
-public record AddAttendeeRequest(Guid UserId);
-
-public record MarkLeaveRequest(
-    DateTime StartDate,
-    DateTime EndDate,
-    LeaveType LeaveType);
