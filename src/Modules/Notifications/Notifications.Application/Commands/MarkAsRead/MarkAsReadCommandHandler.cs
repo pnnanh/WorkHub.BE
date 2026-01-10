@@ -1,0 +1,40 @@
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Result;
+using Notifications.Domain.Aggregates;
+using Notifications.Domain.Repositories;
+using SharedKernel.Interfaces;
+
+namespace Notifications.Application.Commands.MarkAsRead;
+
+internal sealed class MarkAsReadCommandHandler : ICommandHandler<MarkAsReadCommand, Result>
+{
+    private readonly INotificationRepository _notificationRepository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public MarkAsReadCommandHandler(
+        INotificationRepository notificationRepository,
+        IUnitOfWork unitOfWork)
+    {
+        _notificationRepository = notificationRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<Result> Handle(MarkAsReadCommand request, CancellationToken cancellationToken)
+    {
+        var notification = await _notificationRepository.GetByIdAsync(
+            NotificationId.From(request.NotificationId),
+            cancellationToken);
+
+        if (notification is null)
+            return Result.Failure(Error.NotFound("Notification.NotFound", "Notification not found"));
+
+        var markResult = notification.MarkAsRead();
+        if (markResult.IsFailure)
+            return markResult;
+
+        await _notificationRepository.UpdateAsync(notification, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+}

@@ -1,0 +1,122 @@
+using AuditLog.Application.Commands.LogAction;
+using AuditLog.Application.Queries.GetEntityAudit;
+using AuditLog.Application.Queries.GetUserActivity;
+using AuditLog.Application.Queries.SearchAuditLogs;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Domain.Enums;
+
+namespace AuditLog.API.Controllers;
+
+[ApiController]
+[Route("api/audit")]
+[Authorize]
+public sealed class AuditLogController : ControllerBase
+{
+    private readonly ISender _sender;
+
+    public AuditLogController(ISender sender)
+    {
+        _sender = sender;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> LogAction(
+        [FromBody] LogActionRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new LogActionCommand(
+            request.UserId,
+            request.UserEmail,
+            request.Action,
+            request.EntityType,
+            request.EntityId,
+            request.OldValues,
+            request.NewValues,
+            request.IpAddress,
+            request.UserAgent,
+            request.AdditionalData);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(new { auditLogId = result.Value })
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("entities/{type}/{id:guid}")]
+    public async Task<IActionResult> GetEntityAudit(
+        string type,
+        Guid id,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] int pageNumber = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetEntityAuditQuery(type, id, pageSize, pageNumber);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("users/{userId:guid}/activity")]
+    public async Task<IActionResult> GetUserActivity(
+        Guid userId,
+        [FromQuery] DateTime? startDate,
+        [FromQuery] DateTime? endDate,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] int pageNumber = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetUserActivityQuery(userId, startDate, endDate, pageSize, pageNumber);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("search")]
+    public async Task<IActionResult> SearchAuditLogs(
+        [FromQuery] Guid? userId,
+        [FromQuery] string? entityType,
+        [FromQuery] Guid? entityId,
+        [FromQuery] AuditAction? action,
+        [FromQuery] DateTime? startDate,
+        [FromQuery] DateTime? endDate,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] int pageNumber = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new SearchAuditLogsQuery(
+            userId,
+            entityType,
+            entityId,
+            action,
+            startDate,
+            endDate,
+            pageSize,
+            pageNumber);
+
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+}
+
+// Request DTO
+public record LogActionRequest(
+    Guid UserId,
+    string UserEmail,
+    AuditAction Action,
+    string EntityType,
+    Guid EntityId,
+    string? OldValues,
+    string? NewValues,
+    string? IpAddress,
+    string? UserAgent,
+    string? AdditionalData);

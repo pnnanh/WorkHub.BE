@@ -1,0 +1,117 @@
+using BuildingBlocks.Domain;
+using BuildingBlocks.Result;
+using Notifications.Domain.Events;
+using SharedKernel.Domain.Enums;
+
+namespace Notifications.Domain.Aggregates;
+
+public sealed class Notification : AggregateRoot<NotificationId>
+{
+    public Guid UserId { get; private set; }
+    public NotificationType Type { get; private set; }
+    public string Title { get; private set; } = null!;
+    public string Message { get; private set; } = null!;
+    public string? Data { get; private set; }
+    public string? RelatedEntityType { get; private set; }
+    public Guid? RelatedEntityId { get; private set; }
+    public bool IsRead { get; private set; }
+    public DateTime? ReadAt { get; private set; }
+    public new DateTime CreatedAt { get; private set; }
+    public DateTime? ExpiresAt { get; private set; }
+
+    private Notification() { } // EF Core
+
+    private Notification(
+        NotificationId id,
+        Guid userId,
+        NotificationType type,
+        string title,
+        string message,
+        string? data,
+        string? relatedEntityType,
+        Guid? relatedEntityId,
+        DateTime? expiresAt) : base(id)
+    {
+        UserId = userId;
+        Type = type;
+        Title = title;
+        Message = message;
+        Data = data;
+        RelatedEntityType = relatedEntityType;
+        RelatedEntityId = relatedEntityId;
+        IsRead = false;
+        CreatedAt = DateTime.UtcNow;
+        ExpiresAt = expiresAt ?? DateTime.UtcNow.AddDays(30);
+    }
+
+    public static Result<Notification> Create(
+        Guid userId,
+        NotificationType type,
+        string title,
+        string message,
+        string? data = null,
+        string? relatedEntityType = null,
+        Guid? relatedEntityId = null,
+        DateTime? expiresAt = null)
+    {
+        if (userId == Guid.Empty)
+            return Result<Notification>.Failure(
+                Error.Validation("Notification.InvalidUserId", "User ID is required"));
+
+        if (string.IsNullOrWhiteSpace(title))
+            return Result<Notification>.Failure(
+                Error.Validation("Notification.TitleRequired", "Notification title is required"));
+
+        if (title.Length > 200)
+            return Result<Notification>.Failure(
+                Error.Validation("Notification.TitleTooLong", "Title cannot exceed 200 characters"));
+
+        if (string.IsNullOrWhiteSpace(message))
+            return Result<Notification>.Failure(
+                Error.Validation("Notification.MessageRequired", "Notification message is required"));
+
+        if (message.Length > 1000)
+            return Result<Notification>.Failure(
+                Error.Validation("Notification.MessageTooLong", "Message cannot exceed 1000 characters"));
+
+        var id = NotificationId.New();
+        var notification = new Notification(
+            id,
+            userId,
+            type,
+            title,
+            message,
+            data,
+            relatedEntityType,
+            relatedEntityId,
+            expiresAt);
+
+        notification.RaiseDomainEvent(new NotificationCreatedDomainEvent(
+            id.Value,
+            userId,
+            type,
+            title,
+            message));
+
+        return Result<Notification>.Success(notification);
+    }
+
+    public Result MarkAsRead()
+    {
+        if (IsRead)
+            return Result.Failure(
+                Error.Validation("Notification.AlreadyRead", "Notification is already read"));
+
+        IsRead = true;
+        ReadAt = DateTime.UtcNow;
+
+        RaiseDomainEvent(new NotificationReadDomainEvent(Id.Value, UserId));
+
+        return Result.Success();
+    }
+
+    public bool IsExpired()
+    {
+        return ExpiresAt.HasValue && DateTime.UtcNow > ExpiresAt.Value;
+    }
+}

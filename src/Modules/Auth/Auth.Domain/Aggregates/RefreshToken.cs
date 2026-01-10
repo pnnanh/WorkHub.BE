@@ -11,7 +11,7 @@ public class RefreshToken : AggregateRoot<RefreshTokenId>
     public Guid UserId { get; private set; }
     public string Token { get; private set; } = string.Empty;
     public DateTime ExpiresAt { get; private set; }
-    public DateTime CreatedAt { get; private set; }
+    public new DateTime CreatedAt { get; private set; }
     public bool IsRevoked { get; private set; }
     public DateTime? RevokedAt { get; private set; }
 
