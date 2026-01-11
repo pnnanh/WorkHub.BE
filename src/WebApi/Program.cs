@@ -11,7 +11,6 @@ using Microsoft.IdentityModel.Tokens;
 using Notifications.API;
 using Organization.API;
 using Serilog;
-using Swashbuckle.AspNetCore.SwaggerGen;
 using Tasks.API;
 using Teams.API;
 using Users.API;
@@ -26,7 +25,13 @@ builder.Host.UseSerilog((context, configuration) =>
 // Add services to the container
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+
+// Configure Swagger with custom schema ID
+builder.Services.AddSwaggerGen(options =>
+{
+    // Use full name for schema IDs to avoid conflicts
+    options.CustomSchemaIds(type => type.FullName?.Replace("+", "."));
+});
 
 // JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("Jwt");

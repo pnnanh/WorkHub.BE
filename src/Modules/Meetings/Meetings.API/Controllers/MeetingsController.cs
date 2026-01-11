@@ -117,7 +117,7 @@ public sealed class MeetingsController : ControllerBase
     public async Task<IActionResult> AddMinutes(Guid id, [FromBody] AddMinutesRequest request, CancellationToken cancellationToken)
     {
         var actionItems = request.ActionItems?
-            .Select(a => new ActionItemRequest(a.Description, a.AssignedToId, a.DueDate))
+            .Select(a => new Meetings.Application.Commands.AddMinutes.ActionItemRequest(a.Description, a.AssignedToId, a.DueDate))
             .ToList();
 
         var command = new AddMinutesCommand(id, request.Content, actionItems);
