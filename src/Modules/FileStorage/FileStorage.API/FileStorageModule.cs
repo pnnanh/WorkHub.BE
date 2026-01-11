@@ -35,11 +35,11 @@ public static class FileStorageModule
         // Add MediatR
         services.AddMediatR(cfg =>
         {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.UploadFile.UploadFileCommand).Assembly);
+            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.UploadFileCommand).Assembly);
         });
 
         // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.UploadFile.UploadFileCommand).Assembly);
+        services.AddValidatorsFromAssembly(typeof(Application.Commands.UploadFileCommand).Assembly);
 
         return services;
     }

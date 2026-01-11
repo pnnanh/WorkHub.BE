@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Calendar.API.Request;
+using Calendar.API.Requests;
 using Calendar.Application.Commands.AddAttendee;
 using Calendar.Application.Commands.CreateEvent;
 using Calendar.Application.Commands.DeleteEvent;

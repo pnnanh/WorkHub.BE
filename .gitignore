@@ -416,3 +416,5 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+/tools/refactor-auditlog-to-layered.ps1
+/tools/refactor-filestorage-to-layered.ps1

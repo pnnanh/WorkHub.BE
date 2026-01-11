@@ -3,7 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Interfaces;
-using Tasks.API.Request;
+using Tasks.API.Requests;
 using Tasks.Application.Commands.AddComment;
 using Tasks.Application.Commands.AssignTask;
 using Tasks.Application.Commands.CancelTask;

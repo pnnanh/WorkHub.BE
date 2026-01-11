@@ -1,5 +1,5 @@
 using MediatR;
-using Meetings.API.Request;
+using Meetings.API.Requests;
 using Meetings.Application.Commands.AddAgendaItem;
 using Meetings.Application.Commands.AddAttendee;
 using Meetings.Application.Commands.AddMinutes;

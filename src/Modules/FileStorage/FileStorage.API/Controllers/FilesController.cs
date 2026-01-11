@@ -1,7 +1,6 @@
-using FileStorage.Application.Commands.DeleteFile;
-using FileStorage.Application.Commands.UploadFile;
-using FileStorage.Application.Queries.GetFileMetadata;
-using FileStorage.Application.Queries.ListFiles;
+using FileStorage.Application.Commands;
+using FileStorage.Application.DTOs;
+using FileStorage.Application.Queries;
 using FileStorage.Domain.Aggregates;
 using FileStorage.Domain.Services;
 using MediatR;

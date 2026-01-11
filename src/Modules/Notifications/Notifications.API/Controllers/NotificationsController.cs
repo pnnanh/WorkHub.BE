@@ -1,7 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Notifications.API.Request;
+using Notifications.API.Requests;
 using Notifications.Application.Commands.DeleteNotification;
 using Notifications.Application.Commands.MarkAllAsRead;
 using Notifications.Application.Commands.MarkAsRead;

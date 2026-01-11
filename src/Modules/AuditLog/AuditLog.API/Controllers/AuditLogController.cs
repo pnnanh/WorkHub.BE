@@ -1,8 +1,6 @@
-using AuditLog.API.Request;
-using AuditLog.Application.Commands.LogAction;
-using AuditLog.Application.Queries.GetEntityAudit;
-using AuditLog.Application.Queries.GetUserActivity;
-using AuditLog.Application.Queries.SearchAuditLogs;
+using AuditLog.API.Requests;
+using AuditLog.Application.Commands;
+using AuditLog.Application.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

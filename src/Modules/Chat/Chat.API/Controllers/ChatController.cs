@@ -1,4 +1,4 @@
-using Chat.API.Request;
+using Chat.API.Requests;
 using Chat.Application.Commands.CreateRoom;
 using Chat.Application.Commands.DeleteMessage;
 using Chat.Application.Commands.EditMessage;
