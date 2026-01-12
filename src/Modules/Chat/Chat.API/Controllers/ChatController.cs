@@ -14,7 +14,7 @@ using SharedKernel.Domain.Enums;
 namespace Chat.API.Controllers;
 
 [ApiController]
-[Route("api/chat")]
+[Route("api/v1/chat")]
 [Authorize]
 public sealed class ChatController : ControllerBase
 {

@@ -9,7 +9,7 @@ using SharedKernel.Domain.Enums;
 namespace AuditLog.API.Controllers;
 
 [ApiController]
-[Route("api/audit")]
+[Route("api/v1/audit")]
 [Authorize]
 public sealed class AuditLogController : ControllerBase
 {

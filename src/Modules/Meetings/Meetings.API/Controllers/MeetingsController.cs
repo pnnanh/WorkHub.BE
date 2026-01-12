@@ -16,7 +16,7 @@ using SharedKernel.Domain.Enums;
 namespace Meetings.API.Controllers;
 
 [ApiController]
-[Route("api/meetings")]
+[Route("api/v1/meetings")]
 [Authorize]
 public sealed class MeetingsController : ControllerBase
 {

@@ -12,7 +12,7 @@ using SharedKernel.Domain.Enums;
 namespace FileStorage.API.Controllers;
 
 [ApiController]
-[Route("api/files")]
+[Route("api/v1/files")]
 [Authorize]
 public sealed class FilesController : ControllerBase
 {

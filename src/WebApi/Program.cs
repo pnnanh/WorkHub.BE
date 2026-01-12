@@ -74,6 +74,13 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
+// Configure HTTPS Redirection
+builder.Services.AddHttpsRedirection(options =>
+{
+    options.RedirectStatusCode = StatusCodes.Status307TemporaryRedirect;
+    options.HttpsPort = 7117;
+});
+
 // Add CORS
 builder.Services.AddCors(options =>
 {
@@ -124,6 +131,7 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+// Configure HTTPS Redirection with specific port
 app.UseHttpsRedirection();
 
 app.UseCors();

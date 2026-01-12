@@ -16,7 +16,7 @@ using Teams.Application.Queries.ListTeams;
 namespace Teams.API.Controllers;
 
 [ApiController]
-[Route("api/teams")]
+[Route("api/v1/teams")]
 [Authorize]
 public sealed class TeamsController : ControllerBase
 {

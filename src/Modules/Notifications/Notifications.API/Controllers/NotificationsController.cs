@@ -13,7 +13,7 @@ using SharedKernel.Domain.Enums;
 namespace Notifications.API.Controllers;
 
 [ApiController]
-[Route("api/notifications")]
+[Route("api/v1/notifications")]
 [Authorize]
 public sealed class NotificationsController : ControllerBase
 {

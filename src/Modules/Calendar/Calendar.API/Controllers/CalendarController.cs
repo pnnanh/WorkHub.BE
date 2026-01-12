@@ -18,7 +18,7 @@ using SharedKernel.Domain.Enums;
 namespace Calendar.API.Controllers;
 
 [ApiController]
-[Route("api/calendar")]
+[Route("api/v1/calendar")]
 [Authorize]
 public sealed class CalendarController : ControllerBase
 {

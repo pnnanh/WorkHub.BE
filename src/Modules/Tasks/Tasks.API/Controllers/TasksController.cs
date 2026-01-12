@@ -20,7 +20,7 @@ using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 namespace Tasks.API.Controllers;
 
 [ApiController]
-[Route("api/tasks")]
+[Route("api/v1/tasks")]
 [Authorize]
 public sealed class TasksController : ControllerBase
 {
