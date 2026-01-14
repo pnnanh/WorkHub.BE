@@ -1,4 +1,4 @@
-using Chat.API.Request;
+using Chat.API.Requests;
 using Chat.Application.Commands.CreateRoom;
 using Chat.Application.Commands.DeleteMessage;
 using Chat.Application.Commands.EditMessage;
@@ -14,7 +14,7 @@ using SharedKernel.Domain.Enums;
 namespace Chat.API.Controllers;
 
 [ApiController]
-[Route("api/chat")]
+[Route("api/v1/chat")]
 [Authorize]
 public sealed class ChatController : ControllerBase
 {

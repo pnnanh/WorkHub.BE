@@ -148,7 +148,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{26F3DB70
 		tools\add-new-module.ps1 = tools\add-new-module.ps1
 		tools\apply-all-migrations.ps1 = tools\apply-all-migrations.ps1
 		tools\check-migration-status.ps1 = tools\check-migration-status.ps1
-		tools\cleanup-unused-folders.ps1 = tools\cleanup-unused-folders.ps1
 		tools\create-webapi-project.ps1 = tools\create-webapi-project.ps1
 		tools\rollback-all-migrations.ps1 = tools\rollback-all-migrations.ps1
 		tools\setup-dev.ps1 = tools\setup-dev.ps1

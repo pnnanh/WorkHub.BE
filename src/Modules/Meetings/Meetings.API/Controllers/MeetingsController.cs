@@ -1,5 +1,5 @@
 using MediatR;
-using Meetings.API.Request;
+using Meetings.API.Requests;
 using Meetings.Application.Commands.AddAgendaItem;
 using Meetings.Application.Commands.AddAttendee;
 using Meetings.Application.Commands.AddMinutes;
@@ -16,7 +16,7 @@ using SharedKernel.Domain.Enums;
 namespace Meetings.API.Controllers;
 
 [ApiController]
-[Route("api/meetings")]
+[Route("api/v1/meetings")]
 [Authorize]
 public sealed class MeetingsController : ControllerBase
 {
@@ -117,7 +117,7 @@ public sealed class MeetingsController : ControllerBase
     public async Task<IActionResult> AddMinutes(Guid id, [FromBody] AddMinutesRequest request, CancellationToken cancellationToken)
     {
         var actionItems = request.ActionItems?
-            .Select(a => new ActionItemRequest(a.Description, a.AssignedToId, a.DueDate))
+            .Select(a => new Meetings.Application.Commands.AddMinutes.ActionItemRequest(a.Description, a.AssignedToId, a.DueDate))
             .ToList();
 
         var command = new AddMinutesCommand(id, request.Content, actionItems);

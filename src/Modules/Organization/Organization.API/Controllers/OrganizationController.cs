@@ -16,7 +16,7 @@ using Organization.Application.Queries.ListOrganizations;
 namespace Organization.API.Controllers;
 
 [ApiController]
-[Route("api/organizations")]
+[Route("api/v1/organizations")]
 [Authorize]
 public sealed class OrganizationController : ControllerBase
 {

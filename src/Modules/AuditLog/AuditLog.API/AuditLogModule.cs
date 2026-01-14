@@ -30,11 +30,11 @@ public static class AuditLogModule
         // Add MediatR
         services.AddMediatR(cfg =>
         {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.LogAction.LogActionCommand).Assembly);
+            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.LogActionCommand).Assembly);
         });
 
         // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.LogAction.LogActionCommand).Assembly);
+        services.AddValidatorsFromAssembly(typeof(Application.Commands.LogActionCommand).Assembly);
 
         return services;
     }

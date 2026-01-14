@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Calendar.API.Request;
+using Calendar.API.Requests;
 using Calendar.Application.Commands.AddAttendee;
 using Calendar.Application.Commands.CreateEvent;
 using Calendar.Application.Commands.DeleteEvent;
@@ -18,7 +18,7 @@ using SharedKernel.Domain.Enums;
 namespace Calendar.API.Controllers;
 
 [ApiController]
-[Route("api/calendar")]
+[Route("api/v1/calendar")]
 [Authorize]
 public sealed class CalendarController : ControllerBase
 {

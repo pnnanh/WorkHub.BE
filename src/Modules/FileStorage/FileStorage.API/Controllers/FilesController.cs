@@ -1,7 +1,7 @@
-using FileStorage.Application.Commands.DeleteFile;
-using FileStorage.Application.Commands.UploadFile;
-using FileStorage.Application.Queries.GetFileMetadata;
-using FileStorage.Application.Queries.ListFiles;
+using FileStorage.API.Requests;
+using FileStorage.Application.Commands;
+using FileStorage.Application.DTOs;
+using FileStorage.Application.Queries;
 using FileStorage.Domain.Aggregates;
 using FileStorage.Domain.Services;
 using MediatR;
@@ -12,7 +12,7 @@ using SharedKernel.Domain.Enums;
 namespace FileStorage.API.Controllers;
 
 [ApiController]
-[Route("api/files")]
+[Route("api/v1/files")]
 [Authorize]
 public sealed class FilesController : ControllerBase
 {
@@ -33,18 +33,14 @@ public sealed class FilesController : ControllerBase
     [HttpPost("upload")]
     [RequestSizeLimit(52428800)] // 50MB
     [RequestFormLimits(MultipartBodyLengthLimit = 52428800)]
-    public async Task<IActionResult> UploadFile(
-        [FromForm] IFormFile file,
-        [FromForm] string? relatedEntityType,
-        [FromForm] Guid? relatedEntityId,
-        [FromForm] FileAccessControl accessControl = FileAccessControl.Private,
-        CancellationToken cancellationToken = default)
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> UploadFile([FromForm] UploadFileRequest request, CancellationToken cancellationToken = default)
     {
         var command = new UploadFileCommand(
-            file,
-            relatedEntityType,
-            relatedEntityId,
-            accessControl);
+            request.File,
+            request.RelatedEntityType,
+            request.RelatedEntityId,
+            request.AccessControl);
 
         var result = await _sender.Send(command, cancellationToken);
 

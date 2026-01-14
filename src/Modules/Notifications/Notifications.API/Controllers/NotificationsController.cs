@@ -1,7 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Notifications.API.Request;
+using Notifications.API.Requests;
 using Notifications.Application.Commands.DeleteNotification;
 using Notifications.Application.Commands.MarkAllAsRead;
 using Notifications.Application.Commands.MarkAsRead;
@@ -13,7 +13,7 @@ using SharedKernel.Domain.Enums;
 namespace Notifications.API.Controllers;
 
 [ApiController]
-[Route("api/notifications")]
+[Route("api/v1/notifications")]
 [Authorize]
 public sealed class NotificationsController : ControllerBase
 {

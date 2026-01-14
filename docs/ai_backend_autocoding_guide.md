@@ -265,79 +265,320 @@ Handlers folder is **DEPRECATED**.
 
 ---
 
-## 8. Reserved Directories Policy
+## 8. Reserved Directories Policy (UPDATED)
 
-The following directories are **RESERVED** and MUST NOT be used unless explicitly instructed:
+The following directories should be used based on **module complexity and future scalability needs**:
 
-* Module.Application/DTOs
-* Module.Application/Handlers
-* Module.Domain/Entities
-* Module.Domain/ValueObjects
+### Default: Vertical Slice Architecture (Preferred)
 
-Default behavior:
+Each use case MUST be grouped under its feature folder:
 
-* Prefer Vertical Slice
-* Place handlers next to commands/queries
+```
+Commands/<UseCase>/
+Queries/<UseCase>/
+```
 
----
+**Use when:**
+- Module has complex business logic
+- High likelihood of microservices extraction
+- Multiple features that may evolve independently
+- Need clear feature boundaries
 
-## 9. Domain Event Rules
-
-* Raised inside Domain only
-* Immutable
-* Handlers live in Application
-* No direct module calls
-
----
-
-## 10. Module Registration Pattern (MANDATORY)
-
-* Each module exposes:
-  `Add<ModuleName>Module(IServiceCollection, IConfiguration)`
-
-- Program.cs MUST NOT register module services directly.
-
-- AI Agents MUST:
-  - Generate or update Module Registration class when adding features
-  - Modify Program.cs ONLY to call Add<ModuleName>Module(...)
-
-Example Structure:
-  Modules/
-└── Team/
-    ├── Team.API/
-    │   └── TeamModule.cs   👈 Create new here
-    ├── Team.Application/
-    ├── Team.Domain/
-    └── Team.Infrastructure/
----
-
-## 11. Coding Rules
-
-* No Service Locator
-* No static global state
-* One Aggregate Root per transaction
-* No TODO / placeholder logic
+**Structure:**
+```
+Module.Application/
+├── Commands/
+│   ├── CreateEntity/
+│   │   ├── CreateEntityCommand.cs
+│   │   ├── CreateEntityCommandHandler.cs
+│   │   ├── CreateEntityCommandValidator.cs
+│   │   └── CreateEntityResponseDto.cs (optional)
+│   └── UpdateEntity/
+│       ├── UpdateEntityCommand.cs
+│       ├── UpdateEntityCommandHandler.cs
+│       └── UpdateEntityCommandValidator.cs
+└── Queries/
+    ├── GetEntityDetails/
+    │   ├── GetEntityDetailsQuery.cs
+    │   ├── GetEntityDetailsQueryHandler.cs
+    │   └── EntityDetailsDto.cs
+    └── ListEntities/
+        ├── ListEntitiesQuery.cs
+        ├── ListEntitiesQueryHandler.cs
+        └── EntityListItemDto.cs
+```
 
 ---
 
-## 12. If Anything Is Unclear
+### Alternative: Layered Approach (For Simple Modules)
 
-If any requirement is ambiguous:
+**Use when:**
+- Module is simple CRUD with minimal business logic
+- DTOs are shared across multiple features
+- Unlikely to need independent microservices extraction
+- Fewer than 10 total commands/queries
+- Utility/Infrastructure modules (AuditLog, Notifications, FileStorage)
 
-> STOP and ASK before generating code.
+**Structure:**
+```
+Module.Application/
+├── Commands/
+│   ├── CreateEntityCommand.cs
+│   ├── UpdateEntityCommand.cs
+│   └── DeleteEntityCommand.cs
+├── Queries/
+│   ├── GetEntityQuery.cs
+│   └── ListEntitiesQuery.cs
+├── Handlers/
+│   ├── CreateEntityCommandHandler.cs
+│   ├── UpdateEntityCommandHandler.cs
+│   ├── GetEntityQueryHandler.cs
+│   └── ListEntitiesQueryHandler.cs
+├── Validators/
+│   ├── CreateEntityCommandValidator.cs
+│   └── UpdateEntityCommandValidator.cs
+└── DTOs/
+    ├── EntityDto.cs              ← Shared across queries
+    └── EntityListItemDto.cs
+```
 
-DO NOT assume or modify architecture.
+---
+
+### Decision Matrix
+
+| Criteria | Vertical Slice | Layered |
+|----------|---------------|---------|
+| Use Cases | > 10 | < 10 |
+| Business Logic | Complex | Simple CRUD |
+| Domain Events | Yes | Rare |
+| Microservices Likelihood | High | Low |
+| Shared DTOs | No | Yes |
+| Team Size | Multiple teams | Single team |
+
+**Examples from WorkHub:**
+
+**Vertical Slice:**
+- ✅ Tasks (complex workflows, likely to scale)
+- ✅ Teams (rich domain, independent scaling)
+- ✅ Organizations (core domain)
+- ✅ Meetings (complex scheduling logic)
+- ✅ Calendar (event-driven, complex queries)
+
+**Layered (Acceptable):**
+- ✅ AuditLog (simple logging, shared DTOs)
+- ✅ Notifications (thin wrapper over messaging)
+- ✅ FileStorage (basic CRUD over blob storage)
+- ✅ Chat (may start simple, can refactor later)
+
+---
+
+### Migration Path
+
+If a module grows complex, migrate from Layered → Vertical Slice:
+
+```powershell
+# Before (Layered)
+Module.Application/
+├── Handlers/
+│   ├── CreateEntityCommandHandler.cs
+│   └── UpdateEntityCommandHandler.cs
+└── DTOs/
+    └── EntityDto.cs
+
+# After (Vertical Slice)
+Module.Application/
+├── Commands/
+│   ├── CreateEntity/
+│   │   ├── CreateEntityCommandHandler.cs
+│   │   └── CreateEntityResponseDto.cs
+│   └── UpdateEntity/
+│       └── UpdateEntityCommandHandler.cs
+```
 
 ---
 
 ## 13. Usage Instruction for AI Agents
 
-Prompt example:
+### Basic Prompt Example
 
 ```
 Use AI_BACKEND_AUTO_CODING_GUIDE.md.
-Generate backend code for <USE CASE> only.
+Generate backend code for <USE CASE> in <MODULE>.
 Do not change architecture or folder structure.
 ```
+
+### With Architecture Choice
+
+```
+Use AI_BACKEND_AUTO_CODING_GUIDE.md.
+Module: <MODULE_NAME>
+Use Case: <USE_CASE>
+Architecture: [Vertical Slice / Layered] (optional - AI will decide if not specified)
+```
+
+### Assessment Prompt
+
+```
+Use AI_BACKEND_AUTO_CODING_GUIDE.md.
+Analyze <MODULE> complexity and recommend architecture (Vertical Slice or Layered).
+Then implement <USE_CASE>.
+```
+
+---
+
+### AI Decision Process
+
+1. **Check if module exists**
+   - If yes → Use existing architecture (don't mix)
+   - If no → Assess complexity
+
+2. **Assess complexity** (see Section 14)
+   - Complex → Vertical Slice
+   - Simple → Layered
+   - Unclear → Ask user
+
+3. **Generate code** following chosen architecture
+
+4. **Document** choice in comments:
+   ```csharp
+   // Architecture: Vertical Slice
+   // Reason: Complex domain with 15+ use cases, likely to scale independently
+   ```
+
+---
+
+## 14. Module Complexity Assessment (NEW)
+
+Before implementing a feature, assess module complexity to choose the right architecture.
+
+### Complexity Indicators
+
+#### Simple Module (Use Layered)
+- [ ] Fewer than 10 commands/queries total
+- [ ] Mostly CRUD operations
+- [ ] Minimal business rules
+- [ ] Single responsibility
+- [ ] Unlikely to scale independently
+- [ ] Shared DTOs across features
+- [ ] No domain events
+
+**Examples:** AuditLog, Notifications, FileStorage
+
+---
+
+#### Complex Module (Use Vertical Slice)
+- [ ] More than 10 use cases
+- [ ] Rich domain logic
+- [ ] Multiple aggregates
+- [ ] Domain events
+- [ ] Independent scaling needs
+- [ ] Feature-specific DTOs
+- [ ] Multiple teams/developers
+
+**Examples:** Tasks, Teams, Organizations, Meetings
+
+---
+
+### Assessment Questions
+
+Ask these before generating code:
+
+1. **Will this module need to scale independently?**
+   - Yes → Vertical Slice
+   - No → Layered (acceptable)
+
+2. **Does it contain complex business rules?**
+   - Yes → Vertical Slice
+   - No → Layered (acceptable)
+
+3. **How many use cases will it have?**
+   - < 10 → Layered (acceptable)
+   - \> 10 → Vertical Slice
+
+4. **Are DTOs shared across all features?**
+   - Yes → Layered (acceptable)
+   - No → Vertical Slice
+
+5. **Is it a core business domain?**
+   - Yes → Vertical Slice
+   - No → Evaluate other factors
+
+---
+
+### Real-World Examples from WorkHub
+
+```
+✅ VERTICAL SLICE (Recommended)
+
+Tasks Module:
+- Complex: CreateTask, AssignTask, UpdateTask, CompleteTask, CancelTask, AddComment, ChangeStatus
+- Domain Logic: Task lifecycle, assignment rules, status transitions
+- Scaling: Independent task service likely
+- Architecture: ✅ Vertical Slice
+
+Teams Module:
+- Complex: CreateTeam, AddMember, RemoveMember, TransferLead, ArchiveTeam
+- Domain Logic: Membership validation, role management
+- Scaling: Independent team service possible
+- Architecture: ✅ Vertical Slice
+
+---
+
+✅ LAYERED (Acceptable for simplicity)
+
+AuditLog Module:
+- Simple: LogAction, SearchLogs, GetEntityAudit, GetUserActivity
+- Domain Logic: None (just records events)
+- Scaling: Unlikely to need independent service
+- Shared DTOs: AuditLogDto used everywhere
+- Architecture: ✅ Layered (acceptable)
+
+Notifications Module:
+- Simple: SendNotification, MarkAsRead, GetNotifications
+- Domain Logic: Minimal (just routes messages)
+- Scaling: May need scaling, but not domain complexity
+- Architecture: ✅ Layered → can migrate later if needed
+```
+
+---
+
+### Migration Strategy
+
+Start simple, refactor when needed:
+
+```
+Phase 1: Start Layered (Simple Module)
+AuditLog.Application/
+├── Handlers/
+├── DTOs/
+
+Phase 2: Module Grows Complex
+- Add business rules
+- Need feature isolation
+- Prepare for microservices
+
+Phase 3: Migrate to Vertical Slice
+AuditLog.Application/
+├── Commands/LogAction/
+├── Queries/SearchAuditLogs/
+└── Queries/GetEntityAudit/
+```
+
+**Migration is easier than over-engineering from the start.**
+
+---
+
+### AI Agent Default Behavior
+
+Unless explicitly instructed:
+
+1. **Default to Vertical Slice** for new modules
+2. **Use Layered** only for confirmed simple modules:
+   - AuditLog
+   - Notifications
+   - FileStorage
+3. **Ask user** if module complexity is unclear
+4. **Document** architecture choice in code comments
+
 ---
 **END OF DOCUMENT**
