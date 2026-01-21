@@ -24,6 +24,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     public string? Location { get; private set; }
     public string? MeetingUrl { get; private set; }
     public string? Minutes { get; private set; }
+    public string? CancellationReason { get; private set; }
 
     public IReadOnlyCollection<MeetingAttendee> Attendees => _attendees.AsReadOnly();
     public IReadOnlyCollection<AgendaItem> AgendaItems => _agendaItems.AsReadOnly();
@@ -358,6 +359,68 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         Minutes = content;
 
         RaiseDomainEvent(new MinutesUpdatedDomainEvent(Id.Value, content));
+
+        return Result.Success();
+    }
+
+    public Result Cancel(Guid requestingUserId, string? cancellationReason = null)
+    {
+        // Only organizer can cancel
+        if (requestingUserId != OrganizerId)
+            return Result.Failure(
+                Error.Validation("Meeting.NotOrganizer", "Only the meeting organizer can cancel"));
+
+        // Cannot cancel before meeting starts (must be before or at start time)
+        if (DateTime.UtcNow > StartTime)
+            return Result.Failure(
+                Error.Validation("Meeting.AlreadyStarted", "Cannot cancel a meeting that has already started"));
+
+        // Cannot cancel already cancelled meetings
+        if (Status == MeetingStatus.Cancelled)
+            return Result.Success(); // Idempotent
+
+        Status = MeetingStatus.Cancelled;
+        if (!string.IsNullOrWhiteSpace(cancellationReason))
+        {
+            if (cancellationReason.Length > 500)
+                return Result.Failure(
+                    Error.Validation("Meeting.CancellationReasonTooLong", "Cancellation reason cannot exceed 500 characters"));
+            
+            CancellationReason = cancellationReason.Trim();
+        }
+
+        // Get attendee IDs for the domain event
+        var attendeeIds = _attendees.Select(a => a.UserId).ToList();
+
+        RaiseDomainEvent(new MeetingCancelledDomainEvent(Id.Value, attendeeIds));
+
+        return Result.Success();
+    }
+
+    public Result RespondToMeeting(Guid userId, AttendeeResponseStatus status)
+    {
+        // Verify user is an attendee
+        var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
+        if (attendee is null)
+            return Result.Failure(
+                Error.Validation("Meeting.NotAnAttendee", "User is not an attendee of this meeting"));
+
+        // Cannot respond to past meetings
+        if (EndTime < DateTime.UtcNow)
+            return Result.Failure(
+                Error.Validation("Meeting.MeetingEnded", "Cannot respond to past meetings"));
+
+        // Cannot be the organizer responding
+        if (userId == OrganizerId)
+            return Result.Failure(
+                Error.Validation("Meeting.OrganizerCannotRespond", "Meeting organizer cannot respond to their own meeting"));
+
+        // Update response with timestamp
+        attendee.UpdateResponse(status);
+        
+        // Need to set RespondedAt - will need to add this property to MeetingAttendee
+
+        RaiseDomainEvent(new AttendeeRespondedToMeetingDomainEvent(Id.Value, userId, status));
 
         return Result.Success();
     }

@@ -9,6 +9,7 @@ public sealed class MeetingAttendee : Entity<Guid>
     public Guid UserId { get; private set; }
     public bool IsRequired { get; private set; }
     public AttendeeResponseStatus ResponseStatus { get; private set; }
+    public DateTime? RespondedAt { get; private set; }
     public DateTime? JoinedAt { get; private set; }
     public DateTime? LeftAt { get; private set; }
 
@@ -29,6 +30,7 @@ public sealed class MeetingAttendee : Entity<Guid>
     internal void UpdateResponse(AttendeeResponseStatus status)
     {
         ResponseStatus = status;
+        RespondedAt = DateTime.UtcNow;
     }
 
     internal void MarkJoined()

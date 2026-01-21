@@ -6,8 +6,10 @@ using Calendar.Application.Commands.CreateEvent;
 using Calendar.Application.Commands.DeleteEvent;
 using Calendar.Application.Commands.MarkLeave;
 using Calendar.Application.Commands.RemoveAttendee;
+using Calendar.Application.Commands.RespondToEvent;
 using Calendar.Application.Commands.UpdateEvent;
 using Calendar.Application.Queries.GetCalendar;
+using Calendar.Application.Queries.GetEventAttendees;
 using Calendar.Application.Queries.GetEventDetails;
 using Calendar.Application.Queries.SuggestMeetingTimes;
 using MediatR;
@@ -154,6 +156,28 @@ public sealed class CalendarController : ControllerBase
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetEventDetails), new { id = result.Value }, result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("events/{id:guid}/respond")]
+    public async Task<IActionResult> RespondToEvent(Guid id, [FromBody] RespondToEventRequest request, CancellationToken cancellationToken)
+    {
+        var command = new RespondToEventCommand(id, request.Response);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("events/{id:guid}/attendees")]
+    public async Task<IActionResult> GetEventAttendees(Guid id, CancellationToken cancellationToken)
+    {
+        var query = new GetEventAttendeesQuery(id);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
             : BadRequest(result.Error);
     }
 }
