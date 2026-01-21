@@ -144,4 +144,53 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
     {
         return _members.Any(m => m.UserId == userId);
     }
+
+    public Result Leave(Guid userId)
+    {
+        // Cannot leave if creator
+        if (userId == CreatorId)
+            return Result.Failure(
+                Error.Validation("ChatRoom.CreatorCannotLeave", "Creator cannot leave the room. Transfer leadership first."));
+
+        var member = _members.FirstOrDefault(m => m.UserId == userId);
+        if (member is null)
+            return Result.Failure(
+                Error.NotFound("ChatRoom.MemberNotFound", "User is not a member of this room"));
+
+        _members.Remove(member);
+
+        RaiseDomainEvent(new MemberLeftRoomDomainEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result CanAddMember(Guid requestingUserId)
+    {
+        // Only Creator or Admin can add members
+        var member = _members.FirstOrDefault(m => m.UserId == requestingUserId);
+        if (member is null)
+            return Result.Failure(
+                Error.Validation("ChatRoom.NotMember", "User is not a member"));
+
+        if (member.Role != RoomMemberRole.Creator && member.Role != RoomMemberRole.Admin)
+            return Result.Failure(
+                Error.Validation("ChatRoom.InsufficientPermission", "Only creators and admins can add members"));
+
+        return Result.Success();
+    }
+
+    public Result CanRemoveMember(Guid requestingUserId)
+    {
+        // Only Creator or Admin can remove members
+        var member = _members.FirstOrDefault(m => m.UserId == requestingUserId);
+        if (member is null)
+            return Result.Failure(
+                Error.Validation("ChatRoom.NotMember", "User is not a member"));
+
+        if (member.Role != RoomMemberRole.Creator && member.Role != RoomMemberRole.Admin)
+            return Result.Failure(
+                Error.Validation("ChatRoom.InsufficientPermission", "Only creators and admins can remove members"));
+
+        return Result.Success();
+    }
 }

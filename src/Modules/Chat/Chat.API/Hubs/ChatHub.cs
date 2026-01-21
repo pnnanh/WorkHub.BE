@@ -25,4 +25,60 @@ public sealed class ChatHub : Hub
     {
         await Clients.OthersInGroup(roomId).SendAsync("UserTyping", Context.User?.Identity?.Name);
     }
+
+    /// <summary>
+    /// Broadcasts to all clients in a room that a member has been added
+    /// </summary>
+    public async System.Threading.Tasks.Task MemberAddedToRoom(string roomId, string userId, string userName)
+    {
+        await Clients.Group(roomId).SendAsync("MemberAdded", new
+        {
+            roomId,
+            userId,
+            userName,
+            timestamp = DateTime.UtcNow
+        });
+    }
+
+    /// <summary>
+    /// Broadcasts to all clients in a room that a member has been removed
+    /// </summary>
+    public async System.Threading.Tasks.Task RoomMemberRemoved(string roomId, string userId, string userName)
+    {
+        await Clients.Group(roomId).SendAsync("MemberRemoved", new
+        {
+            roomId,
+            userId,
+            userName,
+            timestamp = DateTime.UtcNow
+        });
+    }
+
+    /// <summary>
+    /// Broadcasts to all clients in a room that a member has left
+    /// </summary>
+    public async System.Threading.Tasks.Task RoomMemberLeft(string roomId, string userId, string userName)
+    {
+        await Clients.Group(roomId).SendAsync("MemberLeft", new
+        {
+            roomId,
+            userId,
+            userName,
+            timestamp = DateTime.UtcNow
+        });
+    }
+
+    /// <summary>
+    /// Broadcasts to all clients in a room that messages have been read
+    /// </summary>
+    public async System.Threading.Tasks.Task RoomMessagesRead(string roomId, string userId, string lastReadMessageId)
+    {
+        await Clients.Group(roomId).SendAsync("MessagesRead", new
+        {
+            roomId,
+            userId,
+            lastReadMessageId,
+            timestamp = DateTime.UtcNow
+        });
+    }
 }

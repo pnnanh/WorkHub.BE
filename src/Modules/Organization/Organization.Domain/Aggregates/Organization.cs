@@ -198,4 +198,39 @@ public sealed class Organization : AggregateRoot<OrganizationId>
 
         return Result.Success();
     }
+
+    public Result TransferOwnership(Guid newOwnerId, Guid requestingUserId)
+    {
+        // Only current owner can transfer
+        var currentOwner = _members.FirstOrDefault(m => m.UserId == requestingUserId);
+        if (currentOwner is null || currentOwner.Role != OrganizationMemberRole.Owner)
+            return Result.Failure(
+                Error.Forbidden("Organization.NotOwner", "Only the organization owner can transfer ownership"));
+
+        // New owner must be an active member
+        var newOwner = _members.FirstOrDefault(m => m.UserId == newOwnerId);
+        if (newOwner is null)
+            return Result.Failure(
+                Error.NotFound("Organization.MemberNotFound", "New owner must be an active member"));
+
+        // Cannot transfer to self
+        if (newOwnerId == requestingUserId)
+            return Result.Failure(
+                Error.Validation("Organization.SelfTransfer", "Cannot transfer ownership to yourself"));
+
+        // Cannot transfer if organization is archived
+        if (Status == OrganizationStatus.Archived)
+            return Result.Failure(
+                Error.Validation("Organization.Archived", "Cannot transfer ownership of archived organization"));
+
+        // Demote current owner to Admin
+        currentOwner.UpdateRole(OrganizationMemberRole.Admin);
+
+        // Promote new owner to Owner
+        newOwner.UpdateRole(OrganizationMemberRole.Owner);
+
+        RaiseDomainEvent(new OwnershipTransferredDomainEvent(Id.Value, requestingUserId, newOwnerId));
+
+        return Result.Success();
+    }
 }

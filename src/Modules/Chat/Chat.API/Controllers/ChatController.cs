@@ -1,8 +1,12 @@
 using Chat.API.Requests;
+using Chat.Application.Commands.AddRoomMember;
 using Chat.Application.Commands.CreateRoom;
 using Chat.Application.Commands.DeleteMessage;
 using Chat.Application.Commands.EditMessage;
+using Chat.Application.Commands.LeaveRoom;
+using Chat.Application.Commands.MarkAsRead;
 using Chat.Application.Commands.ReactToMessage;
+using Chat.Application.Commands.RemoveRoomMember;
 using Chat.Application.Commands.SendMessage;
 using Chat.Application.Queries.GetHistory;
 using Chat.Application.Queries.GetRooms;
@@ -111,6 +115,50 @@ public sealed class ChatController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("rooms/{roomId:guid}/members")]
+    public async Task<IActionResult> AddRoomMember(Guid roomId, [FromBody] AddRoomMemberRequest request, CancellationToken cancellationToken)
+    {
+        var command = new AddRoomMemberCommand(roomId, request.UserId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpDelete("rooms/{roomId:guid}/members/{userId:guid}")]
+    public async Task<IActionResult> RemoveRoomMember(Guid roomId, Guid userId, CancellationToken cancellationToken)
+    {
+        var command = new RemoveRoomMemberCommand(roomId, userId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("rooms/{roomId:guid}/leave")]
+    public async Task<IActionResult> LeaveRoom(Guid roomId, CancellationToken cancellationToken)
+    {
+        var command = new LeaveRoomCommand(roomId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("rooms/{roomId:guid}/read")]
+    public async Task<IActionResult> MarkAsRead(Guid roomId, [FromBody] MarkAsReadRequest request, CancellationToken cancellationToken)
+    {
+        var command = new MarkAsReadCommand(roomId, request.LastReadMessageId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
             : BadRequest(result.Error);
     }
 }

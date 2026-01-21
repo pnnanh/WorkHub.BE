@@ -318,6 +318,30 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         return Result.Success();
     }
 
+    public Result DeleteAgendaItem(Guid agendaItemId)
+    {
+        if (Status == MeetingStatus.Completed || Status == MeetingStatus.Cancelled)
+            return Result.Failure(
+                Error.Validation("Meeting.CannotDeleteAgenda", "Cannot delete agenda from completed or cancelled meeting"));
+
+        var agendaItem = _agendaItems.FirstOrDefault(a => a.Id == agendaItemId);
+        if (agendaItem is null)
+            return Result.Failure(
+                Error.NotFound("AgendaItem.NotFound", "Agenda item not found"));
+
+        _agendaItems.Remove(agendaItem);
+
+        // Re-order remaining agenda items
+        for (int i = 0; i < _agendaItems.Count; i++)
+        {
+            _agendaItems[i].UpdateOrder(i + 1);
+        }
+
+        RaiseDomainEvent(new AgendaItemDeletedDomainEvent(Id.Value, agendaItemId));
+
+        return Result.Success();
+    }
+
     public Result AddMinutes(string content, List<(string description, Guid? assignedToId, DateTime? dueDate)>? actionItems = null)
     {
         if (Status == MeetingStatus.Scheduled)
