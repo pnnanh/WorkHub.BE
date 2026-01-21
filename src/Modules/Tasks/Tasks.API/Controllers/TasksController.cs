@@ -4,12 +4,19 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Interfaces;
 using Tasks.API.Requests;
+using Tasks.Application.Commands.AddChecklistItem;
 using Tasks.Application.Commands.AddComment;
 using Tasks.Application.Commands.AssignTask;
 using Tasks.Application.Commands.CancelTask;
 using Tasks.Application.Commands.ChangeTaskStatus;
 using Tasks.Application.Commands.CompleteTask;
 using Tasks.Application.Commands.CreateTask;
+using Tasks.Application.Commands.DeleteChecklistItem;
+using Tasks.Application.Commands.DeleteComment;
+using Tasks.Application.Commands.RemoveReminder;
+using Tasks.Application.Commands.SetReminder;
+using Tasks.Application.Commands.ToggleChecklistItem;
+using Tasks.Application.Commands.UpdateComment;
 using Tasks.Application.Commands.UpdateTask;
 using Tasks.Application.Queries.GetTaskComments;
 using Tasks.Application.Queries.GetTaskDetails;
@@ -132,6 +139,28 @@ public sealed class TasksController : ControllerBase
             : BadRequest(result.Error);
     }
 
+    [HttpPut("{id:guid}/comments/{commentId:guid}")]
+    public async Task<IActionResult> UpdateComment(Guid id, Guid commentId, [FromBody] UpdateCommentRequest request, CancellationToken cancellationToken)
+    {
+        var command = new UpdateCommentCommand(id, commentId, request.Content);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpDelete("{id:guid}/comments/{commentId:guid}")]
+    public async Task<IActionResult> DeleteComment(Guid id, Guid commentId, CancellationToken cancellationToken)
+    {
+        var command = new DeleteCommentCommand(id, commentId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
     [HttpGet("{id:guid}/comments")]
     public async Task<IActionResult> GetComments(
         Guid id,
@@ -144,6 +173,61 @@ public sealed class TasksController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("{id:guid}/checklist")]
+    public async Task<IActionResult> AddChecklistItem(Guid id, [FromBody] AddChecklistItemRequest request, CancellationToken cancellationToken)
+    {
+        var command = new AddChecklistItemCommand(id, request.Description);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? CreatedAtAction(nameof(GetTaskDetails), new { id }, new { itemId = result.Value })
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("{id:guid}/checklist/{itemId:guid}/toggle")]
+    public async Task<IActionResult> ToggleChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
+    {
+        var command = new ToggleChecklistItemCommand(id, itemId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpDelete("{id:guid}/checklist/{itemId:guid}")]
+    public async Task<IActionResult> DeleteChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
+    {
+        var command = new DeleteChecklistItemCommand(id, itemId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("{id:guid}/reminder")]
+    public async Task<IActionResult> SetReminder(Guid id, [FromBody] SetReminderRequest request, CancellationToken cancellationToken)
+    {
+        var command = new SetReminderCommand(id, request.ReminderAt);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpDelete("{id:guid}/reminder")]
+    public async Task<IActionResult> RemoveReminder(Guid id, CancellationToken cancellationToken)
+    {
+        var command = new RemoveReminderCommand(id);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
             : BadRequest(result.Error);
     }
 

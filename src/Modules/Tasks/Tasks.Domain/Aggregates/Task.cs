@@ -11,6 +11,7 @@ namespace Tasks.Domain.Aggregates;
 public sealed class Task : AggregateRoot<TaskId>
 {
     private readonly List<TaskComment> _comments = new();
+    private readonly List<ChecklistItem> _checklistItems = new();
 
     public Guid OrganizationId { get; private set; }
     public Guid? TeamId { get; private set; }
@@ -21,8 +22,10 @@ public sealed class Task : AggregateRoot<TaskId>
     public Guid CreatorId { get; private set; }
     public Guid? AssigneeId { get; private set; }
     public DateTime? DueDate { get; private set; }
+    public DateTime? ReminderAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
     public IReadOnlyCollection<TaskComment> Comments => _comments.AsReadOnly();
+    public IReadOnlyCollection<ChecklistItem> ChecklistItems => _checklistItems.AsReadOnly();
 
     private Task() { } // EF Core
 
@@ -192,6 +195,141 @@ public sealed class Task : AggregateRoot<TaskId>
         Status = TaskStatusEnum.Cancelled;
 
         RaiseDomainEvent(new TaskCancelledDomainEvent(Id.Value, requestingUserId));
+
+        return Result.Success();
+    }
+
+    public Result UpdateComment(Guid commentId, Guid requestingUserId, string newContent)
+    {
+        if (string.IsNullOrWhiteSpace(newContent))
+            return Result.Failure(
+                Error.Validation("Task.Comment.Empty", "Comment content is required"));
+
+        if (newContent.Length > 2000)
+            return Result.Failure(
+                Error.Validation("Task.Comment.TooLong", "Comment cannot exceed 2000 characters"));
+
+        var comment = _comments.FirstOrDefault(c => c.Id == commentId && c.DeletedAt == null);
+        if (comment is null)
+            return Result.Failure(
+                Error.NotFound("Task.Comment.NotFound", "Comment not found"));
+
+        if (comment.UserId != requestingUserId)
+            return Result.Failure(
+                Error.Validation("Task.Comment.Unauthorized", "Only the comment author can edit it"));
+
+        var createdTime = comment.CreatedAt;
+        if (DateTime.UtcNow.Subtract(createdTime).TotalHours > 24)
+            return Result.Failure(
+                Error.Validation("Task.Comment.EditExpired", "Comments can only be edited within 24 hours"));
+
+        comment.Edit(newContent.Trim());
+
+        RaiseDomainEvent(new TaskCommentUpdatedDomainEvent(Id.Value, commentId, requestingUserId, newContent.Trim()));
+
+        return Result.Success();
+    }
+
+    public Result DeleteComment(Guid commentId, Guid requestingUserId)
+    {
+        var comment = _comments.FirstOrDefault(c => c.Id == commentId && c.DeletedAt == null);
+        if (comment is null)
+            return Result.Failure(
+                Error.NotFound("Task.Comment.NotFound", "Comment not found"));
+
+        if (comment.UserId != requestingUserId && CreatorId != requestingUserId)
+            return Result.Failure(
+                Error.Validation("Task.Comment.Unauthorized", "Only the comment author or task creator can delete it"));
+
+        comment.Delete();
+
+        RaiseDomainEvent(new TaskCommentDeletedDomainEvent(Id.Value, commentId, requestingUserId));
+
+        return Result.Success();
+    }
+
+    public Result AddChecklistItem(string description)
+    {
+        if (Status == TaskStatusEnum.Cancelled)
+            return Result.Failure(
+                Error.Validation("Task.Cancelled", "Cannot add checklist items to cancelled task"));
+
+        if (Status == TaskStatusEnum.Done)
+            return Result.Failure(
+                Error.Validation("Task.Completed", "Cannot add checklist items to completed task"));
+
+        if (string.IsNullOrWhiteSpace(description))
+            return Result.Failure(
+                Error.Validation("Task.ChecklistItem.Empty", "Checklist item description is required"));
+
+        if (description.Length > 500)
+            return Result.Failure(
+                Error.Validation("Task.ChecklistItem.TooLong", "Checklist item cannot exceed 500 characters"));
+
+        if (_checklistItems.Count >= 50)
+            return Result.Failure(
+                Error.Validation("Task.ChecklistItem.MaxReached", "Maximum 50 checklist items per task"));
+
+        var itemId = Guid.NewGuid();
+        var order = _checklistItems.Count + 1;
+        var item = new ChecklistItem(itemId, Id.Value, description.Trim(), order, DateTime.UtcNow);
+        _checklistItems.Add(item);
+
+        RaiseDomainEvent(new ChecklistItemAddedDomainEvent(Id.Value, itemId, description.Trim()));
+
+        return Result.Success();
+    }
+
+    public Result ToggleChecklistItem(Guid itemId, Guid userId)
+    {
+        var item = _checklistItems.FirstOrDefault(c => c.Id == itemId);
+        if (item is null)
+            return Result.Failure(
+                Error.NotFound("Task.ChecklistItem.NotFound", "Checklist item not found"));
+
+        item.Toggle(userId);
+
+        RaiseDomainEvent(new ChecklistItemToggledDomainEvent(Id.Value, itemId, item.IsCompleted, userId));
+
+        return Result.Success();
+    }
+
+    public Result DeleteChecklistItem(Guid itemId)
+    {
+        var item = _checklistItems.FirstOrDefault(c => c.Id == itemId);
+        if (item is null)
+            return Result.Failure(
+                Error.NotFound("Task.ChecklistItem.NotFound", "Checklist item not found"));
+
+        _checklistItems.Remove(item);
+
+        RaiseDomainEvent(new ChecklistItemDeletedDomainEvent(Id.Value, itemId));
+
+        return Result.Success();
+    }
+
+    public Result SetReminder(DateTime reminderAt)
+    {
+        if (reminderAt <= DateTime.UtcNow)
+            return Result.Failure(
+                Error.Validation("Task.Reminder.Past", "Reminder time must be in the future"));
+
+        if (DueDate.HasValue && reminderAt > DueDate.Value)
+            return Result.Failure(
+                Error.Validation("Task.Reminder.AfterDueDate", "Reminder must be before due date"));
+
+        ReminderAt = reminderAt;
+
+        RaiseDomainEvent(new ReminderSetDomainEvent(Id.Value, reminderAt));
+
+        return Result.Success();
+    }
+
+    public Result RemoveReminder()
+    {
+        ReminderAt = null;
+
+        RaiseDomainEvent(new ReminderRemovedDomainEvent(Id.Value));
 
         return Result.Success();
     }

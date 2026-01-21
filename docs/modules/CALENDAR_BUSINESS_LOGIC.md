@@ -90,7 +90,55 @@
 - Future: Validate leave balance
 - Event: `LeaveMarkedDomainEvent`
 
+### 10. Respond to Event (RSVP)
+**Command:** `RespondToEventCommand`
+**Endpoint:** `PUT /api/v1/calendar/events/{id}/respond`
+
+**Input:**
+- EventId (Guid)
+- UserId (from authentication)
+- Response (AttendeeResponseStatus: Accepted, Declined, Tentative)
+
+**Business Rules:**
+- User must be an attendee (not creator)
+- Can respond before event ends
+- Updates ResponseStatus in EventAttendee
+- Sets RespondedAt timestamp
+- Can change response multiple times
+
+**Output:** Result (success/failure)
+
+**Domain Events:**
+- `AttendeeRespondedDomainEvent`
+
+**Side Effects:**
+- Notifies event creator of response
+- Updates attendee count in event details
+
+**Validation:**
+- Response must be valid enum value
+- User cannot respond to own events (creator implied accepted)
+
 ---
+
+### 11. Get Event Attendees
+**Query:** `GetEventAttendeesQuery`
+**Endpoint:** `GET /api/v1/calendar/events/{id}/attendees`
+
+**Input:**
+- EventId (Guid)
+
+**Business Rules:**
+- Creator or Attendee only
+- Returns list of attendees with response status
+
+**Output:** List\<EventAttendeeDto\>
+- UserId, UserName, Email
+- ResponseStatus, RespondedAt
+
+---
+
+
 
 ## Value Objects
 
