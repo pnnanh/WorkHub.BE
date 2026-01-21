@@ -23,6 +23,8 @@
     <Folder Include="Database\" />
     <Folder Include="FileStorage\" />
     <Folder Include="Messaging\" />
+    <Folder Include="Persistence\Configurations\" />
+    <Folder Include="Persistence\Interceptors\" />
     <Folder Include="Services\" />
   </ItemGroup>
 

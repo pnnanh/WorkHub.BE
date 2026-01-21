@@ -1,3 +1,9 @@
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.Outbox;
+using BuildingBlocks.Persistence;
+using Infrastructure.Caching;
+using Infrastructure.Persistence;
+using Infrastructure.Persistence.Repositories;
 using Infrastructure.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +21,21 @@ public static class InfrastructureModule
         // Add CurrentUserService
         services.AddScoped<ICurrentUserService, CurrentUserService>();
 
+        // PLAN A: Register OutboxInterceptor globally (used by all module DbContexts)
+        services.AddSingleton<OutboxInterceptor>();
+        
+        // Register Outbox infrastructure
+        services.AddScoped<IOutboxRepository, OutboxRepository>();
+        services.AddScoped<OutboxProcessor>();
+        
+        // PLAN B: Register Idempotency infrastructure (for event consumers)
+        services.AddScoped<IIdempotencyStore, IdempotencyStore>();
+        
+        // Register caching services
+        services.AddSingleton<ICacheService, RedisCacheService>();
+
         return services;
     }
 }
+
+

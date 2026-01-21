@@ -11,7 +11,11 @@
     <ProjectReference Include="..\Notifications.Domain\Notifications.Domain.csproj" />
     <ProjectReference Include="..\..\..\SharedKernel\SharedKernel.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.csproj" />
+    <!-- PLAN B: Reference Tasks.Domain to consume task events -->
+    <!-- TODO: In production, use shared event contracts in BuildingBlocks -->
+    <ProjectReference Include="..\..\Tasks\Tasks.Domain\Tasks.Domain.csproj" />
   </ItemGroup>
+
 
   <ItemGroup>
     <PackageReference Include="MediatR" Version="14.0.0" />
