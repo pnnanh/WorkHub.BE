@@ -33,4 +33,9 @@ public sealed class AgendaItem : Entity<Guid>
         Description = description;
         DurationMinutes = durationMinutes;
     }
+
+    internal void UpdateOrder(int newOrder)
+    {
+        Order = newOrder;
+    }
 }

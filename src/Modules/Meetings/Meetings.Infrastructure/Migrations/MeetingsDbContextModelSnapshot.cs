@@ -34,6 +34,9 @@ namespace Meetings.Infrastructure.Migrations
                     b.Property<DateTime?>("ActualStartTime")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("CancellationReason")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -217,6 +220,9 @@ namespace Meetings.Infrastructure.Migrations
 
                     b.Property<Guid>("MeetingId_FK")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("ResponseStatus")
                         .IsRequired()

@@ -139,7 +139,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{D51A0705-0
 		docs\ai_backend_prompt_templates.md = docs\ai_backend_prompt_templates.md
 		docs\architecture_decisions.md = docs\architecture_decisions.md
 		docs\backend-feature-analysis.md = docs\backend-feature-analysis.md
+		docs\business_logic_project.md = docs\business_logic_project.md
 		docs\company_management_project_architecture.md = docs\company_management_project_architecture.md
+		docs\workhub-backend_analysis.md = docs\workhub-backend_analysis.md
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{26F3DB70-D794-4F2F-8FEF-0EADDAE71FD6}"

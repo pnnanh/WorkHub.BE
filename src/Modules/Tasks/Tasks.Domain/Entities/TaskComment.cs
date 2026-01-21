@@ -8,6 +8,9 @@ public sealed class TaskComment : Entity<Guid>
     public Guid UserId { get; private set; }
     public string Content { get; private set; } = string.Empty;
     public new DateTime CreatedAt { get; private set; }
+    public DateTime? EditedAt { get; private set; }
+    public bool IsEdited { get; private set; }
+    public DateTime? DeletedAt { get; private set; }
 
     private TaskComment() { } // EF Core
 
@@ -22,5 +25,17 @@ public sealed class TaskComment : Entity<Guid>
         UserId = userId;
         Content = content;
         CreatedAt = createdAt;
+    }
+
+    internal void Edit(string newContent)
+    {
+        Content = newContent;
+        EditedAt = DateTime.UtcNow;
+        IsEdited = true;
+    }
+
+    internal void Delete()
+    {
+        DeletedAt = DateTime.UtcNow;
     }
 }

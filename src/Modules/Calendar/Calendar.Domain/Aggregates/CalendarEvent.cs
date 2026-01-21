@@ -186,6 +186,34 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
 
         attendee.UpdateResponse(status);
 
+        RaiseDomainEvent(new AttendeeRespondedDomainEvent(Id.Value, userId, status));
+
+        return Result.Success();
+    }
+
+    public Result RespondToEvent(Guid userId, AttendeeResponseStatus status)
+    {
+        // Verify user is an attendee
+        var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
+        if (attendee is null)
+            return Result.Failure(
+                Error.Validation("CalendarEvent.NotAnAttendee", "User is not an attendee of this event"));
+
+        // Cannot respond to past events
+        if (TimeRange.EndTime < DateTime.UtcNow)
+            return Result.Failure(
+                Error.Validation("CalendarEvent.EventEnded", "Cannot respond to past events"));
+
+        // Cannot be the creator responding
+        if (userId == CreatorId)
+            return Result.Failure(
+                Error.Validation("CalendarEvent.CreatorCannotRespond", "Event creator cannot respond to their own event"));
+
+        // Update response
+        attendee.UpdateResponse(status);
+
+        RaiseDomainEvent(new AttendeeRespondedDomainEvent(Id.Value, userId, status));
+
         return Result.Success();
     }
 

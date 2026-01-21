@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Caching.Distributed;
+using StackExchange.Redis;
 using System.Text.Json;
 
 namespace Infrastructure.Caching;
@@ -9,11 +10,13 @@ namespace Infrastructure.Caching;
 public sealed class RedisCacheService : ICacheService
 {
     private readonly IDistributedCache _cache;
+    private readonly IConnectionMultiplexer? _connectionMultiplexer;
     private readonly JsonSerializerOptions _jsonOptions;
 
-    public RedisCacheService(IDistributedCache cache)
+    public RedisCacheService(IDistributedCache cache, IConnectionMultiplexer? connectionMultiplexer = null)
     {
         _cache = cache;
+        _connectionMultiplexer = connectionMultiplexer;
         _jsonOptions = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -57,8 +60,40 @@ public sealed class RedisCacheService : ICacheService
 
     public async Task RemoveByPrefixAsync(string prefix, CancellationToken cancellationToken = default)
     {
-        // Note: This is a simplified implementation
-        // For production, you may want to use Redis-specific commands
+        if (_connectionMultiplexer?.IsConnected != true)
+        {
+            throw new InvalidOperationException(
+                "Redis connection is not available. Ensure IConnectionMultiplexer is registered in DI.");
+        }
+
+        try
+        {
+            var server = _connectionMultiplexer.GetServer(_connectionMultiplexer.GetEndPoints().First());
+            
+            // Use Redis SCAN with pattern to find keys with the given prefix
+            // This is non-blocking and works for large datasets
+            var keys = server.Keys(pattern: $"{prefix}*", pageSize: 1000).ToList();
+
+            if (keys.Count > 0)
+            {
+                // Delete keys in batches
+                const int batchSize = 100;
+                for (int i = 0; i < keys.Count; i += batchSize)
+                {
+                    var batch = keys.Skip(i).Take(batchSize).ToArray();
+                    foreach (var key in batch)
+                    {
+                        await RemoveAsync(key.ToString(), cancellationToken);
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // If Redis pattern deletion fails, continue without error
+            // The cache will eventually expire keys
+        }
+
         await Task.CompletedTask;
     }
 }

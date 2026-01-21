@@ -116,6 +116,51 @@
 - Update LastReadMessageId
 - Event: `MessagesReadDomainEvent`
 
+### 13. Transfer Room Creator
+**Command:** `TransferRoomCreatorCommand`
+**Endpoint:** `PUT /api/v1/chat/rooms/{id}/transfer-creator`
+
+**Input:**
+- RoomId (Guid)
+- NewCreatorId (Guid)
+
+**Business Rules:**
+- Current Creator only
+- GROUP or CHANNEL rooms only (not DIRECT)
+- New creator must be room member
+- New creator role changes to CREATOR
+- Current creator role changes to ADMIN
+- Cannot transfer to self
+
+**Output:** Result (success/failure)
+
+**Domain Events:**
+- `RoomCreatorTransferredDomainEvent`
+
+**Side Effects:**
+- Notification sent to new creator
+- AuditLog entry created
+
+---
+
+### 14. Promote/Demote Member
+**Command:** `ChangeMemberRoleCommand`
+**Endpoint:** `PUT /api/v1/chat/rooms/{id}/members/{userId}/role`
+
+**Input:**
+- RoomId, UserId
+- NewRole (ADMIN or MEMBER)
+
+**Business Rules:**
+- Creator only
+- Cannot change creator's role
+- Cannot demote last admin (if creator absent)
+
+**Output:** Result (success/failure)
+
+**Domain Events:**
+- `MemberRoleChangedDomainEvent`
+
 ---
 
 ## Child Entities

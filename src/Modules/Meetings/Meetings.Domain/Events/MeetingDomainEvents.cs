@@ -44,6 +44,10 @@ public sealed record AgendaItemUpdatedDomainEvent(
     Guid AgendaItemId,
     string Title) : DomainEvent;
 
+public sealed record AgendaItemDeletedDomainEvent(
+    Guid MeetingId,
+    Guid AgendaItemId) : DomainEvent;
+
 public sealed record MinutesAddedDomainEvent(
     Guid MeetingId,
     string Content,

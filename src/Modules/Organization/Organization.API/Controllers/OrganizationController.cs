@@ -3,10 +3,12 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Organization.API.Requests;
 using Organization.Application.Commands.AddMember;
 using Organization.Application.Commands.ArchiveOrganization;
 using Organization.Application.Commands.CreateOrganization;
 using Organization.Application.Commands.RemoveMember;
+using Organization.Application.Commands.TransferOwnership;
 using Organization.Application.Commands.UpdateMemberRole;
 using Organization.Application.Commands.UpdateOrganization;
 using Organization.Application.Queries.GetOrganizationDetails;
@@ -176,6 +178,25 @@ public sealed class OrganizationController : ControllerBase
 
         return result.IsSuccess
             ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("{id:guid}/transfer-ownership")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> TransferOwnership(
+        Guid id,
+        [FromBody] TransferOwnershipRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new TransferOwnershipCommand(id, request.NewOwnerId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : result.Error?.Code == "Organization.NotOwner" ? Forbid()
             : BadRequest(result.Error);
     }
 }

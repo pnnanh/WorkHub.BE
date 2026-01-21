@@ -84,12 +84,38 @@ builder.Services.AddHttpsRedirection(options =>
 // Add CORS
 builder.Services.AddCors(options =>
 {
-    options.AddDefaultPolicy(policy =>
+    // Production CORS policy - restrict to specific origins
+    options.AddPolicy("Production", policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        policy
+            .WithOrigins(
+                "https://workhub.example.com",
+                "https://app.workhub.example.com",
+                "https://admin.workhub.example.com")
+            .AllowAnyMethod()
+            .AllowAnyHeader()
+            .AllowCredentials()
+            .WithExposedHeaders("X-Total-Count", "X-Page-Number", "X-Page-Size");
     });
+
+    // Development CORS policy - more permissive for local development
+    options.AddPolicy("Development", policy =>
+    {
+        policy
+            .WithOrigins(
+                "http://localhost:3000",
+                "http://localhost:3001",
+                "http://127.0.0.1:3000",
+                "http://127.0.0.1:3001")
+            .AllowAnyMethod()
+            .AllowAnyHeader()
+            .AllowCredentials()
+            .WithExposedHeaders("X-Total-Count", "X-Page-Number", "X-Page-Size");
+    });
+
+    // Set default based on environment
+    var corsPolicyName = builder.Environment.IsProduction() ? "Production" : "Development";
+    options.DefaultPolicyName = corsPolicyName;
 });
 
 // Add Problem Details

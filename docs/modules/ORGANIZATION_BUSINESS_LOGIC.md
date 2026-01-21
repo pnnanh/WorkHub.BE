@@ -325,6 +325,38 @@
 
 ---
 
+### 10. Transfer Ownership
+**Command:** `TransferOwnershipCommand`
+**Endpoint:** `PUT /api/v1/organizations/{id}/transfer-ownership`
+
+**Input:**
+- OrganizationId (Guid)
+- NewOwnerId (Guid)
+
+**Business Rules:**
+- Current Owner only
+- New owner must be existing member
+- New owner role changes to Owner
+- Current owner role changes to Admin
+- Cannot transfer to self
+- Cannot transfer if org is archived
+
+**Output:** Result (success/failure)
+
+**Domain Events:**
+- `OwnershipTransferredDomainEvent`
+
+**Side Effects:**
+- Notification sent to new owner
+- Notification sent to all admins
+- AuditLog entry created
+
+**Validation:**
+- NewOwnerId must be active org member
+- NewOwnerId cannot be current owner
+
+---
+
 ## Value Objects
 
 ### OrganizationName

@@ -66,6 +66,9 @@ namespace Tasks.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateTime?>("ReminderAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -109,6 +112,53 @@ namespace Tasks.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Tasks.Domain.Entities.ChecklistItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CompletedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TaskId1")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId1");
+
+                    b.ToTable("ChecklistItem", "tasks");
+                });
+
             modelBuilder.Entity("Tasks.Domain.Entities.TaskComment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -126,7 +176,13 @@ namespace Tasks.Infrastructure.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsEdited")
                         .HasColumnType("bit");
 
                     b.Property<Guid>("TaskId_FK")
@@ -147,6 +203,13 @@ namespace Tasks.Infrastructure.Migrations
                     b.ToTable("TaskComments", "tasks");
                 });
 
+            modelBuilder.Entity("Tasks.Domain.Entities.ChecklistItem", b =>
+                {
+                    b.HasOne("Tasks.Domain.Aggregates.Task", null)
+                        .WithMany("ChecklistItems")
+                        .HasForeignKey("TaskId1");
+                });
+
             modelBuilder.Entity("Tasks.Domain.Entities.TaskComment", b =>
                 {
                     b.HasOne("Tasks.Domain.Aggregates.Task", null)
@@ -159,6 +222,8 @@ namespace Tasks.Infrastructure.Migrations
 
             modelBuilder.Entity("Tasks.Domain.Aggregates.Task", b =>
                 {
+                    b.Navigation("ChecklistItems");
+
                     b.Navigation("_comments");
                 });
 #pragma warning restore 612, 618

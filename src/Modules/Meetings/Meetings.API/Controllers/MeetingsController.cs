@@ -3,10 +3,14 @@ using Meetings.API.Requests;
 using Meetings.Application.Commands.AddAgendaItem;
 using Meetings.Application.Commands.AddAttendee;
 using Meetings.Application.Commands.AddMinutes;
+using Meetings.Application.Commands.CancelMeeting;
 using Meetings.Application.Commands.CreateMeeting;
+using Meetings.Application.Commands.DeleteAgendaItem;
 using Meetings.Application.Commands.EndMeeting;
 using Meetings.Application.Commands.RescheduleMeeting;
+using Meetings.Application.Commands.RespondToMeeting;
 using Meetings.Application.Commands.StartMeeting;
+using Meetings.Application.Commands.UpdateAgendaItem;
 using Meetings.Application.Queries.GetMeetingDetails;
 using Meetings.Application.Queries.ListMeetings;
 using Microsoft.AspNetCore.Authorization;
@@ -140,6 +144,63 @@ public sealed class MeetingsController : ControllerBase
 
         return result.IsSuccess
             ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("{id:guid}/respond")]
+    public async Task<IActionResult> RespondToMeeting(Guid id, [FromBody] RespondToMeetingRequest request, CancellationToken cancellationToken)
+    {
+        var command = new RespondToMeetingCommand(id, request.Response);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<IActionResult> CancelMeeting(Guid id, [FromBody] CancelMeetingRequest request, CancellationToken cancellationToken)
+    {
+        var command = new CancelMeetingCommand(id, request.CancellationReason);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("{id:guid}/agenda/{agendaItemId:guid}")]
+    public async Task<IActionResult> UpdateAgendaItem(
+        Guid id,
+        Guid agendaItemId,
+        [FromBody] UpdateAgendaItemRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateAgendaItemCommand(
+            id,
+            agendaItemId,
+            request.Title,
+            request.Description,
+            request.DurationMinutes);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpDelete("{id:guid}/agenda/{agendaItemId:guid}")]
+    public async Task<IActionResult> DeleteAgendaItem(
+        Guid id,
+        Guid agendaItemId,
+        CancellationToken cancellationToken)
+    {
+        var command = new DeleteAgendaItemCommand(id, agendaItemId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
             : BadRequest(result.Error);
     }
 }
