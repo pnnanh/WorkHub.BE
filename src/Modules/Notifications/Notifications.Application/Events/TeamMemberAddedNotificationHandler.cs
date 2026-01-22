@@ -41,10 +41,10 @@ public class TeamMemberAddedNotificationHandler : INotificationHandler<TeamMembe
             }
 
             var notificationResult = Notification.Create(
-                userId: notification.MemberId,
+                userId: notification.UserId,
                 type: NotificationType.Info,
                 title: "Added to Team",
-                message: $"You've been added to a team with role: {notification.Role}",
+                message: $"You've been added to a team",
                 data: null,
                 relatedEntityType: "Team",
                 relatedEntityId: notification.TeamId,
@@ -62,8 +62,8 @@ public class TeamMemberAddedNotificationHandler : INotificationHandler<TeamMembe
                 cancellationToken);
 
             _logger.LogInformation(
-                "Created notification for new team member {MemberId} in team {TeamId}",
-                notification.MemberId, notification.TeamId);
+                "Created notification for new team member {UserId} in team {TeamId}",
+                notification.UserId, notification.TeamId);
         }
         catch (Exception ex)
         {

@@ -41,7 +41,7 @@ public class OrganizationCreatedNotificationHandler : INotificationHandler<Organ
             }
 
             var notificationResult = Notification.Create(
-                userId: notification.CreatedBy,
+                userId: notification.CreatorId,
                 type: NotificationType.Success,
                 title: "Organization Created",
                 message: $"Your organization '{notification.Name}' has been created successfully",

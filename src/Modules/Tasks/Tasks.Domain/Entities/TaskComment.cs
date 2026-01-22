@@ -10,7 +10,7 @@ public sealed class TaskComment : Entity<Guid>
     public new DateTime CreatedAt { get; private set; }
     public DateTime? EditedAt { get; private set; }
     public bool IsEdited { get; private set; }
-    public DateTime? DeletedAt { get; private set; }
+    public new DateTime? DeletedAt { get; private set; }
 
     private TaskComment() { } // EF Core
 
@@ -34,7 +34,7 @@ public sealed class TaskComment : Entity<Guid>
         IsEdited = true;
     }
 
-    internal void Delete()
+    internal new void Delete()
     {
         DeletedAt = DateTime.UtcNow;
     }

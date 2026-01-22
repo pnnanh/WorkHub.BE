@@ -42,16 +42,16 @@ public class FileUploadedNotificationHandler : INotificationHandler<FileUploaded
             }
 
             // Only notify for large files (> 10MB) to avoid notification spam
-            if (notification.FileSizeBytes > 10 * 1024 * 1024)
+            if (notification.Size > 10 * 1024 * 1024)
             {
                 var notificationResult = Notification.Create(
                     userId: notification.UploadedBy,
                     type: NotificationType.Success,
                     title: "File Upload Complete",
-                    message: $"Your file '{notification.FileName}' has been uploaded successfully",
+                    message: $"Your file '{notification.OriginalFileName}' has been uploaded successfully",
                     data: null,
                     relatedEntityType: "File",
-                    relatedEntityId: notification.FileId,
+                    relatedEntityId: notification.FileMetadataId,
                     expiresAt: DateTime.UtcNow.AddDays(7));
 
                 if (notificationResult.IsSuccess)
@@ -63,12 +63,12 @@ public class FileUploadedNotificationHandler : INotificationHandler<FileUploaded
             await _idempotency.MarkAsProcessedAsync(
                 messageId,
                 handlerType,
-                $"FileId: {notification.FileId}",
+                $"FileMetadataId: {notification.FileMetadataId}",
                 cancellationToken);
 
             _logger.LogInformation(
-                "Processed FileUploaded event for file {FileId}",
-                notification.FileId);
+                "Processed FileUploaded event for file {FileMetadataId}",
+                notification.FileMetadataId);
         }
         catch (Exception ex)
         {

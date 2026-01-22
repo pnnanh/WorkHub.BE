@@ -42,7 +42,7 @@ public class MemberAddedNotificationHandler : INotificationHandler<MemberAddedDo
 
             // Notify the new member
             var notificationResult = Notification.Create(
-                userId: notification.MemberId,
+                userId: notification.UserId,
                 type: NotificationType.Success,
                 title: "Added to Organization",
                 message: $"You've been added to an organization with role: {notification.Role}",
@@ -63,8 +63,8 @@ public class MemberAddedNotificationHandler : INotificationHandler<MemberAddedDo
                 cancellationToken);
 
             _logger.LogInformation(
-                "Created notification for new member {MemberId} in organization {OrganizationId}",
-                notification.MemberId, notification.OrganizationId);
+                "Created notification for new member {UserId} in organization {OrganizationId}",
+                notification.UserId, notification.OrganizationId);
         }
         catch (Exception ex)
         {

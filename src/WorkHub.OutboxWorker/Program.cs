@@ -5,7 +5,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
-using Tasks.Infrastructure.EF;
 using WorkHub.OutboxWorker;
 
 // Configure Serilog
@@ -21,50 +20,50 @@ try
 
     var builder = Host.CreateApplicationBuilder(args);
 
-    // Use Serilog
+    // Logging
     builder.Services.AddSerilog();
 
-    // Configure DbContext for Outbox access (using Tasks module DbContext)
+    // DbContext: dedicated OutboxDbContext (module-agnostic)
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? throw new InvalidOperationException("DefaultConnection not configured");
 
-    builder.Services.AddDbContext<TasksDbContext>(options =>
+    builder.Services.AddDbContext<OutboxDbContext>(options =>
     {
         options.UseSqlServer(connectionString);
     });
 
-    // Register DbContext as generic DbContext for OutboxRepository
-    builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<TasksDbContext>());
+    // Provide generic DbContext for repository
+    builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<OutboxDbContext>());
 
-    // Register MediatR with all module handlers
+    // MediatR: register only application assemblies via markers (domain event consumers)
+    var assemblies = new[]
+    {
+        typeof(Auth.Application.AuthApplicationMarker).Assembly,
+        typeof(Users.Application.UsersApplicationMarker).Assembly,
+        typeof(Organization.Application.OrganizationApplicationMarker).Assembly,
+        typeof(Teams.Application.TeamsApplicationMarker).Assembly,
+        typeof(Tasks.Application.TasksApplicationMarker).Assembly,
+        typeof(Calendar.Application.CalendarApplicationMarker).Assembly,
+        typeof(Meetings.Application.MeetingsApplicationMarker).Assembly,
+        typeof(Chat.Application.ChatApplicationMarker).Assembly,
+        typeof(Notifications.Application.NotificationsApplicationMarker).Assembly,
+        typeof(FileStorage.Application.FileStorageApplicationMarker).Assembly,
+        typeof(AuditLog.Application.AuditLogApplicationMarker).Assembly,
+    };
+
     builder.Services.AddMediatR(cfg =>
     {
-        // Register all 11 module Application assemblies
-        cfg.RegisterServicesFromAssemblyContaining<Auth.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<Users.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<Organization.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<Teams.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<Tasks.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<Calendar.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<Meetings.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<Chat.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<Notifications.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<FileStorage.Application.DependencyInjection>();
-        cfg.RegisterServicesFromAssemblyContaining<AuditLog.Application.DependencyInjection>();
+        cfg.RegisterServicesFromAssemblies(assemblies);
     });
 
-    // Register Outbox infrastructure
+    // Outbox infrastructure
     builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
     builder.Services.AddScoped<OutboxProcessor>();
+    builder.Services.Configure<OutboxOptions>(builder.Configuration.GetSection(OutboxOptions.SectionName));
 
-    // Configure Outbox options
-    builder.Services.Configure<OutboxOptions>(
-        builder.Configuration.GetSection(OutboxOptions.SectionName));
-
-    // Register background service
+    // Hosted services
     builder.Services.AddHostedService<OutboxBackgroundService>();
 
-    // Build and run
     var host = builder.Build();
     await host.RunAsync();
 }

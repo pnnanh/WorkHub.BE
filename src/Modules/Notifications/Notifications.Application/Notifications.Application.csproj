@@ -11,10 +11,19 @@
     <ProjectReference Include="..\Notifications.Domain\Notifications.Domain.csproj" />
     <ProjectReference Include="..\..\..\SharedKernel\SharedKernel.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.csproj" />
-    <!-- PLAN B: Reference Tasks.Domain to consume task events -->
+    <!-- PLAN B: Reference domain projects to consume events from all modules -->
     <!-- TODO: In production, use shared event contracts in BuildingBlocks -->
     <ProjectReference Include="..\..\Tasks\Tasks.Domain\Tasks.Domain.csproj" />
+    <ProjectReference Include="..\..\Meetings\Meetings.Domain\Meetings.Domain.csproj" />
+    <ProjectReference Include="..\..\Organization\Organization.Domain\Organization.Domain.csproj" />
+    <ProjectReference Include="..\..\Teams\Teams.Domain\Teams.Domain.csproj" />
+    <ProjectReference Include="..\..\Chat\Chat.Domain\Chat.Domain.csproj" />
+    <ProjectReference Include="..\..\Calendar\Calendar.Domain\Calendar.Domain.csproj" />
+    <ProjectReference Include="..\..\Users\Users.Domain\Users.Domain.csproj" />
+    <ProjectReference Include="..\..\Auth\Auth.Domain\Auth.Domain.csproj" />
+    <ProjectReference Include="..\..\FileStorage\FileStorage.Domain\FileStorage.Domain.csproj" />
   </ItemGroup>
+
 
 
   <ItemGroup>

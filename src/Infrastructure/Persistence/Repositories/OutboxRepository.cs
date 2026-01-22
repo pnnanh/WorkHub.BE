@@ -5,14 +5,13 @@ namespace Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Repository implementation for OutboxMessage
-/// PLAN A: Accesses shared buildingblocks.OutboxMessages table via any module DbContext
-/// Note: All module DbContexts have access to the same OutboxMessages table
+/// Uses centralized buildingblocks schema via OutboxDbContext.
 /// </summary>
 public sealed class OutboxRepository : IOutboxRepository
 {
-    private readonly DbContext _dbContext;
+    private readonly OutboxDbContext _dbContext;
 
-    public OutboxRepository(DbContext dbContext)
+    public OutboxRepository(OutboxDbContext dbContext)
     {
         _dbContext = dbContext;
     }
@@ -57,5 +56,6 @@ public sealed class OutboxRepository : IOutboxRepository
             .ExecuteDeleteAsync(cancellationToken);
     }
 }
+
 
 

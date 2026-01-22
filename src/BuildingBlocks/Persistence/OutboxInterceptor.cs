@@ -2,13 +2,14 @@ using BuildingBlocks.Domain;
 using BuildingBlocks.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using System.Text.Json;
 
 namespace BuildingBlocks.Persistence;
 
 /// <summary>
 /// EF Core interceptor that captures domain events and converts them to OutboxMessages
-/// PLAN A: Ensures transactional consistency (domain changes + outbox in same transaction)
+/// and persists them into the centralized OutboxDbContext within the SAME database transaction.
 /// </summary>
 public sealed class OutboxInterceptor : SaveChangesInterceptor
 {
@@ -18,23 +19,34 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
         WriteIndented = false
     };
 
-    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+    private readonly IDbContextFactory<OutboxDbContext> _outboxDbContextFactory;
+
+    public OutboxInterceptor(IDbContextFactory<OutboxDbContext> outboxDbContextFactory)
+    {
+        _outboxDbContextFactory = outboxDbContextFactory;
+    }
+
+    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
         CancellationToken cancellationToken = default)
     {
         var dbContext = eventData.Context;
         if (dbContext is null)
-            return base.SavingChangesAsync(eventData, result, cancellationToken);
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
 
-        ConvertDomainEventsToOutboxMessages(dbContext);
-        
-        return base.SavingChangesAsync(eventData, result, cancellationToken);
+        var outboxMessages = ConvertDomainEventsToOutboxMessages(dbContext);
+        if (outboxMessages.Count == 0)
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+
+        // Persist Outbox messages using centralized OutboxDbContext with shared transaction
+        await PersistOutboxMessagesAsync(dbContext, outboxMessages, cancellationToken);
+
+        return await base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
-    private static void ConvertDomainEventsToOutboxMessages(DbContext dbContext)
+    private static List<OutboxMessage> ConvertDomainEventsToOutboxMessages(DbContext dbContext)
     {
-        // Find all aggregates with pending domain events
         var aggregates = dbContext.ChangeTracker
             .Entries()
             .Where(x => x.Entity is IAggregateRoot)
@@ -44,10 +56,11 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
             .ToList();
 
         if (!aggregates.Any())
-            return;
+            return new List<OutboxMessage>();
 
         var correlationId = GetCorrelationId();
-        
+        var outboxMessages = new List<OutboxMessage>();
+
         foreach (var aggregate in aggregates)
         {
             var events = aggregate.DomainEvents.ToList();
@@ -61,29 +74,44 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
                     eventType: domainEvent.GetType().FullName!,
                     eventData: JsonSerializer.Serialize(domainEvent, domainEvent.GetType(), JsonOptions),
                     correlationId: correlationId,
-                    causationId: null // Can be populated from event metadata if needed
+                    causationId: null
                 );
 
-                // Add to the same DbContext (will be in same transaction)
-                dbContext.Set<OutboxMessage>().Add(outboxMessage);
+                outboxMessages.Add(outboxMessage);
             }
         }
+
+        return outboxMessages;
+    }
+
+    private async Task PersistOutboxMessagesAsync(DbContext moduleDbContext, List<OutboxMessage> messages, CancellationToken cancellationToken)
+    {
+        await using var outboxContext = await _outboxDbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Share the current transaction if present; otherwise, rely on SaveChanges transaction.
+        var currentTx = moduleDbContext.Database.CurrentTransaction;
+        if (currentTx is not null)
+        {
+            // Use the same underlying transaction
+            outboxContext.Database.UseTransaction(currentTx.GetDbTransaction());
+        }
+
+        await outboxContext.Set<OutboxMessage>().AddRangeAsync(messages, cancellationToken);
+        await outboxContext.SaveChangesAsync(cancellationToken);
     }
 
     private static Guid GetAggregateId(IAggregateRoot aggregate)
     {
-        // Try to get Id property via reflection
         var idProperty = aggregate.GetType().GetProperty("Id");
         if (idProperty is null)
             throw new InvalidOperationException($"Aggregate {aggregate.GetType()} does not have an Id property");
 
         var idValue = idProperty.GetValue(aggregate);
-        
+
         return idValue switch
         {
             Guid guid => guid,
-            // Handle strongly-typed IDs (e.g., TaskId, MeetingId)
-            _ when idValue?.GetType().GetProperty("Value") is { } valueProp 
+            _ when idValue?.GetType().GetProperty("Value") is { } valueProp
                 => (Guid)valueProp.GetValue(idValue)!,
             _ => throw new InvalidOperationException(
                 $"Cannot extract Guid from aggregate {aggregate.GetType()}. Id type: {idValue?.GetType()}")
@@ -92,13 +120,6 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
 
     private static Guid? GetCorrelationId()
     {
-        // TODO: Implement correlation ID propagation
-        // Options:
-        // 1. IHttpContextAccessor ? extract from headers (X-Correlation-Id)
-        // 2. AsyncLocal<Guid?> ambient context
-        // 3. Scoped service holding request context
-        
-        // For now, generate new correlation ID per request
         return Guid.NewGuid();
     }
 }

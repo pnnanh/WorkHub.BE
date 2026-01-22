@@ -41,7 +41,7 @@ public class TeamCreatedNotificationHandler : INotificationHandler<TeamCreatedDo
             }
 
             var notificationResult = Notification.Create(
-                userId: notification.CreatedBy,
+                userId: notification.LeadId,
                 type: NotificationType.Success,
                 title: "Team Created",
                 message: $"Your team '{notification.Name}' has been created successfully",
