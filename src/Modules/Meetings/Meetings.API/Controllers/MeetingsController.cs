@@ -2,6 +2,7 @@ using MediatR;
 using Meetings.API.Requests;
 using Meetings.Application.Commands.AddAgendaItem;
 using Meetings.Application.Commands.AddAttendee;
+using Meetings.Application.Commands.AddMeetingNotes;
 using Meetings.Application.Commands.AddMinutes;
 using Meetings.Application.Commands.CancelMeeting;
 using Meetings.Application.Commands.CreateMeeting;
@@ -12,7 +13,9 @@ using Meetings.Application.Commands.RespondToMeeting;
 using Meetings.Application.Commands.StartMeeting;
 using Meetings.Application.Commands.UpdateAgendaItem;
 using Meetings.Application.Queries.GetMeetingDetails;
+using Meetings.Application.Queries.GetUpcomingMeetings;
 using Meetings.Application.Queries.ListMeetings;
+using Meetings.Application.Queries.SearchMeetings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Domain.Enums;
@@ -197,6 +200,64 @@ public sealed class MeetingsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new DeleteAgendaItemCommand(id, agendaItemId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("search")]
+    public async Task<IActionResult> SearchMeetings(
+        [FromQuery] Guid organizationId,
+        [FromQuery] Guid? teamId,
+        [FromQuery] MeetingStatus? status,
+        [FromQuery] DateTime? startDateFrom,
+        [FromQuery] DateTime? startDateTo,
+        [FromQuery] string? searchTerm,
+        [FromQuery] int pageNumber,
+        [FromQuery] int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = new SearchMeetingsQuery(
+            organizationId,
+            teamId,
+            status,
+            startDateFrom,
+            startDateTo,
+            searchTerm,
+            pageNumber > 0 ? pageNumber : 1,
+            pageSize > 0 ? pageSize : 20);
+
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("upcoming")]
+    public async Task<IActionResult> GetUpcomingMeetings(
+        [FromQuery] Guid organizationId,
+        [FromQuery] Guid? userId,
+        [FromQuery] int daysAhead,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetUpcomingMeetingsQuery(organizationId, userId, daysAhead > 0 ? daysAhead : 7);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("{id:guid}/notes")]
+    public async Task<IActionResult> AddMeetingNotes(
+        Guid id,
+        [FromBody] AddMeetingNotesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new AddMeetingNotesCommand(id, request.Notes);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess

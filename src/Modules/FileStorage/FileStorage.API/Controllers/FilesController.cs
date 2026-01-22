@@ -2,6 +2,7 @@ using FileStorage.API.Requests;
 using FileStorage.Application.Commands;
 using FileStorage.Application.DTOs;
 using FileStorage.Application.Queries;
+using FileStorage.Application.Queries.GetFileStatistics;
 using FileStorage.Domain.Aggregates;
 using FileStorage.Domain.Services;
 using MediatR;
@@ -130,5 +131,18 @@ public sealed class FilesController : ControllerBase
         )).ToList();
 
         return Ok(dtos);
+    }
+
+    [HttpGet("statistics")]
+    public async Task<IActionResult> GetStatistics(
+        [FromQuery] Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetFileStatisticsQuery(organizationId);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
     }
 }

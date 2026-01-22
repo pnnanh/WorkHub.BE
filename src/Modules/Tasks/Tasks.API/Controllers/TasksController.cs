@@ -18,9 +18,12 @@ using Tasks.Application.Commands.SetReminder;
 using Tasks.Application.Commands.ToggleChecklistItem;
 using Tasks.Application.Commands.UpdateComment;
 using Tasks.Application.Commands.UpdateTask;
+using Tasks.Application.Queries.GetOverdueTasks;
 using Tasks.Application.Queries.GetTaskComments;
 using Tasks.Application.Queries.GetTaskDetails;
+using Tasks.Application.Queries.GetTaskStatistics;
 using Tasks.Application.Queries.ListTasks;
+using Tasks.Application.Queries.SearchTasks;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 
@@ -276,6 +279,68 @@ public sealed class TasksController : ControllerBase
             pageSize > 0 ? pageSize : 10);
         
         // Note: For now using same query, in real app would filter by userId
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("search")]
+    public async Task<IActionResult> SearchTasks(
+        [FromQuery] Guid organizationId,
+        [FromQuery] Guid? teamId,
+        [FromQuery] Guid? assigneeId,
+        [FromQuery] TaskStatusEnum? status,
+        [FromQuery] TaskPriorityEnum? priority,
+        [FromQuery] DateTime? dueDateFrom,
+        [FromQuery] DateTime? dueDateTo,
+        [FromQuery] string? searchTerm,
+        [FromQuery] int pageNumber,
+        [FromQuery] int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var query = new SearchTasksQuery(
+            organizationId,
+            teamId,
+            assigneeId,
+            status,
+            priority,
+            dueDateFrom,
+            dueDateTo,
+            searchTerm,
+            pageNumber > 0 ? pageNumber : 1,
+            pageSize > 0 ? pageSize : 20);
+
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("overdue")]
+    public async Task<IActionResult> GetOverdueTasks(
+        [FromQuery] Guid organizationId,
+        [FromQuery] Guid? teamId,
+        [FromQuery] Guid? assigneeId,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetOverdueTasksQuery(organizationId, teamId, assigneeId);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("statistics")]
+    public async Task<IActionResult> GetTaskStatistics(
+        [FromQuery] Guid organizationId,
+        [FromQuery] Guid? teamId,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetTaskStatisticsQuery(organizationId, teamId);
         var result = await _sender.Send(query, cancellationToken);
 
         return result.IsSuccess

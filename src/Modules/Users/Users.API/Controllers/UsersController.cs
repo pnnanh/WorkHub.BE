@@ -3,11 +3,14 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Users.API.Requests;
 using Users.Application.Commands.ActivateUser;
 using Users.Application.Commands.DeactivateUser;
 using Users.Application.Commands.UpdateProfile;
+using Users.Application.Commands.UpdateUserPreferences;
 using Users.Application.Queries.GetUserProfile;
 using Users.Application.Queries.ListUsers;
+using Users.Application.Queries.SearchUsers;
 
 namespace Users.API.Controllers;
 
@@ -123,5 +126,50 @@ public class UsersController : ControllerBase
         var result = await _sender.Send(query, cancellationToken);
 
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Search users
+    /// </summary>
+    [HttpGet("search")]
+    [ProducesResponseType(typeof(SearchUsersResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SearchUsers(
+        [FromQuery] string? searchTerm,
+        [FromQuery] Guid? organizationId,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new SearchUsersQuery(searchTerm, organizationId, pageNumber, pageSize);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    /// <summary>
+    /// Update user preferences
+    /// </summary>
+    [HttpPut("preferences")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdatePreferences(
+        [FromBody] UpdateUserPreferencesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateUserPreferencesCommand(
+            request.UserId,
+            request.Theme,
+            request.Language,
+            request.TimeZone,
+            request.EmailDigest,
+            request.DateFormat);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
     }
 }

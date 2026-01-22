@@ -1,6 +1,8 @@
 using FluentValidation;
+using Meetings.Application.ReadStores;
 using Meetings.Domain.Repositories;
 using Meetings.Infrastructure.EF;
+using Meetings.Infrastructure.ReadStores;
 using Meetings.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -26,6 +28,9 @@ public static class MeetingsModule
 
         // Add Repositories
         services.AddScoped<IMeetingRepository, MeetingRepository>();
+
+        // Add Read Stores
+        services.AddScoped<IMeetingReadStore, MeetingReadStore>();
 
         // Add MediatR
         services.AddMediatR(cfg =>

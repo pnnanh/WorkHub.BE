@@ -6,6 +6,8 @@ using Notifications.Application.Commands.DeleteNotification;
 using Notifications.Application.Commands.MarkAllAsRead;
 using Notifications.Application.Commands.MarkAsRead;
 using Notifications.Application.Commands.SendNotification;
+using Notifications.Application.Commands.UpdateNotificationSettings;
+using Notifications.Application.Queries.GetNotificationStatistics;
 using Notifications.Application.Queries.GetNotifications;
 using Notifications.Application.Queries.GetUnreadCount;
 using SharedKernel.Domain.Enums;
@@ -95,6 +97,40 @@ public sealed class NotificationsController : ControllerBase
     public async Task<IActionResult> GetUnreadCount(CancellationToken cancellationToken)
     {
         var query = new GetUnreadCountQuery();
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpPut("settings")]
+    public async Task<IActionResult> UpdateSettings(
+        [FromBody] UpdateNotificationSettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateNotificationSettingsCommand(
+            request.UserId,
+            request.EmailNotifications,
+            request.PushNotifications,
+            request.TaskAssignments,
+            request.MeetingInvites,
+            request.Comments,
+            request.Mentions);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("statistics")]
+    public async Task<IActionResult> GetStatistics(
+        [FromQuery] Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetNotificationStatisticsQuery(userId);
         var result = await _sender.Send(query, cancellationToken);
 
         return result.IsSuccess

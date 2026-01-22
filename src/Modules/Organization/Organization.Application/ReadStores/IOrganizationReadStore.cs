@@ -1,4 +1,5 @@
 using BuildingBlocks.Pagination;
+using Organization.Application.Queries.GetOrganizationStatistics;
 using Organization.Application.Queries.ListMembers;
 using Organization.Application.Queries.ListOrganizations;
 
@@ -21,5 +22,9 @@ public interface IOrganizationReadStore
         Guid organizationId,
         int pageNumber,
         int pageSize,
+        CancellationToken cancellationToken = default);
+
+    Task<OrganizationStatisticsDto> GetOrganizationStatisticsAsync(
+        Guid organizationId,
         CancellationToken cancellationToken = default);
 }
