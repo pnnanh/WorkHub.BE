@@ -14,6 +14,7 @@ using Serilog;
 using Tasks.API;
 using Teams.API;
 using Users.API;
+using WebApi.Extensions;
 using WebApi.Filters;
 using WebApi.Middlewares;
 
@@ -77,7 +78,8 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-builder.Services.AddAuthorization();
+// Add Permission-Based Authorization
+builder.Services.AddPermissionAuthorization();
 
 // Configure HTTPS Redirection
 builder.Services.AddHttpsRedirection(options =>

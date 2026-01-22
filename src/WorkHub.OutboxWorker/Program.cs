@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 using WorkHub.OutboxWorker;
+using WorkHub.OutboxWorker.BackgroundServices;
+using WorkHub.OutboxWorker.Services;
 
 // Configure Serilog
 Log.Logger = new LoggerConfiguration()
@@ -61,8 +63,14 @@ try
     builder.Services.AddScoped<OutboxProcessor>();
     builder.Services.Configure<OutboxOptions>(builder.Configuration.GetSection(OutboxOptions.SectionName));
 
-    // Hosted services
+    // Background job services
+    builder.Services.AddScoped<IReminderService, ReminderService>();
+    builder.Services.AddScoped<ICleanupService, CleanupService>();
+
+    // Hosted services (Background Services)
     builder.Services.AddHostedService<OutboxBackgroundService>();
+    builder.Services.AddHostedService<ReminderBackgroundService>();
+    builder.Services.AddHostedService<CleanupBackgroundService>();
 
     var host = builder.Build();
     await host.RunAsync();

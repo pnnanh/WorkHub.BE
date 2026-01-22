@@ -2,6 +2,7 @@ using System;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Authorization;
 using SharedKernel.Interfaces;
 using Tasks.API.Requests;
 using Tasks.Application.Commands.AddChecklistItem;
@@ -42,6 +43,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Permissions.TaskCreate)]
     public async Task<IActionResult> CreateTask([FromBody] CreateTaskRequest request, CancellationToken cancellationToken)
     {
         var command = new CreateTaskCommand(
@@ -60,6 +62,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> GetTaskDetails(Guid id, CancellationToken cancellationToken)
     {
         var query = new GetTaskDetailsQuery(id);
@@ -71,6 +74,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> UpdateTask(Guid id, [FromBody] UpdateTaskRequest request, CancellationToken cancellationToken)
     {
         var command = new UpdateTaskCommand(
@@ -88,6 +92,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Permissions.TaskDelete)]
     public async Task<IActionResult> CancelTask(Guid id, CancellationToken cancellationToken)
     {
         var command = new CancelTaskCommand(id);
@@ -99,6 +104,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPut("{id:guid}/assign")]
+    [Authorize(Policy = Permissions.TaskAssign)]
     public async Task<IActionResult> AssignTask(Guid id, [FromBody] AssignTaskRequest request, CancellationToken cancellationToken)
     {
         var command = new AssignTaskCommand(id, request.AssigneeId);
@@ -121,6 +127,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPost("{id:guid}/complete")]
+    [Authorize(Policy = Permissions.TaskComplete)]
     public async Task<IActionResult> CompleteTask(Guid id, CancellationToken cancellationToken)
     {
         var command = new CompleteTaskCommand(id);

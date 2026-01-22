@@ -2,6 +2,7 @@ using BuildingBlocks.Idempotency;
 using BuildingBlocks.Outbox;
 using BuildingBlocks.Persistence;
 using Infrastructure.Caching;
+using Infrastructure.Email;
 using Infrastructure.Persistence;
 using Infrastructure.Persistence.Repositories;
 using Infrastructure.Services;
@@ -33,6 +34,11 @@ public static class InfrastructureModule
         
         // Register caching services
         services.AddSingleton<ICacheService, RedisCacheService>();
+        services.AddSingleton<ICacheInvalidationService, CacheInvalidationService>();
+
+        // Register email services
+        services.AddSingleton<IEmailTemplateService, EmailTemplateService>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
 
         return services;
     }
