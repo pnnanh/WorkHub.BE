@@ -1,15 +1,16 @@
 using Auth.Domain.Aggregates;
 using Microsoft.EntityFrameworkCore;
+using SharedKernel.Interfaces;
 
 namespace Auth.Infrastructure.EF;
 
-public class AuthDbContext : DbContext
+public class AuthDbContext : DbContext, IUnitOfWork
 {
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     public AuthDbContext(DbContextOptions<AuthDbContext> options) : base(options)
     {
     }
-
-    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

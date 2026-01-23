@@ -1,29 +1,54 @@
 using System.Text;
 using AuditLog.API;
 using Auth.API;
+using BuildingBlocks.Outbox;
+using BuildingBlocks.Persistence;
 using Calendar.API;
 using Chat.API;
 using FileStorage.API;
 using Infrastructure;
 using Meetings.API;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Notifications.API;
 using Organization.API;
 using Serilog;
+using StackExchange.Redis;
 using Tasks.API;
 using Teams.API;
 using Users.API;
+using WebApi.Extensions;
+using WebApi.Filters;
 using WebApi.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Configure Kestrel for security
+builder.WebHost.ConfigureKestrel(options =>
+{
+    // Limit request body size globally (100 MB max)
+    options.Limits.MaxRequestBodySize = 100 * 1024 * 1024;
+    
+    // Limit concurrent connections
+    options.Limits.MaxConcurrentConnections = 1000;
+    options.Limits.MaxConcurrentUpgradedConnections = 1000;
+    
+    // Request timeouts
+    options.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(2);
+    options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
+});
 
 // Use Serilog
 builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));
 
-// Add services to the container
-builder.Services.AddControllers();
+// Add services to the container with filters
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<GlobalExceptionFilter>();
+    options.Filters.Add<ValidationFilter>();
+});
 builder.Services.AddEndpointsApiExplorer();
 
 // Configure Swagger with custom schema ID
@@ -72,7 +97,8 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-builder.Services.AddAuthorization();
+// Add Permission-Based Authorization
+builder.Services.AddPermissionAuthorization();
 
 // Configure HTTPS Redirection
 builder.Services.AddHttpsRedirection(options =>
@@ -124,10 +150,68 @@ builder.Services.AddProblemDetails();
 // Add Exception Handler
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-// Health Checks
-builder.Services.AddHealthChecks();
+// Register OutboxDbContext with factory (required by OutboxInterceptor)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("DefaultConnection not configured");
 
-// Infrastructure Services (includes CurrentUserService)
+// Health Checks with custom checks
+builder.Services.AddHealthChecks()
+    .AddCheck<WebApi.HealthChecks.OutboxHealthCheck>("outbox", tags: new[] { "ready" })
+    .AddCheck<WebApi.HealthChecks.CacheHealthCheck>("cache", tags: new[] { "ready" });
+
+builder.Services.AddDbContextFactory<OutboxDbContext>(options =>
+{
+    options.UseSqlServer(connectionString, sqlOptions =>
+    {
+        sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "outbox");
+        sqlOptions.EnableRetryOnFailure(
+            maxRetryCount: 3,
+            maxRetryDelay: TimeSpan.FromSeconds(5),
+            errorNumbersToAdd: null);
+    });
+});
+
+// Also register regular DbContext for repositories
+builder.Services.AddDbContext<OutboxDbContext>(options =>
+{
+    options.UseSqlServer(connectionString, sqlOptions =>
+    {
+        sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "outbox");
+    });
+});
+
+// Register DbContext as OutboxDbContext (for IdempotencyStore and other services)
+builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<OutboxDbContext>());
+
+// Register OutboxInterceptor (used by all module DbContexts)
+builder.Services.AddSingleton<OutboxInterceptor>();
+
+// Add Redis Distributed Cache (required by RedisCacheService)
+var redisConnection = builder.Configuration.GetConnectionString("Redis");
+if (!string.IsNullOrEmpty(redisConnection))
+{
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = redisConnection;
+        options.InstanceName = "WorkHub:";
+    });
+    
+    // Also register IConnectionMultiplexer for advanced Redis operations
+    builder.Services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(sp =>
+    {
+        var configuration = StackExchange.Redis.ConfigurationOptions.Parse(redisConnection);
+        return StackExchange.Redis.ConnectionMultiplexer.Connect(configuration);
+    });
+}
+else
+{
+    // Fallback to in-memory cache if Redis is not configured
+    builder.Services.AddDistributedMemoryCache();
+    builder.Logging.AddConsole().SetMinimumLevel(LogLevel.Warning);
+    builder.Logging.AddDebug();
+}
+
+// Infrastructure Services (includes CurrentUserService, caching, email, etc.)
 builder.Services.AddInfrastructureServices();
 
 // Module Registration
@@ -146,6 +230,11 @@ builder.Services.AddAuditLogModule(builder.Configuration);
 var app = builder.Build();
 
 // Configure the HTTP request pipeline
+
+// Security Headers - add early in pipeline
+app.UseMiddleware<SecurityHeadersMiddleware>();
+
+// Exception Handler
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
@@ -164,11 +253,59 @@ app.UseCors();
 
 app.UseCorrelationId();
 
+// Metrics collection
+app.UseMiddleware<MetricsMiddleware>();
+
+// Rate Limiting - before authentication
+app.UseMiddleware<RateLimitingMiddleware>(new RateLimitOptions
+{
+    DefaultLimit = new RateLimit { MaxRequests = 100, WindowSeconds = 60 }
+});
+
 app.UseAuthentication();
+
+// Token Validation - after authentication, before authorization
+app.UseMiddleware<TokenValidationMiddleware>();
+
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health");
+
+// Enhanced health check endpoints
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = _ => true,
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var result = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            status = report.Status.ToString(),
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                description = e.Value.Description,
+                duration = e.Value.Duration.TotalMilliseconds,
+                data = e.Value.Data
+            }),
+            totalDuration = report.TotalDuration.TotalMilliseconds
+        });
+        await context.Response.WriteAsync(result);
+    }
+});
+
+// Liveness probe (basic check)
+app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = _ => false // No checks, just returns 200 OK if app is running
+});
+
+// Readiness probe (detailed checks)
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready")
+});
 
 // Map SignalR Hubs
 app.MapChatHub();

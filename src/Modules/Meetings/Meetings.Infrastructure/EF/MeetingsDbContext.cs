@@ -23,3 +23,4 @@ public sealed class MeetingsDbContext : DbContext, IUnitOfWork
         base.OnModelCreating(modelBuilder);
     }
 }
+

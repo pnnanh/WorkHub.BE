@@ -11,6 +11,7 @@ using Teams.Application.Commands.TransferLead;
 using Teams.Application.Commands.UpdateTeam;
 using Teams.Application.Queries.GetTeamDetails;
 using Teams.Application.Queries.GetTeamMembers;
+using Teams.Application.Queries.GetTeamStatistics;
 using Teams.Application.Queries.ListTeams;
 
 namespace Teams.API.Controllers;
@@ -176,6 +177,21 @@ public sealed class TeamsController : ControllerBase
 
         return result.IsSuccess
             ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("{id:guid}/statistics")]
+    [ProducesResponseType(typeof(TeamStatisticsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTeamStatistics(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetTeamStatisticsQuery(id);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
             : BadRequest(result.Error);
     }
 }

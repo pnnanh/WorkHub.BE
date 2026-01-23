@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -16,11 +17,18 @@ public static class TasksModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Add DbContext
-        services.AddDbContext<TasksDbContext>(options =>
+        // PLAN A: Register OutboxInterceptor as singleton (shared across all DbContexts)
+        services.AddSingleton<OutboxInterceptor>();
+
+        // Add DbContext with OutboxInterceptor
+        services.AddDbContext<TasksDbContext>((sp, options) =>
+        {
+            var interceptor = sp.GetRequiredService<OutboxInterceptor>();
             options.UseSqlServer(
                 configuration.GetConnectionString("DefaultConnection"),
-                b => b.MigrationsHistoryTable("__EFMigrationsHistory", "tasks")));
+                b => b.MigrationsHistoryTable("__EFMigrationsHistory", "tasks"))
+            .AddInterceptors(interceptor); // PLAN A: Automatic outbox message creation
+        });
 
         // Add UnitOfWork
         services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>
@@ -31,6 +39,7 @@ public static class TasksModule
 
         // Add Read Stores
         services.AddScoped<ITasksReadStore, TasksReadStore>();
+        services.AddScoped<ITaskReadStore, TaskReadStore>();
 
         // Add MediatR
         services.AddMediatR(cfg =>
@@ -44,3 +53,5 @@ public static class TasksModule
         return services;
     }
 }
+
+

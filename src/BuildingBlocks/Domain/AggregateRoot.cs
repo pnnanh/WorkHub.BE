@@ -4,7 +4,7 @@ namespace BuildingBlocks.Domain;
 /// Base class for all aggregate roots
 /// </summary>
 /// <typeparam name="TId">The type of the aggregate root identifier</typeparam>
-public abstract class AggregateRoot<TId> : Entity<TId>
+public abstract class AggregateRoot<TId> : Entity<TId>, IAggregateRoot
     where TId : notnull
 {
     private readonly List<IDomainEvent> _domainEvents = new();
@@ -29,3 +29,4 @@ public abstract class AggregateRoot<TId> : Entity<TId>
         _domainEvents.Clear();
     }
 }
+

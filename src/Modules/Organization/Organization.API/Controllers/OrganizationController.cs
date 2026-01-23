@@ -6,12 +6,14 @@ using Microsoft.AspNetCore.Mvc;
 using Organization.API.Requests;
 using Organization.Application.Commands.AddMember;
 using Organization.Application.Commands.ArchiveOrganization;
+using Organization.Application.Commands.BulkInviteMembers;
 using Organization.Application.Commands.CreateOrganization;
 using Organization.Application.Commands.RemoveMember;
 using Organization.Application.Commands.TransferOwnership;
 using Organization.Application.Commands.UpdateMemberRole;
 using Organization.Application.Commands.UpdateOrganization;
 using Organization.Application.Queries.GetOrganizationDetails;
+using Organization.Application.Queries.GetOrganizationStatistics;
 using Organization.Application.Queries.ListMembers;
 using Organization.Application.Queries.ListOrganizations;
 
@@ -197,6 +199,38 @@ public sealed class OrganizationController : ControllerBase
         return result.IsSuccess
             ? NoContent()
             : result.Error?.Code == "Organization.NotOwner" ? Forbid()
+            : BadRequest(result.Error);
+    }
+
+    [HttpPost("{id:guid}/invite")]
+    [ProducesResponseType(typeof(BulkInviteResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> BulkInviteMembers(
+        Guid id,
+        [FromBody] BulkInviteMembersRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new BulkInviteMembersCommand(id, request.EmailAddresses, request.Role);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
+
+    [HttpGet("{id:guid}/statistics")]
+    [ProducesResponseType(typeof(OrganizationStatisticsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetOrganizationStatistics(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetOrganizationStatisticsQuery(id);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
             : BadRequest(result.Error);
     }
 }

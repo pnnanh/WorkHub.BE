@@ -1,5 +1,6 @@
 using BuildingBlocks.Pagination;
 using Microsoft.EntityFrameworkCore;
+using Organization.Application.Queries.GetOrganizationStatistics;
 using Organization.Application.Queries.ListMembers;
 using Organization.Application.Queries.ListOrganizations;
 using Organization.Application.ReadStores;
@@ -73,5 +74,38 @@ public sealed class OrganizationReadStore : IOrganizationReadStore
                 m.JoinedAt));
 
         return await query.ToPagedListAsync(pageNumber, pageSize, cancellationToken);
+    }
+
+    public async Task<OrganizationStatisticsDto> GetOrganizationStatisticsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default)
+    {
+        var org = await _context.Organizations
+            .Include(o => o.Members)
+            .FirstOrDefaultAsync(o => o.Id.Value == organizationId, cancellationToken);
+
+        if (org == null)
+        {
+            return new OrganizationStatisticsDto(0, 0, 0, 0, 0, 0);
+        }
+
+        var totalMembers = org.Members.Count;
+        var activeMembers = org.Members.Count; // All members are active unless removed
+
+        // Note: Cross-module statistics would require querying other modules
+        // For now, returning placeholder values
+        var totalTeams = 0;
+        var totalTasks = 0;
+        var completedTasks = 0;
+        var totalMeetings = 0;
+
+        return new OrganizationStatisticsDto(
+            totalMembers,
+            activeMembers,
+            totalTeams,
+            totalTasks,
+            completedTasks,
+            totalMeetings
+        );
     }
 }
