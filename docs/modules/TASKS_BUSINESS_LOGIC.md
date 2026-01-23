@@ -1,202 +1,501 @@
 # TASKS MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
-**Purpose:** Task/work item management and tracking  
-**Schema:** `tasks`  
-**Aggregate Roots:** Task  
-**Dependencies:** Teams module, Users module, Organization module
+
+| Attribute | Value |
+|-----------|-------|
+| **Purpose** | Task/work item management and tracking |
+| **Schema** | `tasks` |
+| **Aggregate Roots** | `TaskEntity` |
+| **Dependencies** | Teams, Users, Organization modules |
+| **API Base Path** | `/api/v1/tasks` |
 
 ---
 
-## Domain Model
+## 📊 Domain Model
 
-### Task Aggregate
-- **ID:** TaskId (strongly-typed)
-- **Properties:**
-  - OrganizationId, TeamId (optional - personal tasks)
-  - Title (TaskTitle value object, max 200)
-  - Description (string, max 5000, optional)
-  - Status (TaskStatus enum)
-  - Priority (TaskPriority enum)
-  - CreatorId, AssigneeId (Guid)
-  - DueDate (DateTime?, optional)
-  - ReminderAt (DateTime?, optional)
-  - CompletedAt (DateTime?, set when Done)
-  - Comments (collection of TaskComment entities)
-  - ChecklistItems (collection of ChecklistItem entities)
+### Task Aggregate Root
 
-**Business Rules:**
-1. DueDate cannot be in past (for incomplete tasks)
-2. Assignee must be team member (if TeamId set)
-3. Status workflow: TODO → IN_PROGRESS → IN_REVIEW → DONE
-4. Can cancel from any status (except Done)
-5. CompletedAt set automatically when status = Done
-6. ReminderAt must be before DueDate
+The `TaskEntity` is the main aggregate root that manages task lifecycle, comments, and checklist items.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        TaskEntity                            │
+├─────────────────────────────────────────────────────────────┤
+│ + Id: Guid                                                  │
+│ + OrganizationId: Guid                                      │
+│ + TeamId: Guid? (null for personal tasks)                   │
+│ + Title: string (max 200 chars)                             │
+│ + Description: string? (max 5000 chars)                     │
+│ + Status: TaskStatus                                        │
+│ + Priority: TaskPriority                                    │
+│ + CreatorId: Guid                                           │
+│ + AssigneeId: Guid                                          │
+│ + DueDate: DateTime?                                        │
+│ + ReminderAt: DateTime?                                     │
+│ + CompletedAt: DateTime?                                    │
+│ + CreatedAt: DateTime                                       │
+│ + UpdatedAt: DateTime?                                      │
+├─────────────────────────────────────────────────────────────┤
+│ + Comments: List<TaskComment>                               │
+│ + ChecklistItems: List<ChecklistItem>                       │
+├─────────────────────────────────────────────────────────────┤
+│ + Create(...): Result<TaskEntity>                           │
+│ + Update(...): Result                                       │
+│ + AssignTo(userId): Result                                  │
+│ + ChangeStatus(newStatus): Result                           │
+│ + Complete(): Result                                        │
+│ + Cancel(): Result                                          │
+│ + SetReminder(dateTime): Result                             │
+│ + AddComment(userId, content): Result<TaskComment>          │
+│ + AddChecklistItem(description): Result<ChecklistItem>      │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Properties Reference
+
+| Property | Type | Constraints | Description |
+|----------|------|-------------|-------------|
+| `Id` | `Guid` | Required | Unique identifier |
+| `OrganizationId` | `Guid` | Required | Parent organization |
+| `TeamId` | `Guid?` | Optional | Team (null = personal task) |
+| `Title` | `string` | Required, max 200 | Task title |
+| `Description` | `string?` | Max 5000 | Detailed description |
+| `Status` | `TaskStatus` | Required | Current status |
+| `Priority` | `TaskPriority` | Required | Priority level |
+| `CreatorId` | `Guid` | Required | User who created the task |
+| `AssigneeId` | `Guid` | Required | Currently assigned user |
+| `DueDate` | `DateTime?` | Must be future | Task deadline |
+| `ReminderAt` | `DateTime?` | Before DueDate | Reminder notification time |
+| `CompletedAt` | `DateTime?` | Auto-set | When task was completed |
+
+### Status Workflow
+
+```
+     ┌─────────────────────────────────────────────────────────┐
+     │                                                         │
+     │  ┌──────┐    ┌─────────────┐    ┌──────────┐    ┌────┐ │
+     │  │ Todo │───▶│ In Progress │───▶│ In Review│───▶│Done│ │
+     │  └──────┘    └─────────────┘    └──────────┘    └────┘ │
+     │      │              │                 │                 │
+     │      │              │                 │                 │
+     │      └──────────────┴─────────────────┘                 │
+     │                     │                                   │
+     │                     ▼                                   │
+     │               ┌───────────┐                             │
+     │               │ Cancelled │                             │
+     │               └───────────┘                             │
+     └─────────────────────────────────────────────────────────┘
+```
+
+**Valid Transitions:**
+- `Todo` → `InProgress`, `Cancelled`
+- `InProgress` → `InReview`, `Todo`, `Cancelled`
+- `InReview` → `Done`, `InProgress`, `Cancelled`
+- `Done` → (terminal state, no transitions)
+- `Cancelled` → (terminal state, no transitions)
+
+### Business Rules
+
+| # | Rule | Enforcement |
+|---|------|-------------|
+| 1 | DueDate must be in the future for incomplete tasks | Domain validation |
+| 2 | Assignee must be a team member (if TeamId is set) | Command handler |
+| 3 | Status transitions must follow valid workflow | Domain method |
+| 4 | Cannot modify cancelled or completed tasks | Domain method |
+| 5 | CompletedAt is set automatically when status = Done | Domain method |
+| 6 | ReminderAt must be before DueDate | Domain validation |
+| 7 | Maximum 50 checklist items per task | Domain method |
+| 8 | Comments can only be edited within 24 hours | Domain validation |
 
 ---
 
 ### Child Entities
 
 #### TaskComment
-- **ID:** CommentId (strongly-typed)
-- **Properties:**
-  - TaskId (Guid)
-  - UserId (Guid) - author
-  - Content (string, 1-2000 chars)
-  - CreatedAt (DateTime)
-  - UpdatedAt (DateTime?)
-  - IsDeleted (bool)
+
+Comments allow team collaboration on tasks.
+
+| Property | Type | Constraints | Description |
+|----------|------|-------------|-------------|
+| `Id` | `Guid` | Required | Unique identifier |
+| `TaskId` | `Guid` | Required | Parent task |
+| `UserId` | `Guid` | Required | Comment author |
+| `Content` | `string` | 1-2000 chars | Comment content |
+| `CreatedAt` | `DateTime` | Required | Creation timestamp |
+| `UpdatedAt` | `DateTime?` | Optional | Last edit timestamp |
+| `IsDeleted` | `bool` | Default: false | Soft delete flag |
 
 **Business Rules:**
-1. Can only edit own comments
-2. Edit allowed within 24 hours of creation
-3. Soft delete (shows "deleted" placeholder)
+1. Only the comment author can edit their comments
+2. Editing is only allowed within 24 hours of creation
+3. Deletion is soft (shows "deleted" placeholder in UI)
+4. Comment author OR task creator can delete comments
 
 #### ChecklistItem
-- **ID:** ChecklistItemId (strongly-typed)
-- **Properties:**
-  - TaskId (Guid)
-  - Description (string, max 500)
-  - IsCompleted (bool)
-  - CompletedAt (DateTime?)
-  - CompletedBy (Guid?)
-  - Order (int)
-  - CreatedAt (DateTime)
+
+Checklist items track sub-tasks within a task.
+
+| Property | Type | Constraints | Description |
+|----------|------|-------------|-------------|
+| `Id` | `Guid` | Required | Unique identifier |
+| `TaskId` | `Guid` | Required | Parent task |
+| `Description` | `string` | Max 500 chars | Item description |
+| `IsCompleted` | `bool` | Default: false | Completion status |
+| `CompletedAt` | `DateTime?` | Auto-set | When completed |
+| `CompletedBy` | `Guid?` | Auto-set | Who completed it |
+| `Order` | `int` | 0-indexed | Display order |
+| `CreatedAt` | `DateTime` | Required | Creation timestamp |
 
 **Business Rules:**
-1. Max 50 checklist items per task
-2. Order is 0-indexed
-3. CompletedBy set when toggled to complete
+1. Maximum 50 checklist items per task
+2. Order is 0-indexed, auto-incremented
+3. `CompletedBy` and `CompletedAt` set automatically when toggled to complete
 
 ---
 
-## Features
+## 🔌 API Endpoints
+
+### Endpoint Summary
+
+| Method | Endpoint | Description | Permission |
+|--------|----------|-------------|------------|
+| POST | `/` | Create task | `task:create` |
+| GET | `/{id}` | Get task details | `task:read` |
+| PUT | `/{id}` | Update task | `task:update` |
+| DELETE | `/{id}` | Cancel task | `task:delete` |
+| PUT | `/{id}/assign` | Assign task | `task:assign` |
+| PUT | `/{id}/status` | Change status | `task:update` |
+| POST | `/{id}/complete` | Complete task | `task:complete` |
+| GET | `/` | List tasks | `task:read` |
+| GET | `/search` | Search tasks | `task:read` |
+| GET | `/overdue` | Get overdue tasks | `task:read` |
+| GET | `/statistics` | Get statistics | `task:read` |
+| POST | `/{id}/comments` | Add comment | `task:update` |
+| PUT | `/{id}/comments/{commentId}` | Update comment | `task:update` |
+| DELETE | `/{id}/comments/{commentId}` | Delete comment | `task:update` |
+| GET | `/{id}/comments` | Get comments | `task:read` |
+| POST | `/{id}/checklist` | Add checklist item | `task:update` |
+| PUT | `/{id}/checklist/{itemId}/toggle` | Toggle item | `task:update` |
+| DELETE | `/{id}/checklist/{itemId}` | Delete item | `task:update` |
+| POST | `/{id}/reminder` | Set reminder | `task:update` |
+| DELETE | `/{id}/reminder` | Remove reminder | `task:update` |
+
+---
 
 ### 1. Create Task
+
+**Command:** `CreateTaskCommand`  
 **Endpoint:** `POST /api/v1/tasks`
-- OrganizationId, TeamId?, Title, Description?, Priority, DueDate?
-- Default Status: TODO
-- Creator initially assigned
-- Event: `TaskCreatedDomainEvent`
+
+**Request Body:**
+```json
+{
+  "organizationId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "teamId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "title": "Implement user authentication",
+  "description": "Add JWT-based authentication to the API",
+  "priority": "High",
+  "dueDate": "2025-03-20T17:00:00Z"
+}
+```
+
+**Business Rules:**
+- `OrganizationId` is required
+- `TeamId` is optional (null = personal task)
+- `Title` is required, max 200 characters
+- `Priority` must be valid enum: `Low`, `Medium`, `High`, `Critical`
+- `DueDate` must be in the future (if provided)
+- Creator is automatically assigned as the initial assignee
+- Initial status is `Todo`
+
+**Response:** `201 Created`
+```json
+{
+  "taskId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+}
+```
+
+**Domain Events:** `TaskCreatedDomainEvent`
+
+**Consumers:**
+- Notifications module creates notification for creator
+- AuditLog module records the creation
+
+---
 
 ### 2. Update Task
+
+**Command:** `UpdateTaskCommand`  
 **Endpoint:** `PUT /api/v1/tasks/{id}`
-- Creator or Assignee only
-- Cannot update cancelled/completed tasks
-- Title, Description, Priority, DueDate
-- Event: `TaskUpdatedDomainEvent`
+
+**Request Body:**
+```json
+{
+  "title": "Updated task title",
+  "description": "Updated description",
+  "priority": "Critical",
+  "dueDate": "2025-03-25T17:00:00Z"
+}
+```
+
+**Business Rules:**
+- Only the creator or current assignee can update
+- Cannot update cancelled or completed tasks
+- All fields are optional (partial update)
+
+**Response:** `204 No Content`
+
+**Domain Events:** `TaskUpdatedDomainEvent`
+
+---
 
 ### 3. Assign Task
+
+**Command:** `AssignTaskCommand`  
 **Endpoint:** `PUT /api/v1/tasks/{id}/assign`
-- Team member only (if team task)
-- Cannot assign cancelled/completed
-- Event: `TaskAssignedDomainEvent`
+
+**Request Body:**
+```json
+{
+  "assigneeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+}
+```
+
+**Business Rules:**
+- If task belongs to a team, assignee must be a team member
+- Cannot assign cancelled or completed tasks
+- Previous assignee is notified
+
+**Response:** `204 No Content`
+
+**Domain Events:** `TaskAssignedDomainEvent`
+
+**Consumers:**
+- Notifications module notifies new assignee
+- Notifications module notifies previous assignee (if different)
+
+---
 
 ### 4. Change Status
+
+**Command:** `ChangeTaskStatusCommand`  
 **Endpoint:** `PUT /api/v1/tasks/{id}/status`
-- Valid workflow transitions
-- Auto-set CompletedAt when Done
-- Event: `TaskStatusChangedDomainEvent`
+
+**Request Body:**
+```json
+{
+  "newStatus": "InProgress"
+}
+```
+
+**Business Rules:**
+- Must follow valid status workflow transitions
+- `CompletedAt` is set automatically when status becomes `Done`
+- Cannot transition from terminal states (`Done`, `Cancelled`)
+
+**Response:** `204 No Content`
+
+**Domain Events:** `TaskStatusChangedDomainEvent`
+
+---
 
 ### 5. Complete Task
+
+**Command:** `CompleteTaskCommand`  
 **Endpoint:** `POST /api/v1/tasks/{id}/complete`
-- Shortcut for status = Done
-- Sets CompletedAt timestamp
-- Event: `TaskCompletedDomainEvent`
-
-### 6. Add Comment
-**Endpoint:** `POST /api/v1/tasks/{id}/comments`
-- Team members only
-- Content: 1-2000 chars
-- Event: `TaskCommentAddedDomainEvent`
-
-### 7. Update Comment
-**Command:** `UpdateCommentCommand`
-**Endpoint:** `PUT /api/v1/tasks/{id}/comments/{commentId}`
-
-**Input:**
-- TaskId, CommentId, NewContent
 
 **Business Rules:**
-- Comment author only
-- Within 24 hours of creation
-- Content: 1-2000 chars
-- Sets UpdatedAt, marks as edited
+- Shortcut for setting status to `Done`
+- Cannot complete already cancelled tasks
+- Sets `CompletedAt` to current UTC time
 
-**Output:** Result (success/failure)
+**Response:** `204 No Content`
 
-**Domain Events:**
-- `TaskCommentUpdatedDomainEvent`
+**Domain Events:** `TaskCompletedDomainEvent`
+
+**Consumers:**
+- Notifications module notifies task creator (if different from completer)
 
 ---
 
-### 8. Delete Comment
-**Command:** `DeleteCommentCommand`
-**Endpoint:** `DELETE /api/v1/tasks/{id}/comments/{commentId}`
+### 6. Cancel Task
 
-**Input:**
-- TaskId, CommentId
+**Command:** `CancelTaskCommand`  
+**Endpoint:** `DELETE /api/v1/tasks/{id}`
 
 **Business Rules:**
-- Comment author or Task creator only
-- Soft delete (IsDeleted = true)
-- Shows "deleted" placeholder in UI
+- Cannot cancel already completed tasks
+- Sets status to `Cancelled`
+- Creator or team lead can cancel
 
-**Output:** Result (success/failure)
+**Response:** `204 No Content`
 
-**Domain Events:**
-- `TaskCommentDeletedDomainEvent`
+**Domain Events:** `TaskCancelledDomainEvent`
 
 ---
 
-### 9. Cancel Task
-**Endpoint:** `POST /api/v1/tasks/{id}/cancel`
-- Cannot cancel completed
-- Status → CANCELLED
-- Event: `TaskCancelledDomainEvent`
+### 7. List Tasks
 
-### 10. Get Task Details
-**Endpoint:** `GET /api/v1/tasks/{id}`
-- Team members only
-- Include: Comments, ChecklistItems
-
-### 11. List Tasks
+**Query:** `ListTasksQuery`  
 **Endpoint:** `GET /api/v1/tasks`
-- Filter: TeamId, AssigneeId, Status, Priority, DueDateRange
-- Paginated
-- Order: DueDate ASC, CreatedAt DESC
 
-### 12. Get My Tasks
-**Query:** `GetMyTasksQuery`
-**Endpoint:** `GET /api/v1/tasks/my`
+**Query Parameters:**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `organizationId` | Guid | Filter by organization |
+| `teamId` | Guid | Filter by team |
+| `assigneeId` | Guid | Filter by assignee |
+| `status` | TaskStatus | Filter by status |
+| `priority` | TaskPriority | Filter by priority |
+| `dueDateFrom` | DateTime | Due date range start |
+| `dueDateTo` | DateTime | Due date range end |
+| `pageNumber` | int | Page number (default: 1) |
+| `pageSize` | int | Items per page (default: 20) |
 
-**Input:**
-- UserId (from authentication)
-- Status (optional filter)
-- PageNumber, PageSize
-
-**Business Rules:**
-- Returns tasks where user is assignee
-- Across all organizations/teams
-- Paginated, ordered by DueDate ASC
-
-**Output:** PagedList\<TaskListItemDto\>
+**Response:** `200 OK`
+```json
+{
+  "items": [
+    {
+      "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "title": "Implement user authentication",
+      "status": "InProgress",
+      "priority": "High",
+      "assigneeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "assigneeName": "John Doe",
+      "dueDate": "2025-03-20T17:00:00Z",
+      "createdAt": "2025-03-15T10:00:00Z"
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 20,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
 
 ---
 
-### 13. Add Checklist Item
-**Command:** `AddChecklistItemCommand`
-**Endpoint:** `POST /api/v1/tasks/{id}/checklist`
+### 8. Search Tasks
 
-**Input:**
-- TaskId (Guid)
-- Description (string, max 500)
+**Query:** `SearchTasksQuery`  
+**Endpoint:** `GET /api/v1/tasks/search`
 
-**Business Rules:**
-- Team members only
-- Max 50 items per task
-- Auto-order at end (highest Order + 1)
-- Cannot add to cancelled/completed tasks
+**Query Parameters:**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `query` | string | Search term (searches title, description) |
+| `organizationId` | Guid | Filter by organization |
+| `pageNumber` | int | Page number |
+| `pageSize` | int | Items per page |
+
+---
+
+### 9. Get Overdue Tasks
+
+**Query:** `GetOverdueTasksQuery`  
+**Endpoint:** `GET /api/v1/tasks/overdue`
+
+Returns all tasks where `DueDate < Now` and `Status` is not `Done` or `Cancelled`.
+
+---
+
+### 10. Task Statistics
+
+**Query:** `GetTaskStatisticsQuery`  
+**Endpoint:** `GET /api/v1/tasks/statistics`
+
+**Response:**
+```json
+{
+  "totalTasks": 100,
+  "todoCount": 25,
+  "inProgressCount": 40,
+  "inReviewCount": 15,
+  "doneCount": 15,
+  "cancelledCount": 5,
+  "overdueCount": 8,
+  "dueTodayCount": 3,
+  "dueThisWeekCount": 12
+}
+```
+
+---
+
+## 🎯 Domain Events
+
+| Event | Trigger | Consumers |
+|-------|---------|-----------|
+| `TaskCreatedDomainEvent` | Task created | Notifications, AuditLog |
+| `TaskUpdatedDomainEvent` | Task updated | AuditLog |
+| `TaskAssignedDomainEvent` | Assignee changed | Notifications, AuditLog |
+| `TaskStatusChangedDomainEvent` | Status changed | Notifications, AuditLog |
+| `TaskCompletedDomainEvent` | Task completed | Notifications, AuditLog |
+| `TaskCancelledDomainEvent` | Task cancelled | Notifications, AuditLog |
+| `TaskCommentAddedDomainEvent` | Comment added | Notifications |
+| `TaskReminderDueDomainEvent` | Reminder time reached | Notifications |
+
+---
+
+## 💾 Database Schema
+
+```sql
+CREATE TABLE tasks.Tasks (
+    Id UNIQUEIDENTIFIER PRIMARY KEY,
+    OrganizationId UNIQUEIDENTIFIER NOT NULL,
+    TeamId UNIQUEIDENTIFIER NULL,
+    Title NVARCHAR(200) NOT NULL,
+    Description NVARCHAR(MAX) NULL,
+    Status NVARCHAR(20) NOT NULL,
+    Priority NVARCHAR(20) NOT NULL,
+    CreatorId UNIQUEIDENTIFIER NOT NULL,
+    AssigneeId UNIQUEIDENTIFIER NOT NULL,
+    DueDate DATETIME2 NULL,
+    ReminderAt DATETIME2 NULL,
+    CompletedAt DATETIME2 NULL,
+    CreatedAt DATETIME2 NOT NULL,
+    UpdatedAt DATETIME2 NULL,
+    CONSTRAINT FK_Tasks_Organizations FOREIGN KEY (OrganizationId) 
+        REFERENCES organization.Organizations(Id)
+);
+
+CREATE TABLE tasks.TaskComments (
+    Id UNIQUEIDENTIFIER PRIMARY KEY,
+    TaskId UNIQUEIDENTIFIER NOT NULL,
+    UserId UNIQUEIDENTIFIER NOT NULL,
+    Content NVARCHAR(2000) NOT NULL,
+    CreatedAt DATETIME2 NOT NULL,
+    UpdatedAt DATETIME2 NULL,
+    IsDeleted BIT NOT NULL DEFAULT 0,
+    CONSTRAINT FK_Comments_Tasks FOREIGN KEY (TaskId) 
+        REFERENCES tasks.Tasks(Id) ON DELETE CASCADE
+);
+
+CREATE TABLE tasks.ChecklistItems (
+    Id UNIQUEIDENTIFIER PRIMARY KEY,
+    TaskId UNIQUEIDENTIFIER NOT NULL,
+    Description NVARCHAR(500) NOT NULL,
+    IsCompleted BIT NOT NULL DEFAULT 0,
+    CompletedAt DATETIME2 NULL,
+    CompletedBy UNIQUEIDENTIFIER NULL,
+    [Order] INT NOT NULL,
+    CreatedAt DATETIME2 NOT NULL,
+    CONSTRAINT FK_Checklist_Tasks FOREIGN KEY (TaskId) 
+        REFERENCES tasks.Tasks(Id) ON DELETE CASCADE
+);
+
+-- Indexes
+CREATE INDEX IX_Tasks_OrganizationId ON tasks.Tasks(OrganizationId);
+CREATE INDEX IX_Tasks_TeamId ON tasks.Tasks(TeamId);
+CREATE INDEX IX_Tasks_AssigneeId ON tasks.Tasks(AssigneeId);
+CREATE INDEX IX_Tasks_Status ON tasks.Tasks(Status);
+CREATE INDEX IX_Tasks_DueDate ON tasks.Tasks(DueDate);
+```
+
+---
+
+*Last Updated: 2025*
 
 **Output:** ChecklistItemId (Guid)
 

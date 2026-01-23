@@ -1,0 +1,319 @@
+# Getting Started Guide
+
+Welcome to the WorkHub Backend project! This guide will help you set up your development environment and understand the basics of the codebase.
+
+---
+
+## ?? Prerequisites
+
+Before you begin, ensure you have the following installed:
+
+| Tool | Version | Purpose |
+|------|---------|---------|
+| **.NET SDK** | 10.0 or later | Application runtime |
+| **SQL Server** | 2019+ or LocalDB | Primary database |
+| **Redis** | 6.0+ | Caching and session storage |
+| **Visual Studio 2022** | 17.8+ | Recommended IDE |
+| **Git** | Latest | Version control |
+
+### Optional Tools
+- **Docker Desktop** - For containerized development
+- **Azure Data Studio** - Database management
+- **Postman/Insomnia** - API testing
+
+---
+
+## ?? Quick Start
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/pnnanh/WorkHub.git
+cd WorkHub/WorkHub.BE
+```
+
+### 2. Open the Solution
+
+Open `WorkHub.sln` in Visual Studio 2022 or use the command line:
+
+```bash
+dotnet restore
+```
+
+### 3. Configure Application Settings
+
+Copy the sample configuration and update with your settings:
+
+**`src/WebApi/appsettings.Development.json`**
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=WorkHub;Trusted_Connection=True;TrustServerCertificate=True"
+  },
+  "Redis": {
+    "ConnectionString": "localhost:6379"
+  },
+  "Jwt": {
+    "SecretKey": "your-256-bit-secret-key-here-minimum-32-characters",
+    "Issuer": "WorkHub",
+    "Audience": "WorkHub.Users",
+    "AccessTokenExpirationMinutes": 15,
+    "RefreshTokenExpirationDays": 7
+  }
+}
+```
+
+### 4. Apply Database Migrations
+
+Each module has its own database schema. Apply migrations for all modules:
+
+```bash
+# From solution root directory
+dotnet ef database update --project src/Modules/Auth/Auth.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/Users/Users.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/Organization/Organization.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/Teams/Teams.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/Tasks/Tasks.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/Calendar/Calendar.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/Meetings/Meetings.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/Chat/Chat.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/Notifications/Notifications.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/FileStorage/FileStorage.Infrastructure --startup-project src/WebApi
+dotnet ef database update --project src/Modules/AuditLog/AuditLog.Infrastructure --startup-project src/WebApi
+```
+
+### 5. Run the Application
+
+#### Option A: Run WebApi only
+```bash
+dotnet run --project src/WebApi
+```
+
+#### Option B: Run with Background Worker (Recommended)
+Run both projects simultaneously:
+
+**Terminal 1 - WebApi:**
+```bash
+dotnet run --project src/WebApi
+```
+
+**Terminal 2 - Outbox Worker:**
+```bash
+dotnet run --project src/WorkHub.OutboxWorker
+```
+
+### 6. Verify the Setup
+
+- **API Health Check:** `https://localhost:7117/health`
+- **Swagger UI:** `https://localhost:7117/swagger`
+
+---
+
+## ?? Development Workflow
+
+### Building the Solution
+
+```bash
+# Build all projects
+dotnet build
+
+# Build specific project
+dotnet build src/WebApi/WebApi.csproj
+```
+
+### Running Tests
+
+```bash
+# Run all tests
+dotnet test
+
+# Run specific test project
+dotnet test tests/UnitTests
+dotnet test tests/IntegrationTests
+dotnet test tests/EndToEndTests
+```
+
+### Adding New Migrations
+
+When you modify domain entities, create a new migration:
+
+```bash
+# Example for Tasks module
+dotnet ef migrations add YourMigrationName \
+    --project src/Modules/Tasks/Tasks.Infrastructure \
+    --startup-project src/WebApi \
+    --output-dir Migrations
+```
+
+---
+
+## ?? Project Structure Overview
+
+```
+WorkHub.BE/
+??? src/
+?   ??? WebApi/                    # Main API host
+?   ??? WorkHub.OutboxWorker/      # Background worker service
+?   ??? BuildingBlocks/            # Shared infrastructure
+?   ??? SharedKernel/              # Shared domain concepts
+?   ??? Infrastructure/            # Cross-cutting concerns
+?   ??? Modules/                   # Business modules
+?       ??? Auth/
+?       ??? Users/
+?       ??? Organization/
+?       ??? Teams/
+?       ??? Tasks/
+?       ??? Calendar/
+?       ??? Meetings/
+?       ??? Chat/
+?       ??? Notifications/
+?       ??? FileStorage/
+?       ??? AuditLog/
+??? tests/
+?   ??? UnitTests/
+?   ??? IntegrationTests/
+?   ??? EndToEndTests/
+??? docs/                          # Documentation
+```
+
+For detailed structure explanation, see [Project Structure](./PROJECT_STRUCTURE.md).
+
+---
+
+## ?? Authentication Flow
+
+### 1. Register a New User
+
+```http
+POST /api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "SecurePass123",
+  "firstName": "John",
+  "lastName": "Doe"
+}
+```
+
+### 2. Verify Email (if configured)
+
+```http
+POST /api/v1/auth/verify-email
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "token": "verification-token-from-email"
+}
+```
+
+### 3. Login
+
+```http
+POST /api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "SecurePass123"
+}
+```
+
+**Response:**
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "refreshToken": "refresh-token-string",
+  "expiresAt": "2025-03-15T12:00:00Z"
+}
+```
+
+### 4. Use Access Token for API Calls
+
+```http
+GET /api/v1/users/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+```
+
+### 5. Refresh Token When Expired
+
+```http
+POST /api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "refresh-token-string"
+}
+```
+
+---
+
+## ??? Common Development Tasks
+
+### Creating a New Feature
+
+1. **Add Command/Query** in `Module.Application/Commands/` or `Module.Application/Queries/`
+2. **Add Handler** in the same folder
+3. **Add Validator** using FluentValidation
+4. **Add Controller Endpoint** in `Module.API/Controllers/`
+5. **Add Request DTO** in `Module.API/Requests/` if needed
+
+See [Development Guidelines](./DEVELOPMENT_GUIDELINES.md) for detailed patterns.
+
+### Debugging Tips
+
+1. **Enable detailed logging** in `appsettings.Development.json`:
+   ```json
+   {
+     "Serilog": {
+       "MinimumLevel": {
+         "Default": "Debug"
+       }
+     }
+   }
+   ```
+
+2. **Check Outbox messages** for failed event processing
+
+3. **Use Swagger UI** for API testing
+
+4. **Check Redis** for cached data issues
+
+---
+
+## ?? Next Steps
+
+1. [Architecture Overview](./ARCHITECTURE_OVERVIEW.md) - Understand the system design
+2. [Project Structure](./PROJECT_STRUCTURE.md) - Learn the codebase organization
+3. [Development Guidelines](./DEVELOPMENT_GUIDELINES.md) - Follow coding standards
+4. [API Reference](./API_REFERENCE.md) - Explore available endpoints
+
+---
+
+## ? Troubleshooting
+
+### Common Issues
+
+#### Database Connection Errors
+- Verify SQL Server is running
+- Check connection string in `appsettings.json`
+- Ensure database exists and migrations are applied
+
+#### Redis Connection Errors
+- Verify Redis is running on the configured port
+- Check Redis connection string
+
+#### JWT Token Issues
+- Ensure secret key is at least 32 characters
+- Check token expiration settings
+- Verify issuer and audience match
+
+#### Swagger Not Loading
+- Check if the application started successfully
+- Verify you're using HTTPS (`https://localhost:7117/swagger`)
+
+---
+
+*Last Updated: 2025*
