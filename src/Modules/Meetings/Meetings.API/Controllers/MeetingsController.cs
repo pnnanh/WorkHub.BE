@@ -8,10 +8,14 @@ using Meetings.Application.Commands.CancelMeeting;
 using Meetings.Application.Commands.CreateMeeting;
 using Meetings.Application.Commands.DeleteAgendaItem;
 using Meetings.Application.Commands.EndMeeting;
+using Meetings.Application.Commands.RemoveAttendee;
 using Meetings.Application.Commands.RescheduleMeeting;
 using Meetings.Application.Commands.RespondToMeeting;
 using Meetings.Application.Commands.StartMeeting;
 using Meetings.Application.Commands.UpdateAgendaItem;
+using Meetings.Application.Commands.UpdateMinutes;
+using Meetings.Application.Queries.GetMeetingAgenda;
+using Meetings.Application.Queries.GetMeetingAttendees;
 using Meetings.Application.Queries.GetMeetingDetails;
 using Meetings.Application.Queries.GetUpcomingMeetings;
 using Meetings.Application.Queries.ListMeetings;
@@ -252,16 +256,66 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/notes")]
-    public async Task<IActionResult> AddMeetingNotes(
-        Guid id,
-        [FromBody] AddMeetingNotesRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new AddMeetingNotesCommand(id, request.Notes);
-        var result = await _sender.Send(command, cancellationToken);
+        public async Task<IActionResult> AddMeetingNotes(
+            Guid id,
+            [FromBody] AddMeetingNotesRequest request,
+            CancellationToken cancellationToken)
+        {
+            var command = new AddMeetingNotesCommand(id, request.Notes);
+            var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+            return result.IsSuccess
+                ? NoContent()
+                : BadRequest(result.Error);
+        }
+
+        [HttpDelete("{id:guid}/attendees/{userId:guid}")]
+        public async Task<IActionResult> RemoveAttendee(
+            Guid id,
+            Guid userId,
+            CancellationToken cancellationToken)
+        {
+            var command = new RemoveAttendeeCommand(id, userId);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.IsSuccess
+                ? NoContent()
+                : BadRequest(result.Error);
+        }
+
+        [HttpPut("{id:guid}/minutes")]
+        public async Task<IActionResult> UpdateMinutes(
+            Guid id,
+            [FromBody] UpdateMinutesRequest request,
+            CancellationToken cancellationToken)
+        {
+            var command = new UpdateMinutesCommand(id, request.Content);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.IsSuccess
+                ? NoContent()
+                : BadRequest(result.Error);
+        }
+
+        [HttpGet("{id:guid}/attendees")]
+        public async Task<IActionResult> GetMeetingAttendees(Guid id, CancellationToken cancellationToken)
+        {
+            var query = new GetMeetingAttendeesQuery(id);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpGet("{id:guid}/agenda")]
+        public async Task<IActionResult> GetMeetingAgenda(Guid id, CancellationToken cancellationToken)
+        {
+            var query = new GetMeetingAgendaQuery(id);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
     }
-}

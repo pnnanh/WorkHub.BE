@@ -7,13 +7,16 @@ using Organization.API.Requests;
 using Organization.Application.Commands.AddMember;
 using Organization.Application.Commands.ArchiveOrganization;
 using Organization.Application.Commands.BulkInviteMembers;
+using Organization.Application.Commands.CancelInvitation;
 using Organization.Application.Commands.CreateOrganization;
 using Organization.Application.Commands.RemoveMember;
+using Organization.Application.Commands.ResendInvitation;
 using Organization.Application.Commands.TransferOwnership;
 using Organization.Application.Commands.UpdateMemberRole;
 using Organization.Application.Commands.UpdateOrganization;
 using Organization.Application.Queries.GetOrganizationDetails;
 using Organization.Application.Queries.GetOrganizationStatistics;
+using Organization.Application.Queries.GetPendingInvitations;
 using Organization.Application.Queries.ListMembers;
 using Organization.Application.Queries.ListOrganizations;
 
@@ -227,10 +230,61 @@ public sealed class OrganizationController : ControllerBase
         CancellationToken cancellationToken)
     {
         var query = new GetOrganizationStatisticsQuery(id);
-        var result = await _sender.Send(query, cancellationToken);
+                var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
-    }
-}
+                return result.IsSuccess
+                    ? Ok(result.Value)
+                    : BadRequest(result.Error);
+            }
+
+            [HttpGet("{id:guid}/invitations")]
+            [ProducesResponseType(typeof(PendingInvitationsResult), StatusCodes.Status200OK)]
+            [ProducesResponseType(StatusCodes.Status404NotFound)]
+            public async Task<IActionResult> GetPendingInvitations(
+                Guid id,
+                [FromQuery] int pageNumber = 1,
+                [FromQuery] int pageSize = 20,
+                CancellationToken cancellationToken = default)
+            {
+                var query = new GetPendingInvitationsQuery(id, pageNumber, pageSize);
+                var result = await _sender.Send(query, cancellationToken);
+
+                return result.IsSuccess
+                    ? Ok(result.Value)
+                    : BadRequest(result.Error);
+            }
+
+            [HttpDelete("{id:guid}/invitations/{invitationId:guid}")]
+            [ProducesResponseType(StatusCodes.Status204NoContent)]
+            [ProducesResponseType(StatusCodes.Status400BadRequest)]
+            [ProducesResponseType(StatusCodes.Status404NotFound)]
+            public async Task<IActionResult> CancelInvitation(
+                Guid id,
+                Guid invitationId,
+                CancellationToken cancellationToken)
+            {
+                var command = new CancelInvitationCommand(id, invitationId);
+                var result = await _sender.Send(command, cancellationToken);
+
+                return result.IsSuccess
+                    ? NoContent()
+                    : BadRequest(result.Error);
+            }
+
+            [HttpPost("{id:guid}/invitations/{invitationId:guid}/resend")]
+            [ProducesResponseType(StatusCodes.Status200OK)]
+            [ProducesResponseType(StatusCodes.Status400BadRequest)]
+            [ProducesResponseType(StatusCodes.Status404NotFound)]
+            public async Task<IActionResult> ResendInvitation(
+                Guid id,
+                Guid invitationId,
+                CancellationToken cancellationToken)
+            {
+                var command = new ResendInvitationCommand(id, invitationId);
+                var result = await _sender.Send(command, cancellationToken);
+
+                return result.IsSuccess
+                    ? Ok(new { message = "Invitation resent successfully" })
+                    : BadRequest(result.Error);
+            }
+        }

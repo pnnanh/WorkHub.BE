@@ -49,16 +49,131 @@ This document tracks version history, major upgrades, improvements, and optimiza
 | Module | APIs | Events | Status |
 |--------|------|--------|--------|
 | Auth | 8 endpoints | 4 events | ? Complete |
-| Users | 7 endpoints | 3 events | ? Complete |
-| Organization | 11 endpoints | 5 events | ? Complete |
-| Teams | 11 endpoints | 5 events | ? Complete |
-| Tasks | 20 endpoints | 8 events | ? Complete |
-| Calendar | 12 endpoints | 4 events | ? Complete |
-| Meetings | 17 endpoints | 6 events | ? Complete |
-| Chat | 13 endpoints | 5 events | ? Complete |
-| Notifications | 8 endpoints | 3 events | ? Complete |
-| FileStorage | 7 endpoints | 3 events | ? Complete |
-| AuditLog | 3 endpoints | 1 handler | ? Complete |
+| Users | 10 endpoints | 4 events | ? Complete |
+| Organization | 14 endpoints | 7 events | ? Complete |
+| Teams | 13 endpoints | 6 events | ? Complete |
+| Tasks | 25 endpoints | 10 events | ? Complete |
+| Calendar | 14 endpoints | 4 events | ? Complete |
+| Meetings | 21 endpoints | 8 events | ? Complete |
+| Chat | 18 endpoints | 8 events | ? Complete |
+| Notifications | 10 endpoints | 3 events | ? Complete |
+| FileStorage | 11 endpoints | 3 events | ? Complete |
+| AuditLog | 4 endpoints | 1 handler | ? Complete |
+
+---
+
+## ?? Version 3.1.0 - API Completion Update
+
+### Release Date: January 2026
+
+### New Endpoints Added
+
+#### Users Module (+3 endpoints)
+- `GET /api/v1/users/me` - Get current authenticated user profile
+- `PUT /api/v1/users/{id}/suspend` - Suspend user (Admin only)
+- `GET /api/v1/users/{id}/preferences` - Get user preferences
+
+#### Chat Module (+5 endpoints)
+- `GET /api/v1/chat/rooms/{roomId}/search` - Search messages in room
+- `PUT /api/v1/chat/rooms/{id}/transfer-creator` - Transfer room creator
+- `PUT /api/v1/chat/rooms/{id}/members/{userId}/role` - Change member role
+- `GET /api/v1/chat/rooms/{roomId}/members` - Get room members list
+- `PUT /api/v1/chat/rooms/{id}` - Update room details
+
+#### Notifications Module (+2 endpoints)
+- `DELETE /api/v1/notifications/clear` - Clear old read notifications
+- `GET /api/v1/notifications/settings/{userId}` - Get notification settings
+
+#### FileStorage Module (+4 endpoints)
+- `GET /api/v1/files/{id}/url` - Get temporary download URL
+- `PUT /api/v1/files/{id}` - Update file metadata
+- `POST /api/v1/files/{id}/share` - Share file with users
+- `GET /api/v1/files/recent` - Get recently uploaded files
+
+#### Calendar Module (+2 endpoints)
+- `GET /api/v1/calendar/conflict-check` - Check for time conflicts
+- `GET /api/v1/calendar/availability` - Get user availability
+
+#### AuditLog Module (+1 endpoint)
+- `GET /api/v1/audit/export` - Export audit logs (CSV/JSON)
+
+#### Meetings Module (+4 endpoints)
+- `DELETE /api/v1/meetings/{id}/attendees/{userId}` - Remove attendee
+- `PUT /api/v1/meetings/{id}/minutes` - Update meeting minutes
+- `GET /api/v1/meetings/{id}/attendees` - Get meeting attendees
+- `GET /api/v1/meetings/{id}/agenda` - Get meeting agenda items
+
+#### Tasks Module (+5 endpoints)
+- `GET /api/v1/tasks/{id}/history` - Get task change history
+- `POST /api/v1/tasks/{id}/duplicate` - Duplicate/clone a task
+- `PUT /api/v1/tasks/{id}/unassign` - Unassign task
+- `GET /api/v1/tasks/{id}/attachments` - Get task attachments
+- `POST /api/v1/tasks/{id}/attachments` - Add attachment to task
+
+#### Teams Module (+2 endpoints)
+- `GET /api/v1/teams/search` - Search teams across organization
+- `PUT /api/v1/teams/{id}/unarchive` - Unarchive/restore team
+
+#### Organization Module (+3 endpoints)
+- `GET /api/v1/organizations/{id}/invitations` - List pending invitations
+- `DELETE /api/v1/organizations/{id}/invitations/{inviteId}` - Cancel invitation
+- `POST /api/v1/organizations/{id}/invitations/{inviteId}/resend` - Resend invitation
+
+### New Domain Events
+- `UserSuspendedDomainEvent`
+- `RoomCreatorTransferredDomainEvent`
+- `MemberRoleChangedDomainEvent`
+- `ChatRoomUpdatedDomainEvent`
+- `TaskUnassignedDomainEvent`
+- `TaskAttachmentAddedDomainEvent`
+- `TeamUnarchivedDomainEvent`
+- `InvitationCancelledDomainEvent`
+- `InvitationResentDomainEvent`
+
+### New Domain Methods
+- `User.Suspend()` - Suspend user account
+- `ChatRoom.TransferCreator()` - Transfer room ownership
+- `ChatRoom.ChangeMemberRole()` - Change member permissions
+- `ChatRoom.UpdateDetails()` - Update room name/details
+- `Task.Unassign()` - Remove task assignee
+- `Task.AddAttachment()` - Add file attachment
+- `Team.Unarchive()` - Restore archived team
+- `Organization.IsAdminOrOwner()` - Check permissions
+- `Organization.CancelInvitation()` - Cancel pending invite
+- `Organization.ResendInvitation()` - Resend invitation email
+- `Meeting.RemoveAttendee()` - Remove meeting attendee
+- `Meeting.UpdateMinutes()` - Update meeting minutes
+- `Meeting.IsAttendee()` - Check if user is attendee
+
+### Database Migrations (Refreshed)
+
+All module migrations have been regenerated with clean, consistent naming:
+
+| Module | Schema | Tables |
+|--------|--------|--------|
+| Auth | `auth` | RefreshTokens |
+| Users | `users` | Users |
+| Organization | `organization` | Organizations, OrganizationMembers |
+| Teams | `teams` | Teams, TeamMembers |
+| Tasks | `tasks` | Tasks, ChecklistItems, TaskComments, OutboxMessages, ProcessedMessages |
+| Calendar | `calendar` | CalendarEvents, EventAttendees |
+| Meetings | `meetings` | Meetings, MeetingAttendees, AgendaItems, ActionItems |
+| Chat | `chat` | ChatRooms, RoomMembers, Messages, MessageReactions |
+| Notifications | `notifications` | Notifications |
+| FileStorage | `filestorage` | FileMetadata |
+| AuditLog | `auditlog` | AuditLogs |
+
+### Design-Time DbContext Factories
+
+Added `IDesignTimeDbContextFactory<T>` implementations for all modules to support migrations:
+- `AuthDbContextFactory`
+- `UsersDbContextFactory`
+- `TeamsDbContextFactory`
+- `CalendarDbContextFactory`
+- `ChatDbContextFactory`
+- `NotificationsDbContextFactory`
+- `FileStorageDbContextFactory`
+- `AuditLogDbContextFactory`
 
 ### Infrastructure Improvements
 

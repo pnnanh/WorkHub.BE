@@ -105,10 +105,21 @@ public sealed class LocalFileStorageService : IFileStorageService
     }
 
     public System.Threading.Tasks.Task<bool> FileExistsAsync(
-        string storagePath,
-        CancellationToken cancellationToken = default)
-    {
-        var fullPath = Path.Combine(_uploadPath, storagePath);
-        return System.Threading.Tasks.Task.FromResult(File.Exists(fullPath));
+            string storagePath,
+            CancellationToken cancellationToken = default)
+        {
+            var fullPath = Path.Combine(_uploadPath, storagePath);
+            return System.Threading.Tasks.Task.FromResult(File.Exists(fullPath));
+        }
+
+        public System.Threading.Tasks.Task<Result<string>> GetTemporaryUrlAsync(
+            string storagePath,
+            DateTime expiresAt,
+            CancellationToken cancellationToken = default)
+        {
+            // For local file storage, we generate a simple URL pointing to the download endpoint
+            // In production with cloud storage (S3/Azure Blob), this would generate a pre-signed URL
+            var downloadUrl = $"/api/v1/files/{storagePath}/download?expires={expiresAt:O}";
+            return System.Threading.Tasks.Task.FromResult(Result<string>.Success(downloadUrl));
+        }
     }
-}

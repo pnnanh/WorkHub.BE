@@ -45,3 +45,17 @@ public sealed record MessagesReadDomainEvent(
     Guid ChatRoomId,
     Guid UserId,
     Guid LastReadMessageId) : DomainEvent;
+
+public sealed record RoomCreatorTransferredDomainEvent(
+    Guid ChatRoomId,
+    Guid OldCreatorId,
+    Guid NewCreatorId) : DomainEvent;
+
+public sealed record MemberRoleChangedDomainEvent(
+    Guid ChatRoomId,
+    Guid UserId,
+    RoomMemberRole NewRole) : DomainEvent;
+
+public sealed record ChatRoomUpdatedDomainEvent(
+    Guid ChatRoomId,
+    string? NewName) : DomainEvent;

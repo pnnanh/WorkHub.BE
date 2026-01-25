@@ -8,6 +8,8 @@ using Calendar.Application.Commands.MarkLeave;
 using Calendar.Application.Commands.RemoveAttendee;
 using Calendar.Application.Commands.RespondToEvent;
 using Calendar.Application.Commands.UpdateEvent;
+using Calendar.Application.Queries.CheckConflict;
+using Calendar.Application.Queries.GetAvailability;
 using Calendar.Application.Queries.GetCalendar;
 using Calendar.Application.Queries.GetEventAttendees;
 using Calendar.Application.Queries.GetEventDetails;
@@ -171,13 +173,43 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpGet("events/{id:guid}/attendees")]
-    public async Task<IActionResult> GetEventAttendees(Guid id, CancellationToken cancellationToken)
-    {
-        var query = new GetEventAttendeesQuery(id);
-        var result = await _sender.Send(query, cancellationToken);
+        public async Task<IActionResult> GetEventAttendees(Guid id, CancellationToken cancellationToken)
+        {
+            var query = new GetEventAttendeesQuery(id);
+            var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpGet("conflict-check")]
+        public async Task<IActionResult> CheckConflict(
+            [FromQuery] Guid userId,
+            [FromQuery] DateTime startTime,
+            [FromQuery] DateTime endTime,
+            CancellationToken cancellationToken)
+        {
+            var query = new CheckConflictQuery(userId, startTime, endTime);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpGet("availability")]
+        public async Task<IActionResult> GetAvailability(
+            [FromQuery] Guid userId,
+            [FromQuery] DateTime startDate,
+            [FromQuery] DateTime endDate,
+            CancellationToken cancellationToken)
+        {
+            var query = new GetAvailabilityQuery(userId, startDate, endDate);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
     }
-}

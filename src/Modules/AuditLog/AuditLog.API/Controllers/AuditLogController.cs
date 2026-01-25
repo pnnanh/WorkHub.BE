@@ -1,6 +1,7 @@
 using AuditLog.API.Requests;
 using AuditLog.Application.Commands;
 using AuditLog.Application.Queries;
+using AuditLog.Application.Queries.ExportAuditLogs;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -101,13 +102,41 @@ public sealed class AuditLogController : ControllerBase
 
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
-    }
-}
+                return result.IsSuccess
+                    ? Ok(result.Value)
+                    : BadRequest(result.Error);
+            }
 
-// Request DTO
+            [HttpGet("export")]
+            public async Task<IActionResult> ExportAuditLogs(
+                [FromQuery] Guid? userId,
+                [FromQuery] string? entityType,
+                [FromQuery] Guid? entityId,
+                [FromQuery] AuditAction? action,
+                [FromQuery] DateTime? startDate,
+                [FromQuery] DateTime? endDate,
+                [FromQuery] string format = "json",
+                CancellationToken cancellationToken = default)
+            {
+                var query = new ExportAuditLogsQuery(
+                    userId,
+                    entityType,
+                    entityId,
+                    action,
+                    startDate,
+                    endDate,
+                    format);
+
+                var result = await _sender.Send(query, cancellationToken);
+
+                if (result.IsFailure)
+                    return BadRequest(result.Error);
+
+                return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
+            }
+        }
+
+        // Request DTO
 public record LogActionRequest(
     Guid UserId,
     string UserEmail,

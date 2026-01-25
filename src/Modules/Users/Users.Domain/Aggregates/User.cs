@@ -186,6 +186,19 @@ public class User : AggregateRoot<UserId>
         return Result.Success();
     }
 
+    public Result Suspend(string? reason)
+    {
+        if (Status == UserStatus.Suspended)
+            return Result.Failure(Error.Validation("User.AlreadySuspended", "User is already suspended"));
+
+        Status = UserStatus.Suspended;
+        UpdatedAt = DateTime.UtcNow;
+
+        RaiseDomainEvent(new UserSuspendedDomainEvent(Id.Value, reason, UpdatedAt.Value));
+
+        return Result.Success();
+    }
+
     public bool VerifyPassword(string password)
     {
         return PasswordHashing.Verify(password, PasswordHash);

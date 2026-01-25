@@ -186,8 +186,26 @@ public sealed class Team : AggregateRoot<TeamId>
 
         Status = TeamStatus.Archived;
 
-        RaiseDomainEvent(new TeamArchivedDomainEvent(Id.Value));
+                RaiseDomainEvent(new TeamArchivedDomainEvent(Id.Value));
 
-        return Result.Success();
-    }
-}
+                return Result.Success();
+            }
+
+            public Result Unarchive(Guid requestingUserId)
+            {
+                if (Status != TeamStatus.Archived)
+                    return Result.Failure(
+                        Error.Validation("Team.NotArchived", "Team is not archived"));
+
+                // Only lead can unarchive
+                if (requestingUserId != LeadId)
+                    return Result.Failure(
+                        Error.Forbidden("Team.InsufficientPermissions", "Only team lead can unarchive the team"));
+
+                Status = TeamStatus.Active;
+
+                RaiseDomainEvent(new TeamUnarchivedDomainEvent(Id.Value));
+
+                return Result.Success();
+            }
+        }

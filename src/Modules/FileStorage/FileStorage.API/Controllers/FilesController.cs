@@ -1,8 +1,12 @@
 using FileStorage.API.Requests;
 using FileStorage.Application.Commands;
+using FileStorage.Application.Commands.ShareFile;
+using FileStorage.Application.Commands.UpdateFileMetadata;
 using FileStorage.Application.DTOs;
 using FileStorage.Application.Queries;
 using FileStorage.Application.Queries.GetFileStatistics;
+using FileStorage.Application.Queries.GetFileUrl;
+using FileStorage.Application.Queries.GetRecentFiles;
 using FileStorage.Domain.Aggregates;
 using FileStorage.Domain.Services;
 using MediatR;
@@ -134,15 +138,75 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpGet("statistics")]
-    public async Task<IActionResult> GetStatistics(
-        [FromQuery] Guid organizationId,
-        CancellationToken cancellationToken)
-    {
-        var query = new GetFileStatisticsQuery(organizationId);
-        var result = await _sender.Send(query, cancellationToken);
+        public async Task<IActionResult> GetStatistics(
+            [FromQuery] Guid organizationId,
+            CancellationToken cancellationToken)
+        {
+            var query = new GetFileStatisticsQuery(organizationId);
+            var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
-    }
-}
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpGet("{id:guid}/url")]
+        public async Task<IActionResult> GetFileUrl(
+            Guid id,
+            [FromQuery] int expiryMinutes = 60,
+            CancellationToken cancellationToken = default)
+        {
+            var query = new GetFileUrlQuery(id, expiryMinutes);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : NotFound(result.Error);
+        }
+
+        [HttpPut("{id:guid}")]
+            public async Task<IActionResult> UpdateFileMetadata(
+                Guid id,
+                [FromBody] UpdateFileMetadataRequest request,
+                CancellationToken cancellationToken)
+            {
+                var command = new UpdateFileMetadataCommand(id, request.NewFileName);
+                var result = await _sender.Send(command, cancellationToken);
+
+                return result.IsSuccess
+                    ? NoContent()
+                    : BadRequest(result.Error);
+            }
+
+            [HttpPost("{id:guid}/share")]
+            public async Task<IActionResult> ShareFile(
+                Guid id,
+                [FromBody] ShareFileRequest request,
+                CancellationToken cancellationToken)
+            {
+                var command = new ShareFileCommand(
+                    id,
+                    request.UserIds,
+                    request.GeneratePublicLink,
+                    request.ExpiryMinutes);
+                var result = await _sender.Send(command, cancellationToken);
+
+                return result.IsSuccess
+                    ? Ok(result.Value)
+                    : BadRequest(result.Error);
+            }
+
+            [HttpGet("recent")]
+            public async Task<IActionResult> GetRecentFiles(
+                [FromQuery] int pageSize = 20,
+                [FromQuery] int pageNumber = 1,
+                CancellationToken cancellationToken = default)
+            {
+                var query = new GetRecentFilesQuery(pageSize, pageNumber);
+                var result = await _sender.Send(query, cancellationToken);
+
+                return result.IsSuccess
+                    ? Ok(result.Value)
+                    : BadRequest(result.Error);
+            }
+        }

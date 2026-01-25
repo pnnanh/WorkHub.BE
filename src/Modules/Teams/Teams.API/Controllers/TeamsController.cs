@@ -8,11 +8,13 @@ using Teams.Application.Commands.ArchiveTeam;
 using Teams.Application.Commands.CreateTeam;
 using Teams.Application.Commands.RemoveTeamMember;
 using Teams.Application.Commands.TransferLead;
+using Teams.Application.Commands.UnarchiveTeam;
 using Teams.Application.Commands.UpdateTeam;
 using Teams.Application.Queries.GetTeamDetails;
 using Teams.Application.Queries.GetTeamMembers;
 using Teams.Application.Queries.GetTeamStatistics;
 using Teams.Application.Queries.ListTeams;
+using Teams.Application.Queries.SearchTeams;
 
 namespace Teams.API.Controllers;
 
@@ -181,17 +183,50 @@ public sealed class TeamsController : ControllerBase
     }
 
     [HttpGet("{id:guid}/statistics")]
-    [ProducesResponseType(typeof(TeamStatisticsDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetTeamStatistics(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var query = new GetTeamStatisticsQuery(id);
-        var result = await _sender.Send(query, cancellationToken);
+        [ProducesResponseType(typeof(TeamStatisticsDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetTeamStatistics(
+            Guid id,
+            CancellationToken cancellationToken)
+        {
+            var query = new GetTeamStatisticsQuery(id);
+            var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpGet("search")]
+        [ProducesResponseType(typeof(SearchTeamsResult), StatusCodes.Status200OK)]
+        public async Task<IActionResult> SearchTeams(
+            [FromQuery] Guid organizationId,
+            [FromQuery] string? searchTerm,
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 20,
+            CancellationToken cancellationToken = default)
+        {
+            var query = new SearchTeamsQuery(organizationId, searchTerm, pageNumber, pageSize);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpPut("{id:guid}/unarchive")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UnarchiveTeam(
+            Guid id,
+            CancellationToken cancellationToken)
+        {
+            var command = new UnarchiveTeamCommand(id);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.IsSuccess
+                ? NoContent()
+                : BadRequest(result.Error);
+        }
     }
-}

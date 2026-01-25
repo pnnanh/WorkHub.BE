@@ -6,8 +6,11 @@ using Microsoft.AspNetCore.Mvc;
 using Users.API.Requests;
 using Users.Application.Commands.ActivateUser;
 using Users.Application.Commands.DeactivateUser;
+using Users.Application.Commands.SuspendUser;
 using Users.Application.Commands.UpdateProfile;
 using Users.Application.Commands.UpdateUserPreferences;
+using Users.Application.Queries.GetCurrentUser;
+using Users.Application.Queries.GetUserPreferences;
 using Users.Application.Queries.GetUserProfile;
 using Users.Application.Queries.ListUsers;
 using Users.Application.Queries.SearchUsers;
@@ -24,6 +27,25 @@ public class UsersController : ControllerBase
     public UsersController(ISender sender)
     {
         _sender = sender;
+    }
+
+    /// <summary>
+    /// Get current authenticated user profile
+    /// </summary>
+    [HttpGet("me")]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCurrentUser(CancellationToken cancellationToken)
+    {
+        var query = new GetCurrentUserQuery();
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
+                : Unauthorized(new { error = result.Error.Code, message = result.Error.Message });
     }
 
     /// <summary>
@@ -111,6 +133,28 @@ public class UsersController : ControllerBase
     }
 
     /// <summary>
+    /// Suspend user (Admin only)
+    /// </summary>
+    [HttpPut("{id:guid}/suspend")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SuspendUser(
+        Guid id,
+        [FromBody] SuspendUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new SuspendUserCommand(id, request.Reason);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? Ok(new { message = "User suspended successfully" })
+            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
+                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
+                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+    }
+
+    /// <summary>
     /// List users with pagination and filtering
     /// </summary>
     [HttpGet]
@@ -149,27 +193,45 @@ public class UsersController : ControllerBase
     }
 
     /// <summary>
-    /// Update user preferences
-    /// </summary>
-    [HttpPut("preferences")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> UpdatePreferences(
-        [FromBody] UpdateUserPreferencesRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new UpdateUserPreferencesCommand(
-            request.UserId,
-            request.Theme,
-            request.Language,
-            request.TimeZone,
-            request.EmailDigest,
-            request.DateFormat);
+        /// Update user preferences
+        /// </summary>
+        [HttpPut("preferences")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        public async Task<IActionResult> UpdatePreferences(
+            [FromBody] UpdateUserPreferencesRequest request,
+            CancellationToken cancellationToken)
+        {
+            var command = new UpdateUserPreferencesCommand(
+                request.UserId,
+                request.Theme,
+                request.Language,
+                request.TimeZone,
+                request.EmailDigest,
+                request.DateFormat);
 
-        var result = await _sender.Send(command, cancellationToken);
+            var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+            return result.IsSuccess
+                ? NoContent()
+                : BadRequest(result.Error);
+        }
+
+        /// <summary>
+        /// Get user preferences
+        /// </summary>
+        [HttpGet("{id:guid}/preferences")]
+        [ProducesResponseType(typeof(UserPreferencesDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetPreferences(
+            Guid id,
+            CancellationToken cancellationToken)
+        {
+            var query = new GetUserPreferencesQuery(id);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : NotFound(new { error = result.Error.Code, message = result.Error.Message });
+        }
     }
-}

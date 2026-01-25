@@ -326,11 +326,39 @@ public sealed class Task : AggregateRoot<TaskId>
     }
 
     public Result RemoveReminder()
-    {
-        ReminderAt = null;
+        {
+            ReminderAt = null;
 
-        RaiseDomainEvent(new ReminderRemovedDomainEvent(Id.Value));
+            RaiseDomainEvent(new ReminderRemovedDomainEvent(Id.Value));
 
-        return Result.Success();
+            return Result.Success();
+        }
+
+        public Result Unassign()
+        {
+            if (Status == TaskStatusEnum.Cancelled || Status == TaskStatusEnum.Done)
+                return Result.Failure(
+                    Error.Validation("Task.CannotUnassign", "Cannot unassign completed or cancelled task"));
+
+            if (AssigneeId is null)
+                return Result.Success(); // Already unassigned
+
+            var previousAssignee = AssigneeId;
+            AssigneeId = null;
+
+            RaiseDomainEvent(new TaskUnassignedDomainEvent(Id.Value, previousAssignee.Value));
+
+            return Result.Success();
+        }
+
+        public Result AddAttachment(Guid fileId)
+        {
+            if (Status == TaskStatusEnum.Cancelled)
+                return Result.Failure(
+                    Error.Validation("Task.Cancelled", "Cannot add attachments to cancelled task"));
+
+            RaiseDomainEvent(new TaskAttachmentAddedDomainEvent(Id.Value, fileId));
+
+            return Result.Success();
+        }
     }
-}
