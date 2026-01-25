@@ -63,10 +63,30 @@ public sealed class FileMetadataRepository : IFileMetadataRepository
     }
 
     public System.Threading.Tasks.Task DeleteAsync(
-        FileMetadata fileMetadata,
-        CancellationToken cancellationToken = default)
-    {
-        _context.FileMetadata.Remove(fileMetadata);
-        return System.Threading.Tasks.Task.CompletedTask;
+            FileMetadata fileMetadata,
+            CancellationToken cancellationToken = default)
+        {
+            _context.FileMetadata.Remove(fileMetadata);
+            return System.Threading.Tasks.Task.CompletedTask;
+        }
+
+        public async System.Threading.Tasks.Task<(List<FileMetadata> Files, int TotalCount)> GetRecentByUserAsync(
+            Guid userId,
+            int pageNumber,
+            int pageSize,
+            CancellationToken cancellationToken = default)
+        {
+            var query = _context.FileMetadata
+                .Where(f => f.UploadedBy == userId)
+                .OrderByDescending(f => f.UploadedAt);
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var files = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return (files, totalCount);
+        }
     }
-}

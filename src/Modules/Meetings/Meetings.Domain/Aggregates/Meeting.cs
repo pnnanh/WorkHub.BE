@@ -439,13 +439,63 @@ public sealed class Meeting : AggregateRoot<MeetingId>
             return Result.Failure(
                 Error.Validation("Meeting.OrganizerCannotRespond", "Meeting organizer cannot respond to their own meeting"));
 
-        // Update response with timestamp
-        attendee.UpdateResponse(status);
+                        // Update response with timestamp
+                        attendee.UpdateResponse(status);
         
-        // Need to set RespondedAt - will need to add this property to MeetingAttendee
+                        // Need to set RespondedAt - will need to add this property to MeetingAttendee
 
-        RaiseDomainEvent(new AttendeeRespondedToMeetingDomainEvent(Id.Value, userId, status));
+                        RaiseDomainEvent(new AttendeeRespondedToMeetingDomainEvent(Id.Value, userId, status));
 
-        return Result.Success();
-    }
-}
+                        return Result.Success();
+                    }
+
+                    public bool IsAttendee(Guid userId)
+                    {
+                        return _attendees.Any(a => a.UserId == userId);
+                    }
+
+                    public Result RemoveAttendee(Guid requestingUserId, Guid userIdToRemove)
+                    {
+                        // Only organizer can remove attendees
+                        if (requestingUserId != OrganizerId)
+                            return Result.Failure(
+                                Error.Forbidden("Meeting.NotOrganizer", "Only the meeting organizer can remove attendees"));
+
+                        if (Status != MeetingStatus.Scheduled)
+                            return Result.Failure(
+                                Error.Validation("Meeting.CannotRemoveAttendee", "Cannot remove attendees from non-scheduled meetings"));
+
+                        var attendee = _attendees.FirstOrDefault(a => a.UserId == userIdToRemove);
+                        if (attendee is null)
+                            return Result.Failure(
+                                Error.NotFound("Meeting.AttendeeNotFound", "Attendee not found"));
+
+                        _attendees.Remove(attendee);
+
+                        RaiseDomainEvent(new AttendeeRemovedDomainEvent(Id.Value, userIdToRemove));
+
+                        return Result.Success();
+                    }
+
+                    public Result UpdateMinutes(Guid requestingUserId, string content)
+                    {
+                        // Only organizer can update minutes
+                        if (requestingUserId != OrganizerId)
+                            return Result.Failure(
+                                Error.Forbidden("Meeting.NotOrganizer", "Only the meeting organizer can update minutes"));
+
+                        if (Status != MeetingStatus.Completed)
+                            return Result.Failure(
+                                Error.Validation("Meeting.NotCompleted", "Can only update minutes of completed meetings"));
+
+                        if (DateTime.UtcNow > ActualEndTime?.AddHours(24))
+                            return Result.Failure(
+                                Error.Validation("Meeting.MinutesUpdateExpired", "Cannot update minutes more than 24 hours after meeting"));
+
+                        Minutes = content;
+
+                        RaiseDomainEvent(new MinutesUpdatedDomainEvent(Id.Value, content));
+
+                        return Result.Success();
+                    }
+                }

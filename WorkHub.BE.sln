@@ -135,12 +135,27 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EndToEndTests", "tests\EndT
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{D51A0705-0668-485F-8267-1DED370E9905}"
 	ProjectSection(SolutionItems) = preProject
+		docs\ADVANCED_FEATURES.md = docs\ADVANCED_FEATURES.md
 		docs\ai_backend_autocoding_guide.md = docs\ai_backend_autocoding_guide.md
 		docs\ai_backend_prompt_templates.md = docs\ai_backend_prompt_templates.md
+		docs\API_REFERENCE.md = docs\API_REFERENCE.md
+		docs\architecture-decision-guide.md = docs\architecture-decision-guide.md
 		docs\architecture_decisions.md = docs\architecture_decisions.md
+		docs\ARCHITECTURE_OVERVIEW.md = docs\ARCHITECTURE_OVERVIEW.md
 		docs\backend-feature-analysis.md = docs\backend-feature-analysis.md
 		docs\business_logic_project.md = docs\business_logic_project.md
+		docs\CHANGELOG.md = docs\CHANGELOG.md
 		docs\company_management_project_architecture.md = docs\company_management_project_architecture.md
+		docs\CONFIGURATION_REFERENCE.md = docs\CONFIGURATION_REFERENCE.md
+		docs\database-setup-guide.md = docs\database-setup-guide.md
+		docs\DATABASE_OPTIMIZATION_GUIDE.md = docs\DATABASE_OPTIMIZATION_GUIDE.md
+		docs\DEVELOPMENT_GUIDELINES.md = docs\DEVELOPMENT_GUIDELINES.md
+		docs\GETTING_STARTED.md = docs\GETTING_STARTED.md
+		docs\IMPROVEMENT_SUGGESTIONS.md = docs\IMPROVEMENT_SUGGESTIONS.md
+		docs\PROJECT_STRUCTURE.md = docs\PROJECT_STRUCTURE.md
+		docs\README.md = docs\README.md
+		docs\TESTING_STRATEGY.md = docs\TESTING_STRATEGY.md
+		docs\TROUBLESHOOTING.md = docs\TROUBLESHOOTING.md
 		docs\workhub-backend_analysis.md = docs\workhub-backend_analysis.md
 	EndProjectSection
 EndProject

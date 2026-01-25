@@ -12,4 +12,5 @@ public interface INotificationRepository
     System.Threading.Tasks.Task UpdateAsync(Notification notification, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task DeleteAsync(Notification notification, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task MarkAllAsReadAsync(Guid userId, CancellationToken cancellationToken = default);
+    System.Threading.Tasks.Task<int> ClearOldReadNotificationsAsync(Guid userId, DateTime cutoffDate, CancellationToken cancellationToken = default);
 }

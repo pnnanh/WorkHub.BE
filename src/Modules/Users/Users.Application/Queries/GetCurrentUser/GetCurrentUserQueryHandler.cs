@@ -1,0 +1,47 @@
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Result;
+using SharedKernel.Interfaces;
+using Users.Application.Queries.GetUserProfile;
+using Users.Domain.Aggregates;
+using Users.Domain.Repositories;
+
+namespace Users.Application.Queries.GetCurrentUser;
+
+internal sealed class GetCurrentUserQueryHandler : IQueryHandler<GetCurrentUserQuery, Result<UserProfileDto>>
+{
+    private readonly IUserRepository _repository;
+    private readonly ICurrentUserService _currentUserService;
+
+    public GetCurrentUserQueryHandler(
+        IUserRepository repository,
+        ICurrentUserService currentUserService)
+    {
+        _repository = repository;
+        _currentUserService = currentUserService;
+    }
+
+    public async Task<Result<UserProfileDto>> Handle(GetCurrentUserQuery query, CancellationToken ct)
+    {
+        var userId = _currentUserService.UserId;
+        if (userId is null)
+            return Result<UserProfileDto>.Failure(Error.Unauthorized("User.NotAuthenticated", "User is not authenticated"));
+
+        var user = await _repository.GetByIdAsync(new UserId(userId.Value), ct);
+        if (user is null)
+            return Result<UserProfileDto>.Failure(Error.NotFound("User.NotFound", "User not found"));
+
+        var dto = new UserProfileDto(
+            user.Id.Value,
+            user.Email.Value,
+            user.FirstName,
+            user.LastName,
+            user.Status,
+            user.Phone?.Value,
+            user.Avatar,
+            user.Bio,
+            user.CreatedAt,
+            user.UpdatedAt);
+
+        return Result<UserProfileDto>.Success(dto);
+    }
+}

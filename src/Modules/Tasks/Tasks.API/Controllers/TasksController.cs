@@ -7,6 +7,7 @@ using SharedKernel.Interfaces;
 using Tasks.API.Requests;
 using Tasks.Application.Commands.AddChecklistItem;
 using Tasks.Application.Commands.AddComment;
+using Tasks.Application.Commands.AddTaskAttachment;
 using Tasks.Application.Commands.AssignTask;
 using Tasks.Application.Commands.CancelTask;
 using Tasks.Application.Commands.ChangeTaskStatus;
@@ -14,14 +15,18 @@ using Tasks.Application.Commands.CompleteTask;
 using Tasks.Application.Commands.CreateTask;
 using Tasks.Application.Commands.DeleteChecklistItem;
 using Tasks.Application.Commands.DeleteComment;
+using Tasks.Application.Commands.DuplicateTask;
 using Tasks.Application.Commands.RemoveReminder;
 using Tasks.Application.Commands.SetReminder;
 using Tasks.Application.Commands.ToggleChecklistItem;
+using Tasks.Application.Commands.UnassignTask;
 using Tasks.Application.Commands.UpdateComment;
 using Tasks.Application.Commands.UpdateTask;
 using Tasks.Application.Queries.GetOverdueTasks;
+using Tasks.Application.Queries.GetTaskAttachments;
 using Tasks.Application.Queries.GetTaskComments;
 using Tasks.Application.Queries.GetTaskDetails;
+using Tasks.Application.Queries.GetTaskHistory;
 using Tasks.Application.Queries.GetTaskStatistics;
 using Tasks.Application.Queries.ListTasks;
 using Tasks.Application.Queries.SearchTasks;
@@ -342,16 +347,74 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("statistics")]
-    public async Task<IActionResult> GetTaskStatistics(
-        [FromQuery] Guid organizationId,
-        [FromQuery] Guid? teamId,
-        CancellationToken cancellationToken)
-    {
-        var query = new GetTaskStatisticsQuery(organizationId, teamId);
-        var result = await _sender.Send(query, cancellationToken);
+        public async Task<IActionResult> GetTaskStatistics(
+            [FromQuery] Guid organizationId,
+            [FromQuery] Guid? teamId,
+            CancellationToken cancellationToken)
+        {
+            var query = new GetTaskStatisticsQuery(organizationId, teamId);
+            var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpGet("{id:guid}/history")]
+        public async Task<IActionResult> GetTaskHistory(Guid id, CancellationToken cancellationToken)
+        {
+            var query = new GetTaskHistoryQuery(id);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpPost("{id:guid}/duplicate")]
+        public async Task<IActionResult> DuplicateTask(Guid id, CancellationToken cancellationToken)
+        {
+            var command = new DuplicateTaskCommand(id);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.IsSuccess
+                ? CreatedAtAction(nameof(GetTaskDetails), new { id = result.Value }, result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpPut("{id:guid}/unassign")]
+        public async Task<IActionResult> UnassignTask(Guid id, CancellationToken cancellationToken)
+        {
+            var command = new UnassignTaskCommand(id);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.IsSuccess
+                ? NoContent()
+                : BadRequest(result.Error);
+        }
+
+        [HttpGet("{id:guid}/attachments")]
+        public async Task<IActionResult> GetTaskAttachments(Guid id, CancellationToken cancellationToken)
+        {
+            var query = new GetTaskAttachmentsQuery(id);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.IsSuccess
+                ? Ok(result.Value)
+                : BadRequest(result.Error);
+        }
+
+        [HttpPost("{id:guid}/attachments")]
+        public async Task<IActionResult> AddTaskAttachment(
+            Guid id,
+            [FromBody] AddTaskAttachmentRequest request,
+            CancellationToken cancellationToken)
+        {
+            var command = new AddTaskAttachmentCommand(id, request.FileId);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.IsSuccess
+                ? NoContent()
+                : BadRequest(result.Error);
+        }
     }
-}

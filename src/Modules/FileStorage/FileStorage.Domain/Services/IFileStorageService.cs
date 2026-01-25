@@ -21,4 +21,9 @@ public interface IFileStorageService
     System.Threading.Tasks.Task<bool> FileExistsAsync(
         string storagePath,
         CancellationToken cancellationToken = default);
+
+    System.Threading.Tasks.Task<Result<string>> GetTemporaryUrlAsync(
+        string storagePath,
+        DateTime expiresAt,
+        CancellationToken cancellationToken = default);
 }

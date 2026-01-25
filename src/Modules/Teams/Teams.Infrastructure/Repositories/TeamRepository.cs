@@ -70,11 +70,41 @@ public sealed class TeamRepository : ITeamRepository
     }
 
     public async Task<bool> ExistsByNameAsync(
-        Guid organizationId,
-        string name,
-        CancellationToken cancellationToken = default)
-    {
-        return await _context.Teams
-            .AnyAsync(t => t.OrganizationId == organizationId && t.Name.Value == name, cancellationToken);
+            Guid organizationId,
+            string name,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.Teams
+                .AnyAsync(t => t.OrganizationId == organizationId && t.Name.Value == name, cancellationToken);
+        }
+
+        public async Task<(List<TeamAggregate> Teams, int TotalCount)> SearchAsync(
+            Guid organizationId,
+            string? searchTerm,
+            int pageNumber,
+            int pageSize,
+            CancellationToken cancellationToken = default)
+        {
+            var query = _context.Teams
+                .Include("_members")
+                .Where(t => t.OrganizationId == organizationId)
+                .Where(t => t.Status == SharedKernel.Domain.Enums.TeamStatus.Active);
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                query = query.Where(t => 
+                    t.Name.Value.Contains(searchTerm) || 
+                    (t.Description != null && t.Description.Contains(searchTerm)));
+            }
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var teams = await query
+                .OrderBy(t => t.Name.Value)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return (teams, totalCount);
+        }
     }
-}

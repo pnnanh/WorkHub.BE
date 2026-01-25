@@ -10,4 +10,5 @@ public interface IFileMetadataRepository
     System.Threading.Tasks.Task AddAsync(FileMetadata fileMetadata, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task UpdateAsync(FileMetadata fileMetadata, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task DeleteAsync(FileMetadata fileMetadata, CancellationToken cancellationToken = default);
+    System.Threading.Tasks.Task<(List<FileMetadata> Files, int TotalCount)> GetRecentByUserAsync(Guid userId, int pageNumber, int pageSize, CancellationToken cancellationToken = default);
 }

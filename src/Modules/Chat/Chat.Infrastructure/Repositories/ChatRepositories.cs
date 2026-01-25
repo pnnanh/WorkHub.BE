@@ -123,21 +123,45 @@ public sealed class MessageRepository : IMessageRepository
             .Where(m => Microsoft.EntityFrameworkCore.EF.Functions.Like(Microsoft.EntityFrameworkCore.EF.Property<string>(m.Content, "Value"), $"%{searchTerm}%"))
             .OrderByDescending(m => m.SentAt)
             .Take(50)
-            .ToListAsync(cancellationToken);
-    }
+                        .ToListAsync(cancellationToken);
+                }
 
-    public async System.Threading.Tasks.Task AddAsync(
-        MessageAggregate message,
-        CancellationToken cancellationToken = default)
-    {
-        await _context.Messages.AddAsync(message, cancellationToken);
-    }
+                public async System.Threading.Tasks.Task<(List<MessageAggregate> Messages, int TotalCount)> SearchAsync(
+                    Guid roomId,
+                    string searchTerm,
+                    int pageNumber,
+                    int pageSize,
+                    CancellationToken cancellationToken = default)
+                {
+                    var query = _context.Messages
+                        .Include("_reactions")
+                        .Where(m => m.ChatRoomId == roomId)
+                        .Where(m => !m.IsDeleted)
+                        .Where(m => Microsoft.EntityFrameworkCore.EF.Functions.Like(Microsoft.EntityFrameworkCore.EF.Property<string>(m.Content, "Value"), $"%{searchTerm}%"));
 
-    public System.Threading.Tasks.Task UpdateAsync(
-        MessageAggregate message,
-        CancellationToken cancellationToken = default)
-    {
-        _context.Messages.Update(message);
-        return System.Threading.Tasks.Task.CompletedTask;
-    }
-}
+                    var totalCount = await query.CountAsync(cancellationToken);
+
+                    var messages = await query
+                        .OrderByDescending(m => m.SentAt)
+                        .Skip((pageNumber - 1) * pageSize)
+                        .Take(pageSize)
+                        .ToListAsync(cancellationToken);
+
+                    return (messages, totalCount);
+                }
+
+                public async System.Threading.Tasks.Task AddAsync(
+                    MessageAggregate message,
+                    CancellationToken cancellationToken = default)
+                {
+                    await _context.Messages.AddAsync(message, cancellationToken);
+                }
+
+                public System.Threading.Tasks.Task UpdateAsync(
+                    MessageAggregate message,
+                    CancellationToken cancellationToken = default)
+                {
+                    _context.Messages.Update(message);
+                    return System.Threading.Tasks.Task.CompletedTask;
+                }
+            }

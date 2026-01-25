@@ -114,17 +114,32 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
         AccessControl = newAccessControl;
 
         return Result.Success();
-    }
+            }
 
-    public bool CanAccessBy(Guid userId)
-    {
-        if (AccessControl == FileAccessControl.Public)
-            return true;
+            public bool CanAccessBy(Guid userId)
+            {
+                if (AccessControl == FileAccessControl.Public)
+                    return true;
 
-        if (UploadedBy == userId)
-            return true;
+                if (UploadedBy == userId)
+                    return true;
 
-        // For Restricted, additional logic would check permissions table
-        return false;
-    }
-}
+                // For Restricted, additional logic would check permissions table
+                return false;
+            }
+
+            public Result UpdateFileName(string? newFileName)
+            {
+                if (string.IsNullOrWhiteSpace(newFileName))
+                    return Result.Failure(
+                        Error.Validation("FileMetadata.FileNameRequired", "File name is required"));
+
+                if (newFileName.Length > 255)
+                    return Result.Failure(
+                        Error.Validation("FileMetadata.FileNameTooLong", "File name cannot exceed 255 characters"));
+
+                OriginalFileName = newFileName;
+
+                return Result.Success();
+            }
+        }

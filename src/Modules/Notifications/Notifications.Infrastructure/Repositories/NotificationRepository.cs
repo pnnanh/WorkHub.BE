@@ -93,10 +93,20 @@ public sealed class NotificationRepository : INotificationRepository
     {
         await _context.Notifications
             .Where(n => n.UserId == userId && !n.IsRead)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(n => n.IsRead, true)
-                    .SetProperty(n => n.ReadAt, DateTime.UtcNow),
-                cancellationToken);
-    }
-}
+                        .ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(n => n.IsRead, true)
+                                .SetProperty(n => n.ReadAt, DateTime.UtcNow),
+                            cancellationToken);
+                }
+
+                public async System.Threading.Tasks.Task<int> ClearOldReadNotificationsAsync(
+                    Guid userId,
+                    DateTime cutoffDate,
+                    CancellationToken cancellationToken = default)
+                {
+                    return await _context.Notifications
+                        .Where(n => n.UserId == userId && n.IsRead && n.CreatedAt < cutoffDate)
+                        .ExecuteDeleteAsync(cancellationToken);
+                }
+            }

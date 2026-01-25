@@ -224,13 +224,43 @@ public sealed class Organization : AggregateRoot<OrganizationId>
                 Error.Validation("Organization.Archived", "Cannot transfer ownership of archived organization"));
 
         // Demote current owner to Admin
-        currentOwner.UpdateRole(OrganizationMemberRole.Admin);
+                currentOwner.UpdateRole(OrganizationMemberRole.Admin);
 
-        // Promote new owner to Owner
-        newOwner.UpdateRole(OrganizationMemberRole.Owner);
+                // Promote new owner to Owner
+                newOwner.UpdateRole(OrganizationMemberRole.Owner);
 
-        RaiseDomainEvent(new OwnershipTransferredDomainEvent(Id.Value, requestingUserId, newOwnerId));
+                RaiseDomainEvent(new OwnershipTransferredDomainEvent(Id.Value, requestingUserId, newOwnerId));
 
-        return Result.Success();
-    }
-}
+                return Result.Success();
+            }
+
+            public bool IsAdminOrOwner(Guid userId)
+            {
+                var member = _members.FirstOrDefault(m => m.UserId == userId);
+                return member is not null && 
+                       (member.Role == OrganizationMemberRole.Owner || member.Role == OrganizationMemberRole.Admin);
+            }
+
+            public Result CancelInvitation(Guid invitationId)
+            {
+                // In a real implementation, invitations would be stored in a separate collection
+                // For now, just validate and return success as a placeholder
+                if (invitationId == Guid.Empty)
+                    return Result.Failure(Error.Validation("Invitation.Invalid", "Invalid invitation ID"));
+
+                RaiseDomainEvent(new InvitationCancelledDomainEvent(Id.Value, invitationId));
+
+                return Result.Success();
+            }
+
+            public Result ResendInvitation(Guid invitationId)
+            {
+                // In a real implementation, this would reset the expiry and trigger email
+                if (invitationId == Guid.Empty)
+                    return Result.Failure(Error.Validation("Invitation.Invalid", "Invalid invitation ID"));
+
+                RaiseDomainEvent(new InvitationResentDomainEvent(Id.Value, invitationId));
+
+                return Result.Success();
+            }
+        }

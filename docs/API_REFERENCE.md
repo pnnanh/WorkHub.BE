@@ -119,8 +119,11 @@ Base path: `/api/v1/users`
 | PUT | `/{id}/profile` | Update user profile | Yes |
 | GET | `/search` | Search users | Yes |
 | PUT | `/preferences` | Update preferences | Yes |
-| POST | `/{id}/activate` | Activate user (Admin) | Yes |
-| POST | `/{id}/deactivate` | Deactivate user (Admin) | Yes |
+| GET | `/{id}/preferences` | Get user preferences | Yes |
+| PUT | `/{id}/activate` | Activate user (Admin) | Yes |
+| DELETE | `/{id}` | Deactivate user | Yes |
+| PUT | `/{id}/suspend` | Suspend user (Admin) | Yes |
+| GET | `/` | List users (paginated) | Yes |
 
 ### Get Current User
 ```http
@@ -179,6 +182,10 @@ Base path: `/api/v1/organizations`
 | GET | `/{id}/members` | List members | Yes |
 | POST | `/{id}/invite` | Bulk invite members | Yes |
 | GET | `/{id}/statistics` | Get statistics | Yes |
+| PUT | `/{id}/transfer-ownership` | Transfer ownership | Yes |
+| GET | `/{id}/invitations` | List pending invitations | Yes |
+| DELETE | `/{id}/invitations/{inviteId}` | Cancel invitation | Yes |
+| POST | `/{id}/invitations/{inviteId}/resend` | Resend invitation | Yes |
 
 ### Create Organization
 ```http
@@ -232,8 +239,9 @@ Base path: `/api/v1/teams`
 | DELETE | `/{id}/members/{userId}` | Remove member | Yes |
 | PUT | `/{id}/transfer-lead` | Transfer leadership | Yes |
 | GET | `/{id}/members` | List members | Yes |
-| PUT | `/{id}/archive` | Archive team | Yes |
 | GET | `/{id}/statistics` | Get statistics | Yes |
+| GET | `/search` | Search teams | Yes |
+| PUT | `/{id}/unarchive` | Unarchive team | Yes |
 
 ### Create Team
 ```http
@@ -264,6 +272,7 @@ Base path: `/api/v1/tasks`
 | PUT | `/{id}` | Update task | Yes |
 | DELETE | `/{id}` | Cancel task | Yes |
 | PUT | `/{id}/assign` | Assign task | Yes |
+| PUT | `/{id}/unassign` | Unassign task | Yes |
 | PUT | `/{id}/status` | Change status | Yes |
 | POST | `/{id}/complete` | Mark complete | Yes |
 | GET | `/` | List tasks | Yes |
@@ -279,6 +288,10 @@ Base path: `/api/v1/tasks`
 | DELETE | `/{id}/checklist/{itemId}` | Delete item | Yes |
 | POST | `/{id}/reminder` | Set reminder | Yes |
 | DELETE | `/{id}/reminder` | Remove reminder | Yes |
+| GET | `/{id}/history` | Get task history | Yes |
+| POST | `/{id}/duplicate` | Duplicate task | Yes |
+| GET | `/{id}/attachments` | Get attachments | Yes |
+| POST | `/{id}/attachments` | Add attachment | Yes |
 
 ### Create Task
 ```http
@@ -356,13 +369,15 @@ Base path: `/api/v1/calendar`
 | GET | `/events/{id}` | Get event details | Yes |
 | PUT | `/events/{id}` | Update event | Yes |
 | DELETE | `/events/{id}` | Delete event | Yes |
-| GET | `/events` | List events | Yes |
+| GET | `/` | List events | Yes |
 | POST | `/events/{id}/attendees` | Add attendee | Yes |
 | DELETE | `/events/{id}/attendees/{userId}` | Remove attendee | Yes |
-| PUT | `/events/{id}/attendees/{userId}/respond` | RSVP | Yes |
+| PUT | `/events/{id}/respond` | RSVP to event | Yes |
 | GET | `/events/{id}/attendees` | Get attendees | Yes |
-| GET | `/conflict-check` | Check conflicts | Yes |
-| GET | `/availability` | Get availability | Yes |
+| GET | `/conflict-check` | Check for conflicts | Yes |
+| GET | `/availability` | Get user availability | Yes |
+| GET | `/suggest-times` | Suggest meeting times | Yes |
+| POST | `/leave` | Mark leave/vacation | Yes |
 
 ### Create Event
 ```http
@@ -406,13 +421,18 @@ Base path: `/api/v1/meetings`
 | GET | `/upcoming` | Get upcoming | Yes |
 | POST | `/{id}/attendees` | Add attendee | Yes |
 | DELETE | `/{id}/attendees/{userId}` | Remove attendee | Yes |
-| PUT | `/{id}/attendees/{userId}/respond` | RSVP | Yes |
+| GET | `/{id}/attendees` | Get attendees | Yes |
+| PUT | `/{id}/respond` | RSVP to meeting | Yes |
 | POST | `/{id}/agenda` | Add agenda item | Yes |
+| PUT | `/{id}/agenda/{itemId}` | Update agenda item | Yes |
 | DELETE | `/{id}/agenda/{itemId}` | Remove agenda item | Yes |
+| GET | `/{id}/agenda` | Get agenda items | Yes |
 | POST | `/{id}/start` | Start meeting | Yes |
 | POST | `/{id}/end` | End meeting | Yes |
 | POST | `/{id}/notes` | Add meeting notes | Yes |
 | POST | `/{id}/minutes` | Add minutes | Yes |
+| PUT | `/{id}/minutes` | Update minutes | Yes |
+| PUT | `/{id}/reschedule` | Reschedule meeting | Yes |
 
 ### Create Meeting
 ```http
@@ -442,18 +462,21 @@ Base path: `/api/v1/chat`
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
 | POST | `/rooms` | Create room | Yes |
-| GET | `/rooms/{id}` | Get room details | Yes |
-| PUT | `/rooms/{id}` | Update room | Yes |
-| DELETE | `/rooms/{id}` | Delete room | Yes |
 | GET | `/rooms` | List user's rooms | Yes |
+| PUT | `/rooms/{id}` | Update room | Yes |
 | POST | `/rooms/{id}/members` | Add member | Yes |
 | DELETE | `/rooms/{id}/members/{userId}` | Remove member | Yes |
+| GET | `/rooms/{id}/members` | Get room members | Yes |
+| PUT | `/rooms/{id}/members/{userId}/role` | Change member role | Yes |
+| PUT | `/rooms/{id}/transfer-creator` | Transfer room creator | Yes |
 | POST | `/rooms/{id}/messages` | Send message | Yes |
-| PUT | `/rooms/{id}/messages/{msgId}` | Edit message | Yes |
-| DELETE | `/rooms/{id}/messages/{msgId}` | Delete message | Yes |
+| PUT | `/messages/{id}` | Edit message | Yes |
+| DELETE | `/messages/{id}` | Delete message | Yes |
 | GET | `/rooms/{id}/messages` | Get history | Yes |
-| POST | `/rooms/{id}/messages/{msgId}/reactions` | Add reaction | Yes |
-| GET | `/direct/{userId}` | Get/Create DM room | Yes |
+| GET | `/rooms/{id}/search` | Search messages | Yes |
+| POST | `/messages/{id}/react` | Add reaction | Yes |
+| POST | `/rooms/{id}/leave` | Leave room | Yes |
+| PUT | `/rooms/{id}/read` | Mark as read | Yes |
 
 ### Send Message
 ```http
@@ -478,12 +501,14 @@ Base path: `/api/v1/notifications`
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
 | GET | `/` | List notifications | Yes |
-| GET | `/{id}` | Get notification | Yes |
+| POST | `/send` | Send notification | Yes |
 | PUT | `/{id}/read` | Mark as read | Yes |
 | PUT | `/read-all` | Mark all as read | Yes |
 | DELETE | `/{id}` | Delete notification | Yes |
+| DELETE | `/clear` | Clear old notifications | Yes |
 | GET | `/unread-count` | Get unread count | Yes |
 | PUT | `/settings` | Update preferences | Yes |
+| GET | `/settings/{userId}` | Get notification settings | Yes |
 | GET | `/statistics` | Get statistics | Yes |
 
 ### List Notifications
@@ -505,9 +530,13 @@ Base path: `/api/v1/files`
 | POST | `/upload` | Upload file | Yes |
 | GET | `/{id}` | Get file metadata | Yes |
 | GET | `/{id}/download` | Download file | Yes |
+| GET | `/{id}/url` | Get temporary URL | Yes |
+| PUT | `/{id}` | Update file metadata | Yes |
 | DELETE | `/{id}` | Delete file | Yes |
 | GET | `/` | List files | Yes |
-| PUT | `/{id}/access` | Update access | Yes |
+| GET | `/recent` | Get recent files | Yes |
+| POST | `/{id}/share` | Share file | Yes |
+| GET | `/entity/{type}/{id}` | Get files by entity | Yes |
 | GET | `/statistics` | Storage statistics | Yes |
 
 ### Upload File
@@ -531,9 +560,11 @@ Base path: `/api/v1/audit`
 
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
-| GET | `/` | List audit logs | Yes (Admin) |
-| GET | `/entity/{type}/{id}` | Get entity history | Yes |
-| GET | `/user/{userId}` | Get user activity | Yes (Admin) |
+| POST | `/` | Log action | Yes |
+| GET | `/entities/{type}/{id}` | Get entity history | Yes |
+| GET | `/users/{userId}/activity` | Get user activity | Yes (Admin) |
+| GET | `/search` | Search audit logs | Yes (Admin) |
+| GET | `/export` | Export logs (CSV/JSON) | Yes (Admin) |
 
 ### Query Audit Logs
 ```http

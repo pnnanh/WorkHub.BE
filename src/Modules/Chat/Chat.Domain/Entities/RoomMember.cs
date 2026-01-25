@@ -26,13 +26,18 @@ public sealed class RoomMember : Entity<Guid>
     }
 
     internal void UpdateLastRead(Guid messageId)
-    {
-        LastReadMessageId = messageId;
-    }
+        {
+            LastReadMessageId = messageId;
+        }
 
-    internal void PromoteToAdmin()
-    {
-        if (Role == RoomMemberRole.Member)
-            Role = RoomMemberRole.Admin;
+        internal void PromoteToAdmin()
+        {
+            if (Role == RoomMemberRole.Member)
+                Role = RoomMemberRole.Admin;
+        }
+
+        internal void UpdateRole(RoomMemberRole newRole)
+        {
+            Role = newRole;
+        }
     }
-}

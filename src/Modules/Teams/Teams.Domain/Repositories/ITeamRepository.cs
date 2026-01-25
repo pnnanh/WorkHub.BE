@@ -12,4 +12,5 @@ public interface ITeamRepository
     Task AddAsync(TeamAggregate team, CancellationToken cancellationToken = default);
     Task UpdateAsync(TeamAggregate team, CancellationToken cancellationToken = default);
     Task<bool> ExistsByNameAsync(Guid organizationId, string name, CancellationToken cancellationToken = default);
+    Task<(List<TeamAggregate> Teams, int TotalCount)> SearchAsync(Guid organizationId, string? searchTerm, int pageNumber, int pageSize, CancellationToken cancellationToken = default);
 }
