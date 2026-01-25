@@ -13,7 +13,7 @@ using Tasks.Infrastructure.EF;
 namespace Tasks.Infrastructure.Migrations
 {
     [DbContext(typeof(TasksDbContext))]
-    [Migration("20260125154628_InitialMigration")]
+    [Migration("20260125160749_InitialMigration")]
     partial class InitialMigration
     {
         /// <inheritdoc />
@@ -135,7 +135,8 @@ namespace Tasks.Infrastructure.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("bit");
@@ -149,7 +150,7 @@ namespace Tasks.Infrastructure.Migrations
                     b.Property<Guid>("TaskId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid?>("TaskId1")
+                    b.Property<Guid>("TaskId_FK")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -157,9 +158,11 @@ namespace Tasks.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TaskId1");
+                    b.HasIndex("Order");
 
-                    b.ToTable("ChecklistItem", "tasks");
+                    b.HasIndex("TaskId_FK");
+
+                    b.ToTable("ChecklistItems", "tasks");
                 });
 
             modelBuilder.Entity("Tasks.Domain.Entities.TaskComment", b =>
@@ -209,8 +212,11 @@ namespace Tasks.Infrastructure.Migrations
             modelBuilder.Entity("Tasks.Domain.Entities.ChecklistItem", b =>
                 {
                     b.HasOne("Tasks.Domain.Aggregates.Task", null)
-                        .WithMany("ChecklistItems")
-                        .HasForeignKey("TaskId1");
+                        .WithMany("_checklistItems")
+                        .HasForeignKey("TaskId_FK")
+                        .HasPrincipalKey("Id_Guid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Tasks.Domain.Entities.TaskComment", b =>
@@ -225,7 +231,7 @@ namespace Tasks.Infrastructure.Migrations
 
             modelBuilder.Entity("Tasks.Domain.Aggregates.Task", b =>
                 {
-                    b.Navigation("ChecklistItems");
+                    b.Navigation("_checklistItems");
 
                     b.Navigation("_comments");
                 });

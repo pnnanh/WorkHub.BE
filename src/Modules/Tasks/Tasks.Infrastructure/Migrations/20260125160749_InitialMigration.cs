@@ -44,32 +44,33 @@ namespace Tasks.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "ChecklistItem",
+                name: "ChecklistItems",
                 schema: "tasks",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TaskId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
                     IsCompleted = table.Column<bool>(type: "bit", nullable: false),
                     CompletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     CompletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     Order = table.Column<int>(type: "int", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    TaskId1 = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    TaskId_FK = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: true)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ChecklistItem", x => x.Id);
+                    table.PrimaryKey("PK_ChecklistItems", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ChecklistItem_Tasks_TaskId1",
-                        column: x => x.TaskId1,
+                        name: "FK_ChecklistItems_Tasks_TaskId_FK",
+                        column: x => x.TaskId_FK,
                         principalSchema: "tasks",
                         principalTable: "Tasks",
-                        principalColumn: "Id1");
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -101,10 +102,16 @@ namespace Tasks.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ChecklistItem_TaskId1",
+                name: "IX_ChecklistItems_Order",
                 schema: "tasks",
-                table: "ChecklistItem",
-                column: "TaskId1");
+                table: "ChecklistItems",
+                column: "Order");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ChecklistItems_TaskId_FK",
+                schema: "tasks",
+                table: "ChecklistItems",
+                column: "TaskId_FK");
 
             migrationBuilder.CreateIndex(
                 name: "IX_TaskComments_TaskId_FK",
@@ -159,7 +166,7 @@ namespace Tasks.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ChecklistItem",
+                name: "ChecklistItems",
                 schema: "tasks");
 
             migrationBuilder.DropTable(
