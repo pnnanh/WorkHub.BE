@@ -6,9 +6,9 @@ namespace Tasks.Application.Queries.GetOverdueTasks;
 
 public sealed class GetOverdueTasksQueryHandler : IQueryHandler<GetOverdueTasksQuery, Result<List<OverdueTaskDto>>>
 {
-    private readonly ITaskReadStore _readStore;
+    private readonly ITasksReadStore _readStore;
 
-    public GetOverdueTasksQueryHandler(ITaskReadStore readStore)
+    public GetOverdueTasksQueryHandler(ITasksReadStore readStore)
     {
         _readStore = readStore;
     }

@@ -6,9 +6,9 @@ namespace Tasks.Application.Queries.GetTaskStatistics;
 
 public sealed class GetTaskStatisticsQueryHandler : IQueryHandler<GetTaskStatisticsQuery, Result<TaskStatisticsDto>>
 {
-    private readonly ITaskReadStore _readStore;
+    private readonly ITasksReadStore _readStore;
 
-    public GetTaskStatisticsQueryHandler(ITaskReadStore readStore)
+    public GetTaskStatisticsQueryHandler(ITasksReadStore readStore)
     {
         _readStore = readStore;
     }

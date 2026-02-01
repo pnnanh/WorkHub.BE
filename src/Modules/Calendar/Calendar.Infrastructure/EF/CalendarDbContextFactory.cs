@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Calendar.Infrastructure.EF;
 
-namespace Calendar.Infrastructure;
+namespace Calendar.Infrastructure.EF;
 
 public class CalendarDbContextFactory : IDesignTimeDbContextFactory<CalendarDbContext>
 {

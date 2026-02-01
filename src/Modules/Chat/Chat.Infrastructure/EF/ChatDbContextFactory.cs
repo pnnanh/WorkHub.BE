@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Chat.Infrastructure.EF;
 
-namespace Chat.Infrastructure;
+namespace Chat.Infrastructure.EF;
 
 public class ChatDbContextFactory : IDesignTimeDbContextFactory<ChatDbContext>
 {

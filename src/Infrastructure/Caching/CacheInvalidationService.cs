@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using SharedKernel.Caching;
 
 namespace Infrastructure.Caching;
 
@@ -22,7 +23,7 @@ public sealed class CacheInvalidationService : ICacheInvalidationService
     {
         _logger.LogInformation("Invalidating cache for user {UserId}", userId);
 
-        var keys = CacheKeys.GetUserKeys(userId);
+        var keys = CacheInvalidationKeys.GetUserKeys(userId);
         await InvalidateKeysAsync(keys, cancellationToken);
     }
 
@@ -30,7 +31,7 @@ public sealed class CacheInvalidationService : ICacheInvalidationService
     {
         _logger.LogInformation("Invalidating cache for organization {OrgId}", orgId);
 
-        var keys = CacheKeys.GetOrganizationKeys(orgId);
+        var keys = CacheInvalidationKeys.GetOrganizationKeys(orgId);
         await InvalidateKeysAsync(keys, cancellationToken);
     }
 
@@ -38,7 +39,7 @@ public sealed class CacheInvalidationService : ICacheInvalidationService
     {
         _logger.LogInformation("Invalidating cache for team {TeamId}", teamId);
 
-        var keys = CacheKeys.GetTeamKeys(teamId);
+        var keys = CacheInvalidationKeys.GetTeamKeys(teamId);
         await InvalidateKeysAsync(keys, cancellationToken);
     }
 
@@ -46,7 +47,7 @@ public sealed class CacheInvalidationService : ICacheInvalidationService
     {
         _logger.LogInformation("Invalidating cache for task {TaskId}", taskId);
 
-        var keys = CacheKeys.GetTaskKeys(taskId);
+        var keys = CacheInvalidationKeys.GetTaskKeys(taskId);
         await InvalidateKeysAsync(keys, cancellationToken);
     }
 
@@ -54,9 +55,8 @@ public sealed class CacheInvalidationService : ICacheInvalidationService
     {
         _logger.LogInformation("Invalidating cache for meeting {MeetingId}", meetingId);
 
-        await _cacheService.RemoveAsync(CacheKeys.Meeting(meetingId), cancellationToken);
-        await _cacheService.RemoveAsync(CacheKeys.MeetingAttendees(meetingId), cancellationToken);
-        await _cacheService.RemoveByPrefixAsync($"meeting:{meetingId}:", cancellationToken);
+        var keys = CacheInvalidationKeys.GetMeetingKeys(meetingId);
+        await InvalidateKeysAsync(keys, cancellationToken);
         
         // Invalidate upcoming meetings cache for affected users
         await _cacheService.RemoveByPrefixAsync("meeting:upcoming:", cancellationToken);

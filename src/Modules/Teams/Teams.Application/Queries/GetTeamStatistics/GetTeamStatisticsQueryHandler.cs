@@ -6,9 +6,9 @@ namespace Teams.Application.Queries.GetTeamStatistics;
 
 public sealed class GetTeamStatisticsQueryHandler : IQueryHandler<GetTeamStatisticsQuery, Result<TeamStatisticsDto>>
 {
-    private readonly ITeamReadStore _readStore;
+    private readonly ITeamsReadStore _readStore;
 
-    public GetTeamStatisticsQueryHandler(ITeamReadStore readStore)
+    public GetTeamStatisticsQueryHandler(ITeamsReadStore readStore)
     {
         _readStore = readStore;
     }

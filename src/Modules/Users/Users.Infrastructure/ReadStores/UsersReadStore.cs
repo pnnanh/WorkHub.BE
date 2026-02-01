@@ -1,6 +1,7 @@
 using BuildingBlocks.Pagination;
 using Microsoft.EntityFrameworkCore;
 using Users.Application.Queries.ListUsers;
+using Users.Application.ReadStores;
 using Users.Infrastructure.EF;
 
 namespace Users.Infrastructure.ReadStores;

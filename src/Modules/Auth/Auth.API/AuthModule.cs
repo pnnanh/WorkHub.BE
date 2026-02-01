@@ -31,10 +31,10 @@ public static class AuthModule
 
         // MediatR handlers from Auth.Application
         services.AddMediatR(cfg => 
-            cfg.RegisterServicesFromAssembly(typeof(Auth.Application.AssemblyReference).Assembly));
+            cfg.RegisterServicesFromAssembly(typeof(Auth.Application.AuthApplicationMarker).Assembly));
 
         // FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Auth.Application.AssemblyReference).Assembly);
+        services.AddValidatorsFromAssembly(typeof(Auth.Application.AuthApplicationMarker).Assembly);
 
         return services;
     }

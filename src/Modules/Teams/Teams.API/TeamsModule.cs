@@ -36,9 +36,8 @@ public static class TeamsModule
         // Add Repositories
         services.AddScoped<ITeamRepository, TeamRepository>();
 
-        // Add Read Stores
+        // Add Read Stores (consolidated)
         services.AddScoped<ITeamsReadStore, TeamsReadStore>();
-        services.AddScoped<ITeamReadStore, TeamReadStore>();
 
         // Add UnitOfWork
         services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>
