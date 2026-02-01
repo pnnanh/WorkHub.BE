@@ -6,9 +6,9 @@ namespace Tasks.Application.Queries.SearchTasks;
 
 public sealed class SearchTasksQueryHandler : IQueryHandler<SearchTasksQuery, Result<SearchTasksResponse>>
 {
-    private readonly ITaskReadStore _readStore;
+    private readonly ITasksReadStore _readStore;
 
-    public SearchTasksQueryHandler(ITaskReadStore readStore)
+    public SearchTasksQueryHandler(ITasksReadStore readStore)
     {
         _readStore = readStore;
     }

@@ -8,6 +8,7 @@ namespace Tasks.Infrastructure.EF;
 public sealed class TasksDbContext : DbContext, IUnitOfWork
 {
     public DbSet<TaskAggregate> Tasks => Set<TaskAggregate>();
+    public DbSet<ChecklistItem> ChecklistItems => Set<ChecklistItem>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
 
     public TasksDbContext(DbContextOptions<TasksDbContext> options) : base(options)

@@ -1,7 +1,11 @@
 using BuildingBlocks.Pagination;
+using Users.Application.Queries.ListUsers;
 
-namespace Users.Application.Queries.ListUsers;
+namespace Users.Application.ReadStores;
 
+/// <summary>
+/// Read store for user-related queries
+/// </summary>
 public interface IUsersReadStore
 {
     Task<PagedList<UserListItemDto>> GetUsersAsync(

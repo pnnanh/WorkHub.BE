@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Pagination;
+using Users.Application.ReadStores;
 
 namespace Users.Application.Queries.ListUsers;
 

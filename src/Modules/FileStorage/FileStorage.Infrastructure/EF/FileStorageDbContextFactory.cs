@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using FileStorage.Infrastructure.EF;
 
-namespace FileStorage.Infrastructure;
+namespace FileStorage.Infrastructure.EF;
 
 public class FileStorageDbContextFactory : IDesignTimeDbContextFactory<FileStorageDbContext>
 {

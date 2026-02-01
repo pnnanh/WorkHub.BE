@@ -3,6 +3,8 @@ using Chat.Domain.Repositories;
 using Chat.Infrastructure.EF;
 using Chat.Infrastructure.Repositories;
 using FluentValidation;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,7 +46,7 @@ public static class ChatModule
         return services;
     }
 
-    public static void MapChatHub(this Microsoft.AspNetCore.Builder.WebApplication app)
+    public static void MapChatHub(this WebApplication app)
     {
         app.MapHub<ChatHub>("/hubs/chat");
     }

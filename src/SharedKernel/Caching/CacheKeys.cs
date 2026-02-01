@@ -1,8 +1,9 @@
-namespace Infrastructure.Caching;
+namespace SharedKernel.Caching;
 
 /// <summary>
 /// Standardized cache keys for all modules.
 /// Format: {module}:{resource}:{id}[:{detail}]
+/// Modules can use these helpers without depending on Infrastructure.
 /// </summary>
 public static class CacheKeys
 {
@@ -151,6 +152,10 @@ public static class CacheKeys
     // TTL VALUES
     // ========================================
     
+    /// <summary>
+    /// Standard Time-To-Live values for cache entries.
+    /// Use these consistently across all modules.
+    /// </summary>
     public static class TTL
     {
         /// <summary>1 minute - For highly volatile data (unread counts, etc.)</summary>
@@ -174,47 +179,4 @@ public static class CacheKeys
         /// <summary>24 hours - For permanent-like data</summary>
         public static readonly TimeSpan Day = TimeSpan.FromHours(24);
     }
-
-    // ========================================
-    // CACHE INVALIDATION HELPERS
-    // ========================================
-    
-    /// <summary>Get all cache keys for a user (for bulk invalidation)</summary>
-    public static string[] GetUserKeys(Guid userId) => new[]
-    {
-        UserProfile(userId),
-        UserPreferences(userId),
-        NotificationSettings(userId),
-        $"user:{userId}:*", // Wildcard for all user-related keys
-        $"chat:user:{userId}:*",
-        $"notification:*:user{userId}*",
-        $"calendar:user{userId}:*"
-    };
-
-    /// <summary>Get all cache keys for an organization</summary>
-    public static string[] GetOrganizationKeys(Guid orgId) => new[]
-    {
-        Organization(orgId),
-        OrganizationMembers(orgId),
-        OrganizationStats(orgId),
-        $"org:{orgId}:*",
-        $"team:*:org{orgId}*",
-        $"task:*:org{orgId}*"
-    };
-
-    /// <summary>Get all cache keys for a team</summary>
-    public static string[] GetTeamKeys(Guid teamId) => new[]
-    {
-        Team(teamId),
-        TeamMembers(teamId),
-        TeamStats(teamId),
-        $"team:{teamId}:*"
-    };
-
-    /// <summary>Get all cache keys for a task</summary>
-    public static string[] GetTaskKeys(Guid taskId) => new[]
-    {
-        Task(taskId),
-        $"task:{taskId}:*"
-    };
 }

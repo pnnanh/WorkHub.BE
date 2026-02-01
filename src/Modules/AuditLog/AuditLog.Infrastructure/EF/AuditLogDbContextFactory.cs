@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using AuditLog.Infrastructure.EF;
 
-namespace AuditLog.Infrastructure;
+namespace AuditLog.Infrastructure.EF;
 
 public class AuditLogDbContextFactory : IDesignTimeDbContextFactory<AuditLogDbContext>
 {

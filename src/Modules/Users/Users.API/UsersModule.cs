@@ -2,7 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Users.Application.Queries.ListUsers;
+using Users.Application.ReadStores;
 using Users.Domain.Repositories;
 using Users.Infrastructure.EF;
 using Users.Infrastructure.ReadStores;
@@ -28,10 +28,10 @@ public static class UsersModule
 
         // MediatR handlers from Users.Application
         services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(Users.Application.AssemblyReference).Assembly));
+            cfg.RegisterServicesFromAssembly(typeof(Users.Application.UsersApplicationMarker).Assembly));
 
         // FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Users.Application.AssemblyReference).Assembly);
+        services.AddValidatorsFromAssembly(typeof(Users.Application.UsersApplicationMarker).Assembly);
 
         return services;
     }

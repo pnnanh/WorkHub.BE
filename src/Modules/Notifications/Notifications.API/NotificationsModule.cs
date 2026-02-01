@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,7 +42,7 @@ public static class NotificationsModule
         return services;
     }
 
-    public static void MapNotificationHub(this Microsoft.AspNetCore.Builder.WebApplication app)
+    public static void MapNotificationHub(this WebApplication app)
     {
         app.MapHub<Hubs.NotificationHub>("/hubs/notifications");
     }

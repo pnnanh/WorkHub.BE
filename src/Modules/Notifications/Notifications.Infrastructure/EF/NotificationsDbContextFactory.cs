@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Notifications.Infrastructure.EF;
 
-namespace Notifications.Infrastructure;
+namespace Notifications.Infrastructure.EF;
 
 public class NotificationsDbContextFactory : IDesignTimeDbContextFactory<NotificationsDbContext>
 {

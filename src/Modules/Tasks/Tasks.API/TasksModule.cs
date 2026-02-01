@@ -37,9 +37,8 @@ public static class TasksModule
         // Add Repositories
         services.AddScoped<ITaskRepository, TaskRepository>();
 
-        // Add Read Stores
+        // Add Read Stores (consolidated)
         services.AddScoped<ITasksReadStore, TasksReadStore>();
-        services.AddScoped<ITaskReadStore, TaskReadStore>();
 
         // Add MediatR
         services.AddMediatR(cfg =>
