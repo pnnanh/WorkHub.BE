@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace WorkHub.OutboxWorker;
+namespace WorkHub.OutboxWorker.BackgroundServices;
 
 /// <summary>
 /// Background service that processes outbox messages at regular intervals

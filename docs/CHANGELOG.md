@@ -6,15 +6,136 @@ This document tracks version history, major upgrades, improvements, and optimiza
 
 ## ?? Version History
 
-### Current Version: 3.0.0-preview
+### Current Version: 3.2.0-preview
 
 **Target Framework:** .NET 10  
 **Architecture:** Modular Monolith | Clean Architecture | DDD  
-**Last Updated:** March 2025
+**Last Updated:** January 2025
 
 ---
 
-## ?? Version 3.0.0 - Major Architecture Overhaul
+## ?? Version 3.2.0 - Load Offloading & Scalability
+
+### Release Date: January 2025
+
+This release implements comprehensive load offloading features for horizontal scalability.
+
+### P0 - Critical Infrastructure (Week 1) ?
+
+#### ?? Redis Distributed Rate Limiting
+- **Location:** `Infrastructure/RateLimiting/`
+- **Files:** `IDistributedRateLimiter.cs`, `RedisRateLimiter.cs`, `RateLimitResult.cs`
+- **Features:**
+  - Sliding window algorithm using Redis sorted sets
+  - Atomic operations via Lua scripts
+  - Configurable per-endpoint limits
+  - Response headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`
+
+#### ?? SignalR Redis Backplane
+- **Location:** `WebApi/Program.cs`
+- **Features:**
+  - Multi-instance message synchronization
+  - Channel prefix: "WorkHub"
+  - Automatic failover support
+
+### P1 - Messaging Infrastructure (Week 2-3) ?
+
+#### ?? RabbitMQ Integration
+- **Location:** `BuildingBlocks/Messaging/`, `Infrastructure/Messaging/`
+- **Files:**
+  - `IMessageBus.cs`, `IMessageConsumer.cs`, `IntegrationEvent.cs`
+  - `RabbitMqMessageBus.cs`, `RabbitMqConsumerService.cs`
+  - Event definitions: `NotificationEvents.cs`, `EmailEvents.cs`
+  - Consumers: `NotificationConsumers.cs`, `EmailConsumers.cs`
+- **Features:**
+  - Topic-based exchange routing
+  - Persistent message delivery
+  - Automatic queue binding
+  - Consumer background services
+
+#### ??? Tag-Based Cache Invalidation
+- **Location:** `Infrastructure/Caching/`
+- **Files:** `ITaggedCacheService.cs`, `RedisTaggedCacheService.cs`
+- **Features:**
+  - Bulk cache invalidation by tag
+  - Tag keys: `tag:user:{id}`, `tag:org:{id}`, `tag:team:{id}`
+  - Redis SET-based tag tracking
+
+### P2 - Scheduled Jobs & Read Replicas (Week 4-5) ?
+
+#### ?? Scheduled Jobs Pattern
+- **Location:** `BuildingBlocks/ScheduledJobs/`, `WorkHub.OutboxWorker/`
+- **Files:**
+  - Entity: `ScheduledJob.cs` with retry logic
+  - Processor: `ScheduledJobProcessor.cs`
+  - Background Service: `ScheduledJobBackgroundService.cs`
+  - Handlers: `TaskReminderHandler.cs`, `MeetingReminderHandler.cs`
+- **Features:**
+  - Runtime job scheduling (like Hangfire, but no dependencies)
+  - Same architecture pattern as Outbox
+  - Exponential backoff retry (1min, 4min, 9min...)
+  - Entity-based job cancellation
+  - Priority queue support
+
+#### ??? Read Replica Support
+- **Location:** `Infrastructure/Persistence/`
+- **Files:**
+  - `ReadReplicaOptions.cs` - Configuration
+  - `ConnectionRouter.cs` - Load balancing router
+  - `ReadWriteDbContextBase.cs` - Base classes for read/write separation
+- **Features:**
+  - Read/write connection splitting
+  - Round-robin load balancing across replicas
+  - Percentage-based traffic routing for gradual rollout
+  - No-tracking queries for read replicas
+
+### Configuration Added
+
+```json
+{
+  "RateLimiting": {
+    "EnableDistributed": true,
+    "DefaultRequestsPerMinute": 100,
+    "AuthRequestsPerMinute": 10
+  },
+  "RabbitMQ": {
+    "HostName": "localhost",
+    "Port": 5672,
+    "EventsExchange": "workhub.events"
+  },
+  "ScheduledJobs": {
+    "ProcessingIntervalSeconds": 30,
+    "BatchSize": 50,
+    "CleanupRetentionDays": 7
+  },
+  "Database": {
+    "EnableReadReplica": false,
+    "ReadReplicaPercentage": 100
+  }
+}
+```
+
+### P3 - Optional Enhancements (Week 6-8) ? Started
+
+#### ?? Redis Session Store (Optional)
+- **Location:** `WebApi/Program.cs`, `appsettings.json`
+- **Features:**
+  - Optional session middleware with Redis-backed cache
+  - Configurable idle timeout and cookie name
+
+#### ?? Elasticsearch Search Integration
+- **Location:** `Infrastructure/Search/`
+- **Files:**
+  - `ElasticSearchOptions.cs` - Configuration
+  - `ElasticSearchService.cs` - Search implementation
+- **Features:**
+  - Type-based index naming (with prefix)
+  - Match-all fallback when search term is empty
+  - Automatic fallback to in-memory `SearchService` when disabled
+
+---
+
+## ??? Version 3.0.0 - Major Architecture Overhaul
 
 ### New Features
 
@@ -36,6 +157,7 @@ This document tracks version history, major upgrades, improvements, and optimiza
 #### ? Worker Service (`WorkHub.OutboxWorker`)
 - Separate process for background tasks
 - `OutboxBackgroundService` - Event processing (5-second intervals)
+- `ScheduledJobBackgroundService` - Scheduled job processing (30-second intervals)
 - `CleanupBackgroundService` - Data cleanup (hourly)
 - `ReminderBackgroundService` - Reminder notifications (every minute)
 
@@ -64,7 +186,7 @@ This document tracks version history, major upgrades, improvements, and optimiza
 
 ## ?? Version 3.1.0 - API Completion Update
 
-### Release Date: January 2026
+### Release Date: January 2025
 
 ### New Endpoints Added
 

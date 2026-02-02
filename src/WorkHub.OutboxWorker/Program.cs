@@ -1,12 +1,17 @@
 using BuildingBlocks.Outbox;
+using BuildingBlocks.ScheduledJobs;
+using Infrastructure;
+using Infrastructure.Caching;
+using Infrastructure.Email;
 using Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
-using WorkHub.OutboxWorker;
+using StackExchange.Redis;
 using WorkHub.OutboxWorker.BackgroundServices;
+using WorkHub.OutboxWorker.Handlers;
 using WorkHub.OutboxWorker.Services;
 
 // Configure Serilog
@@ -63,12 +68,62 @@ try
     builder.Services.AddScoped<OutboxProcessor>();
     builder.Services.Configure<OutboxOptions>(builder.Configuration.GetSection(OutboxOptions.SectionName));
 
-    // Background job services
+    // Scheduled Jobs infrastructure (similar pattern to Outbox)
+    builder.Services.Configure<ScheduledJobOptions>(builder.Configuration.GetSection(ScheduledJobOptions.SectionName));
+    builder.Services.AddScoped<IScheduledJobRepository, ScheduledJobRepository>();
+    builder.Services.AddScoped<ScheduledJobProcessor>();
+    
+    // Scheduled Job Handlers
+    builder.Services.AddScoped<IScheduledJobHandler, TaskReminderHandler>();
+    builder.Services.AddScoped<IScheduledJobHandler, MeetingReminderHandler>();
+
+    // Background job services (legacy - can be migrated to scheduled jobs)
     builder.Services.AddScoped<IReminderService, ReminderService>();
     builder.Services.AddScoped<ICleanupService, CleanupService>();
 
+    // Redis and caching services (required for some consumers)
+    var redisConnection = builder.Configuration.GetConnectionString("Redis");
+    if (!string.IsNullOrEmpty(redisConnection))
+    {
+        builder.Services.AddStackExchangeRedisCache(options =>
+        {
+            options.Configuration = redisConnection;
+            options.InstanceName = "WorkHub:";
+        });
+
+        builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
+        {
+            var configuration = ConfigurationOptions.Parse(redisConnection);
+            return ConnectionMultiplexer.Connect(configuration);
+        });
+
+        builder.Services.AddSingleton<ICacheService, RedisCacheService>();
+    }
+    else
+    {
+        builder.Services.AddDistributedMemoryCache();
+    }
+
+    // Email services (required for email consumers and scheduled job handlers)
+    builder.Services.AddSingleton<IEmailTemplateService, EmailTemplateService>();
+    builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+
+    // RabbitMQ messaging infrastructure and consumers
+    var rabbitMqSection = builder.Configuration.GetSection("RabbitMQ");
+    if (rabbitMqSection.Exists() && !string.IsNullOrEmpty(rabbitMqSection["HostName"]))
+    {
+        builder.Services.AddRabbitMqMessaging(builder.Configuration);
+        builder.Services.AddRabbitMqConsumers();
+        Log.Information("RabbitMQ consumers enabled");
+    }
+    else
+    {
+        Log.Warning("RabbitMQ not configured - message consumers disabled");
+    }
+
     // Hosted services (Background Services)
     builder.Services.AddHostedService<OutboxBackgroundService>();
+    builder.Services.AddHostedService<ScheduledJobBackgroundService>();
     builder.Services.AddHostedService<ReminderBackgroundService>();
     builder.Services.AddHostedService<CleanupBackgroundService>();
 

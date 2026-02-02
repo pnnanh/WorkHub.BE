@@ -179,4 +179,82 @@ public static class CacheKeys
         /// <summary>24 hours - For permanent-like data</summary>
         public static readonly TimeSpan Day = TimeSpan.FromHours(24);
     }
+
+    // ========================================
+    // TAG-BASED CACHE KEYS
+    // ========================================
+    
+    /// <summary>
+    /// Tag-based cache keys for bulk invalidation.
+    /// Tags allow invalidating all related cache entries at once.
+    /// Example: When a user profile changes, invalidate all caches tagged with that user.
+    /// </summary>
+    public static class Tags
+    {
+        // User-related tags
+        /// <summary>Tag for all cache entries related to a specific user</summary>
+        public static string UserTag(Guid userId) => $"tag:user:{userId}";
+        
+        /// <summary>Tag for all cache entries related to user lists</summary>
+        public static string UserList => "tag:users:list";
+
+        // Organization-related tags
+        /// <summary>Tag for all cache entries related to a specific organization</summary>
+        public static string OrganizationTag(Guid orgId) => $"tag:org:{orgId}";
+        
+        /// <summary>Tag for all cache entries related to organization members</summary>
+        public static string OrganizationMembersTag(Guid orgId) => $"tag:org:{orgId}:members";
+        
+        /// <summary>Tag for all cache entries related to organization lists</summary>
+        public static string OrganizationList => "tag:orgs:list";
+
+        // Team-related tags
+        /// <summary>Tag for all cache entries related to a specific team</summary>
+        public static string TeamTag(Guid teamId) => $"tag:team:{teamId}";
+        
+        /// <summary>Tag for all cache entries related to team members</summary>
+        public static string TeamMembersTag(Guid teamId) => $"tag:team:{teamId}:members";
+        
+        /// <summary>Tag for teams in an organization</summary>
+        public static string TeamsByOrgTag(Guid orgId) => $"tag:org:{orgId}:teams";
+
+        // Task-related tags
+        /// <summary>Tag for all cache entries related to a specific task</summary>
+        public static string TaskTag(Guid taskId) => $"tag:task:{taskId}";
+        
+        /// <summary>Tag for tasks assigned to a user</summary>
+        public static string TasksByUserTag(Guid userId) => $"tag:tasks:user:{userId}";
+        
+        /// <summary>Tag for tasks in an organization</summary>
+        public static string TasksByOrgTag(Guid orgId) => $"tag:tasks:org:{orgId}";
+
+        // Meeting-related tags
+        /// <summary>Tag for all cache entries related to a specific meeting</summary>
+        public static string MeetingTag(Guid meetingId) => $"tag:meeting:{meetingId}";
+        
+        /// <summary>Tag for meetings for a user</summary>
+        public static string MeetingsByUserTag(Guid userId) => $"tag:meetings:user:{userId}";
+
+        // Chat-related tags
+        /// <summary>Tag for all cache entries related to a chat room</summary>
+        public static string ChatRoomTag(Guid roomId) => $"tag:chat:room:{roomId}";
+        
+        /// <summary>Tag for chat rooms for a user</summary>
+        public static string ChatRoomsByUserTag(Guid userId) => $"tag:chat:user:{userId}";
+
+        // Notification-related tags
+        /// <summary>Tag for all notifications for a user</summary>
+        public static string NotificationsByUserTag(Guid userId) => $"tag:notifications:user:{userId}";
+
+        // Calendar-related tags
+        /// <summary>Tag for calendar entries for a user</summary>
+        public static string CalendarByUserTag(Guid userId) => $"tag:calendar:user:{userId}";
+        
+        /// <summary>Tag for calendar entries on a specific date</summary>
+        public static string CalendarByDateTag(Guid userId, DateOnly date) => $"tag:calendar:user:{userId}:{date:yyyy-MM-dd}";
+
+        // File-related tags
+        /// <summary>Tag for files related to an entity</summary>
+        public static string FilesByEntityTag(string entityType, Guid entityId) => $"tag:files:{entityType}:{entityId}";
+    }
 }

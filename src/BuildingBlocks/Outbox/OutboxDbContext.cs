@@ -1,4 +1,5 @@
 using BuildingBlocks.Outbox;
+using BuildingBlocks.ScheduledJobs;
 using Microsoft.EntityFrameworkCore;
 
 namespace BuildingBlocks.Outbox;
@@ -7,6 +8,7 @@ namespace BuildingBlocks.Outbox;
 public sealed class OutboxDbContext : DbContext
 {
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<ScheduledJob> ScheduledJobs => Set<ScheduledJob>();
 
     public OutboxDbContext(DbContextOptions<OutboxDbContext> options) : base(options)
     {
@@ -16,6 +18,7 @@ public sealed class OutboxDbContext : DbContext
     {
         modelBuilder.HasDefaultSchema("buildingblocks");
         ConfigureOutboxMessage(modelBuilder);
+        ConfigureScheduledJob(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
 
@@ -47,5 +50,31 @@ public sealed class OutboxDbContext : DbContext
 
         outboxEntity.HasIndex(x => new { x.ProcessedOnUtc, x.CreatedOnUtc });
         outboxEntity.HasIndex(x => new { x.AggregateId, x.CreatedOnUtc });
+    }
+
+    private static void ConfigureScheduledJob(ModelBuilder modelBuilder)
+    {
+        var jobEntity = modelBuilder.Entity<ScheduledJob>();
+
+        jobEntity.ToTable("ScheduledJobs", "buildingblocks");
+        jobEntity.HasKey(x => x.Id);
+        jobEntity.Property(x => x.Id).ValueGeneratedNever();
+
+        jobEntity.Property(x => x.JobType).HasMaxLength(200).IsRequired();
+        jobEntity.Property(x => x.Payload).IsRequired();
+        jobEntity.Property(x => x.ScheduledAt).IsRequired();
+        jobEntity.Property(x => x.CreatedAt).IsRequired();
+
+        jobEntity.Property(x => x.Status).HasConversion<int>().IsRequired();
+        jobEntity.Property(x => x.RetryCount).IsRequired();
+        jobEntity.Property(x => x.MaxRetries).IsRequired();
+        jobEntity.Property(x => x.ErrorMessage);
+        jobEntity.Property(x => x.Priority).IsRequired();
+        jobEntity.Property(x => x.CorrelationId);
+        jobEntity.Property(x => x.EntityId);
+        jobEntity.Property(x => x.EntityType).HasMaxLength(200);
+
+        jobEntity.HasIndex(x => new { x.Status, x.ScheduledAt, x.Priority });
+        jobEntity.HasIndex(x => new { x.EntityType, x.EntityId });
     }
 }

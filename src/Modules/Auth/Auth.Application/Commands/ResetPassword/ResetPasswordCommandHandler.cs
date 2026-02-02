@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Result;
+using Microsoft.Extensions.Logging;
 using Users.Domain.Repositories;
 
 namespace Auth.Application.Commands.ResetPassword;
@@ -7,32 +8,39 @@ namespace Auth.Application.Commands.ResetPassword;
 internal sealed class ResetPasswordCommandHandler : ICommandHandler<ResetPasswordCommand, Result>
 {
     private readonly IUserRepository _userRepository;
+    private readonly ILogger<ResetPasswordCommandHandler> _logger;
 
-    public ResetPasswordCommandHandler(IUserRepository userRepository)
+    public ResetPasswordCommandHandler(
+        IUserRepository userRepository,
+        ILogger<ResetPasswordCommandHandler> logger)
     {
         _userRepository = userRepository;
+        _logger = logger;
     }
 
     public async Task<Result> Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
     {
-        // Find user by reset token (need to add this method to repository)
-        // For now, we'll need to implement a way to find user by reset token
-        // This is a security consideration - we don't want to expose which email has which token
+        // Find user by reset token
+        var user = await _userRepository.GetByResetTokenAsync(request.ResetToken, cancellationToken);
+        
+        if (user is null)
+        {
+            _logger.LogWarning("Password reset attempted with invalid or expired token");
+            return Result.Failure(Error.NotFound("Auth.InvalidToken", "Invalid or expired reset token"));
+        }
 
-        return Result.Failure(
-            Error.Validation("Auth.NotImplemented", "Reset password flow requires additional repository method"));
+        // Verify and reset password
+        var resetResult = user.ResetPassword(request.ResetToken, request.NewPassword);
+        if (resetResult.IsFailure)
+        {
+            _logger.LogWarning("Password reset failed for user {UserId}: {Error}", user.Id, resetResult.Error.Message);
+            return resetResult;
+        }
 
-        // TODO: Implement proper token lookup
-        // var user = await _userRepository.GetByResetTokenAsync(request.ResetToken, cancellationToken);
-        // if (user is null)
-        //     return Result.Failure(Error.NotFound("Auth.InvalidToken", "Invalid or expired reset token"));
-        //
-        // var resetResult = user.ResetPassword(request.ResetToken, request.NewPassword);
-        // if (resetResult.IsFailure)
-        //     return resetResult;
-        //
-        // await _userRepository.UpdateAsync(user, cancellationToken);
-        //
-        // return Result.Success();
+        await _userRepository.UpdateAsync(user, cancellationToken);
+
+        _logger.LogInformation("Password successfully reset for user {UserId}", user.Id);
+
+        return Result.Success();
     }
 }

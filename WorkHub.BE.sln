@@ -142,7 +142,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{D51A0705-0
 		docs\architecture-decision-guide.md = docs\architecture-decision-guide.md
 		docs\architecture_decisions.md = docs\architecture_decisions.md
 		docs\ARCHITECTURE_OVERVIEW.md = docs\ARCHITECTURE_OVERVIEW.md
-		docs\backend-feature-analysis.md = docs\backend-feature-analysis.md
 		docs\business_logic_project.md = docs\business_logic_project.md
 		docs\CHANGELOG.md = docs\CHANGELOG.md
 		docs\company_management_project_architecture.md = docs\company_management_project_architecture.md
@@ -151,12 +150,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{D51A0705-0
 		docs\DATABASE_OPTIMIZATION_GUIDE.md = docs\DATABASE_OPTIMIZATION_GUIDE.md
 		docs\DEVELOPMENT_GUIDELINES.md = docs\DEVELOPMENT_GUIDELINES.md
 		docs\GETTING_STARTED.md = docs\GETTING_STARTED.md
-		docs\IMPROVEMENT_SUGGESTIONS.md = docs\IMPROVEMENT_SUGGESTIONS.md
 		docs\PROJECT_STRUCTURE.md = docs\PROJECT_STRUCTURE.md
 		docs\README.md = docs\README.md
-		docs\TESTING_STRATEGY.md = docs\TESTING_STRATEGY.md
 		docs\TROUBLESHOOTING.md = docs\TROUBLESHOOTING.md
-		docs\workhub-backend_analysis.md = docs\workhub-backend_analysis.md
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{26F3DB70-D794-4F2F-8FEF-0EADDAE71FD6}"

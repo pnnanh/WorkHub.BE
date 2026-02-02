@@ -62,4 +62,25 @@ public sealed class UsersReadStore : IUsersReadStore
             pageSize,
             totalCount);
     }
+
+    public async Task<Dictionary<Guid, string>> GetUserNamesByIdsAsync(
+        IEnumerable<Guid> userIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (!userIds.Any())
+            return new Dictionary<Guid, string>();
+
+        var userIdList = userIds.Distinct().ToList();
+
+        var users = await _context.Users
+            .Where(u => userIdList.Contains(u.Id.Value))
+            .Select(u => new
+            {
+                u.Id.Value,
+                FullName = u.FirstName + " " + u.LastName
+            })
+            .ToDictionaryAsync(u => u.Value, u => u.FullName, cancellationToken);
+
+        return users;
+    }
 }

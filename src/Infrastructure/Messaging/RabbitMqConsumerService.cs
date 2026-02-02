@@ -1,0 +1,270 @@
+using BuildingBlocks.Messaging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using RabbitMQ.Client;
+using RabbitMQ.Client.Events;
+using System.Text;
+using System.Text.Json;
+
+namespace Infrastructure.Messaging;
+
+/// <summary>
+/// Generic RabbitMQ consumer background service that processes messages of type TMessage.
+/// Implements retry logic, dead-letter handling, and proper acknowledgment.
+/// </summary>
+/// <typeparam name="TMessage">The type of message to consume</typeparam>
+public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
+    where TMessage : class
+{
+    private readonly IConnection _connection;
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<RabbitMqConsumerService<TMessage>> _logger;
+    private readonly RabbitMqOptions _options;
+    private readonly string _queueName;
+    private readonly string _routingKey;
+    private IChannel? _channel;
+
+    public RabbitMqConsumerService(
+        IConnection connection,
+        IServiceScopeFactory scopeFactory,
+        IOptions<RabbitMqOptions> options,
+        ILogger<RabbitMqConsumerService<TMessage>> logger)
+    {
+        _connection = connection ?? throw new ArgumentNullException(nameof(connection));
+        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+        _routingKey = GetRoutingKey();
+        _queueName = $"workhub.{_routingKey}";
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        _logger.LogInformation(
+            "Starting RabbitMQ consumer for {MessageType} on queue {QueueName}",
+            typeof(TMessage).Name, _queueName);
+
+        try
+        {
+            await InitializeChannelAsync(stoppingToken);
+            await StartConsumingAsync(stoppingToken);
+
+            // Keep running until cancellation
+            await Task.Delay(Timeout.Infinite, stoppingToken);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("RabbitMQ consumer for {MessageType} is stopping", typeof(TMessage).Name);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Fatal error in RabbitMQ consumer for {MessageType}", typeof(TMessage).Name);
+            throw new InvalidOperationException(
+                $"RabbitMQ consumer failed for message type '{typeof(TMessage).Name}'.",
+                ex);
+        }
+    }
+
+    private async Task InitializeChannelAsync(CancellationToken cancellationToken)
+    {
+        _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
+
+        // Set prefetch count for fair dispatch
+        await _channel.BasicQosAsync(
+            prefetchSize: 0,
+            prefetchCount: _options.PrefetchCount,
+            global: false,
+            cancellationToken: cancellationToken);
+
+        // Declare dead-letter exchange
+        var dlxExchange = $"{_options.EventsExchange}.dlx";
+        await _channel.ExchangeDeclareAsync(
+            exchange: dlxExchange,
+            type: ExchangeType.Topic,
+            durable: true,
+            autoDelete: false,
+            cancellationToken: cancellationToken);
+
+        // Declare dead-letter queue
+        var dlqName = $"{_queueName}.dlq";
+        await _channel.QueueDeclareAsync(
+            queue: dlqName,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            cancellationToken: cancellationToken);
+
+        await _channel.QueueBindAsync(
+            queue: dlqName,
+            exchange: dlxExchange,
+            routingKey: _routingKey,
+            cancellationToken: cancellationToken);
+
+        // Declare main queue with dead-letter configuration
+        var queueArgs = new Dictionary<string, object?>
+        {
+            ["x-dead-letter-exchange"] = dlxExchange,
+            ["x-dead-letter-routing-key"] = _routingKey
+        };
+
+        await _channel.QueueDeclareAsync(
+            queue: _queueName,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: queueArgs,
+            cancellationToken: cancellationToken);
+
+        // Bind to events exchange
+        await _channel.QueueBindAsync(
+            queue: _queueName,
+            exchange: _options.EventsExchange,
+            routingKey: _routingKey,
+            cancellationToken: cancellationToken);
+
+        _logger.LogDebug(
+            "Initialized channel for {MessageType}: Queue={QueueName}, RoutingKey={RoutingKey}",
+            typeof(TMessage).Name, _queueName, _routingKey);
+    }
+
+    private async Task StartConsumingAsync(CancellationToken cancellationToken)
+    {
+        if (_channel == null)
+            throw new InvalidOperationException("Channel not initialized");
+
+        var consumer = new AsyncEventingBasicConsumer(_channel);
+
+        consumer.ReceivedAsync += async (sender, ea) =>
+        {
+            var messageId = ea.BasicProperties?.MessageId ?? Guid.NewGuid().ToString();
+            var retryCount = GetRetryCount(ea.BasicProperties);
+
+            using var scope = _logger.BeginScope(new Dictionary<string, object>
+            {
+                ["MessageId"] = messageId,
+                ["MessageType"] = typeof(TMessage).Name,
+                ["RetryCount"] = retryCount
+            });
+
+            try
+            {
+                await ProcessMessageAsync(ea, cancellationToken);
+                await _channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken);
+
+                _logger.LogDebug("Successfully processed message {MessageId}", messageId);
+            }
+            catch (Exception ex)
+            {
+                await HandleFailureAsync(ea, ex, retryCount, cancellationToken);
+            }
+        };
+
+        await _channel.BasicConsumeAsync(
+            queue: _queueName,
+            autoAck: false,
+            consumer: consumer,
+            cancellationToken: cancellationToken);
+
+        _logger.LogInformation("Started consuming messages from queue {QueueName}", _queueName);
+    }
+
+    private async Task ProcessMessageAsync(BasicDeliverEventArgs ea, CancellationToken cancellationToken)
+    {
+        var body = ea.Body.ToArray();
+        var json = Encoding.UTF8.GetString(body);
+
+        var message = JsonSerializer.Deserialize<TMessage>(json, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        if (message == null)
+        {
+            throw new InvalidOperationException($"Failed to deserialize message to {typeof(TMessage).Name}");
+        }
+
+        using var scope = _scopeFactory.CreateScope();
+        var handler = scope.ServiceProvider.GetService<IMessageConsumer<TMessage>>();
+
+        if (handler == null)
+        {
+            _logger.LogWarning(
+                "No handler registered for message type {MessageType}",
+                typeof(TMessage).Name);
+            return;
+        }
+
+        await handler.HandleAsync(message, cancellationToken);
+    }
+
+    private async Task HandleFailureAsync(
+        BasicDeliverEventArgs ea,
+        Exception exception,
+        int retryCount,
+        CancellationToken cancellationToken)
+    {
+        var messageId = ea.BasicProperties?.MessageId ?? "unknown";
+
+        if (retryCount >= _options.MaxRetryAttempts)
+        {
+            _logger.LogError(
+                exception,
+                "Message {MessageId} exceeded max retry attempts ({MaxRetries}). Moving to DLQ.",
+                messageId, _options.MaxRetryAttempts);
+
+            // Reject without requeue - will go to DLQ
+            await _channel!.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false, cancellationToken);
+        }
+        else
+        {
+            _logger.LogWarning(
+                exception,
+                "Error processing message {MessageId}. Retry {RetryCount}/{MaxRetries}. Requeueing with delay.",
+                messageId, retryCount + 1, _options.MaxRetryAttempts);
+
+            // For simple retry, requeue the message
+            // In production, consider using a delay exchange plugin or scheduling
+            await Task.Delay(_options.RetryDelay, cancellationToken);
+            await _channel!.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true, cancellationToken);
+        }
+    }
+
+    private static int GetRetryCount(IReadOnlyBasicProperties? properties)
+    {
+        if (properties?.Headers == null)
+            return 0;
+
+        if (properties.Headers.TryGetValue("x-retry-count", out var value) && value is int count)
+            return count;
+
+        // Check for x-death header (standard RabbitMQ dead-letter header)
+        if (properties.Headers.TryGetValue("x-death", out var death) && death is List<object> deathList)
+            return deathList.Count;
+
+        return 0;
+    }
+
+    private static string GetRoutingKey()
+    {
+        var typeName = typeof(TMessage).Name;
+        // Convert PascalCase to kebab-case style routing key
+        return string.Concat(typeName.Select((c, i) =>
+            i > 0 && char.IsUpper(c) ? $".{char.ToLower(c)}" : char.ToLower(c).ToString()));
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Stopping RabbitMQ consumer for {MessageType}", typeof(TMessage).Name);
+
+        if (_channel != null)
+        {
+            await _channel.CloseAsync(cancellationToken);
+            _channel.Dispose();
+        }
+
+        await base.StopAsync(cancellationToken);
+    }
+}

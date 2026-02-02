@@ -258,6 +258,7 @@ CREATE TABLE outbox.ProcessedMessages (
 );
 ```
 
+
 ---
 
 ## ? Background Services
@@ -269,8 +270,9 @@ The `WorkHub.OutboxWorker` project contains background services for various task
 | Service | Purpose | Schedule |
 |---------|---------|----------|
 | `OutboxBackgroundService` | Process domain events | Every 5 seconds |
+| `ScheduledJobBackgroundService` | Process scheduled jobs | Every 30 seconds |
 | `CleanupBackgroundService` | Clean old data | Every hour |
-| `ReminderBackgroundService` | Send reminders | Every minute |
+| `ReminderBackgroundService` | Send reminders (legacy) | Every minute |
 
 ### CleanupBackgroundService
 
@@ -308,6 +310,626 @@ public sealed class ReminderBackgroundService : BackgroundService
 
 ---
 
+## ?? Scheduled Jobs Pattern
+
+The Scheduled Jobs pattern provides runtime job scheduling, following the same architecture as the Outbox pattern. This allows scheduling jobs (like reminders) to run at specific times without external dependencies like Hangfire.
+
+### Architecture
+
+```
+???????????????????????????????????????????????????????????????????????????
+?                         SCHEDULING FLOW                                  ?
+???????????????????????????????????????????????????????????????????????????
+?                                                                         ?
+?   ????????????     ??????????????????????     ???????????????????????? ?
+?   ?  WebApi  ??????? IJobSchedulingService???????   ScheduledJobs    ? ?
+?   ? Schedule ?     ?  ScheduleAsync()   ?     ?      Table          ? ?
+?   ?   Job    ?     ??????????????????????     ???????????????????????? ?
+?   ????????????                                                         ?
+?                                                                         ?
+???????????????????????????????????????????????????????????????????????????
+
+???????????????????????????????????????????????????????????????????????????
+?               PROCESSING FLOW (Worker Service)                          ?
+???????????????????????????????????????????????????????????????????????????
+?                                                                         ?
+?   ???????????????????????????????                                      ?
+?   ? ScheduledJobBackgroundService? (runs every 30 seconds)             ?
+?   ???????????????????????????????                                      ?
+?               ?                                                         ?
+?   ???????????????????????????????     ???????????????????????????????? ?
+?   ?  ScheduledJobProcessor     ???????  Get due jobs (ScheduledAt   ? ?
+?   ???????????????????????????????     ?  <= DateTime.UtcNow)         ? ?
+?               ?                        ???????????????????????????????? ?
+?   ???????????????????????????????                                      ?
+?   ? For each job:               ?                                      ?
+?   ? 1. Find handler by JobType  ??????? IScheduledJobHandler          ?
+?   ? 2. Execute handler          ?                                      ?
+?   ? 3. Mark as completed/failed ?                                      ?
+?   ? 4. Retry with backoff       ?                                      ?
+?   ???????????????????????????????                                      ?
+?                                                                         ?
+???????????????????????????????????????????????????????????????????????????
+```
+
+### Key Components
+
+#### 1. ScheduledJob Entity
+
+```csharp
+// Location: src/BuildingBlocks/ScheduledJobs/ScheduledJob.cs
+public sealed class ScheduledJob
+{
+    public Guid Id { get; private set; }
+    public string JobType { get; set; }           // e.g., "task.reminder"
+    public string Payload { get; set; }            // JSON serialized data
+    public DateTime ScheduledAt { get; set; }      // When to execute
+    public DateTime CreatedAt { get; private set; }
+    public DateTime? CompletedAt { get; set; }
+    public ScheduledJobStatus Status { get; set; }
+    public int RetryCount { get; set; }
+    public int MaxRetries { get; set; } = 3;
+    public string? ErrorMessage { get; set; }
+    public int Priority { get; set; } = 100;       // Lower = higher priority
+    public Guid? EntityId { get; set; }            // Related entity (e.g., MeetingId)
+    public string? EntityType { get; set; }
+
+    public void MarkAsFailed(string errorMessage)
+    {
+        RetryCount++;
+        ErrorMessage = errorMessage;
+        
+        if (RetryCount >= MaxRetries)
+        {
+            Status = ScheduledJobStatus.Failed;
+        }
+        else
+        {
+            // Exponential backoff: 1min, 4min, 9min
+            Status = ScheduledJobStatus.Pending;
+            ScheduledAt = DateTime.UtcNow.AddMinutes(RetryCount * RetryCount);
+        }
+    }
+}
+```
+
+#### 2. Job Handler Interface
+
+```csharp
+// Location: src/BuildingBlocks/ScheduledJobs/IScheduledJobHandler.cs
+public interface IScheduledJobHandler
+{
+    string JobType { get; }
+    Task HandleAsync(ScheduledJob job, CancellationToken cancellationToken = default);
+}
+
+public static class JobTypes
+{
+    public const string TaskReminder = "task.reminder";
+    public const string MeetingReminder = "meeting.reminder";
+    public const string EmailNotification = "email.notification";
+}
+```
+
+#### 3. Job Scheduling Service (API Layer)
+
+```csharp
+// Location: src/Infrastructure/BackgroundJobs/JobSchedulingService.cs
+public interface IJobSchedulingService
+{
+    Task<Guid> ScheduleAsync<TPayload>(
+        string jobType,
+        TPayload payload,
+        DateTime scheduledAt,
+        int priority = 100,
+        Guid? entityId = null,
+        string? entityType = null,
+        CancellationToken ct = default) where TPayload : class;
+
+    Task<Guid> ScheduleAfterAsync<TPayload>(
+        string jobType,
+        TPayload payload,
+        TimeSpan delay,
+        ...) where TPayload : class;
+
+    Task CancelAsync(Guid jobId, CancellationToken ct = default);
+    Task CancelForEntityAsync(string entityType, Guid entityId, CancellationToken ct = default);
+}
+```
+
+#### 4. Scheduled Job Processor
+
+```csharp
+// Location: src/BuildingBlocks/ScheduledJobs/ScheduledJobProcessor.cs
+public sealed class ScheduledJobProcessor
+{
+    public async Task<int> ProcessAsync(int batchSize, CancellationToken ct)
+    {
+        var dueJobs = await _repository.GetDueJobsAsync(batchSize, ct);
+        var handlers = _serviceProvider.GetServices<IScheduledJobHandler>()
+            .ToDictionary(h => h.JobType);
+
+        foreach (var job in dueJobs)
+        {
+            job.MarkAsProcessing();
+            await _repository.UpdateAsync(job, ct);
+
+            if (!handlers.TryGetValue(job.JobType, out var handler))
+            {
+                job.MarkAsFailed($"No handler for: {job.JobType}");
+                continue;
+            }
+
+            try
+            {
+                await handler.HandleAsync(job, ct);
+                job.MarkAsCompleted();
+            }
+            catch (Exception ex)
+            {
+                job.MarkAsFailed(ex.Message);
+            }
+
+            await _repository.UpdateAsync(job, ct);
+        }
+        return dueJobs.Count;
+    }
+}
+```
+
+#### 5. Example Handler
+
+```csharp
+// Location: src/WorkHub.OutboxWorker/Handlers/MeetingReminderHandler.cs
+public sealed class MeetingReminderHandler : IScheduledJobHandler
+{
+    public string JobType => JobTypes.MeetingReminder;
+
+    public async Task HandleAsync(ScheduledJob job, CancellationToken ct)
+    {
+        var payload = JsonSerializer.Deserialize<MeetingReminderPayload>(job.Payload);
+        
+        var emailMessage = new EmailMessage
+        {
+            To = payload.UserEmail,
+            Subject = $"Reminder: '{payload.MeetingTitle}' starts soon",
+            Body = BuildEmailBody(payload),
+            IsHtml = true
+        };
+
+        await _emailService.SendEmailAsync(emailMessage, ct);
+    }
+}
+```
+
+### Usage Example
+
+```csharp
+// In MeetingService when creating a meeting
+public async Task CreateMeetingAsync(Meeting meeting)
+{
+    await _dbContext.Meetings.AddAsync(meeting);
+    await _dbContext.SaveChangesAsync();
+
+    // Schedule reminder 15 minutes before meeting
+    await _jobScheduler.ScheduleAsync(
+        JobTypes.MeetingReminder,
+        new MeetingReminderPayload(
+            meeting.Id,
+            meeting.OrganizerId,
+            meeting.OrganizerEmail,
+            meeting.Title,
+            meeting.StartTime,
+            meeting.Location,
+            meeting.MeetingUrl),
+        meeting.StartTime.AddMinutes(-15),
+        priority: 50,
+        entityId: meeting.Id,
+        entityType: "Meeting");
+}
+
+// When meeting is cancelled, cancel the reminder
+public async Task CancelMeetingAsync(Guid meetingId)
+{
+    await _jobScheduler.CancelForEntityAsync("Meeting", meetingId);
+    // ... cancel meeting logic
+}
+```
+
+### Configuration
+
+
+```json
+// appsettings.json
+{
+  "ScheduledJobs": {
+    "ProcessingIntervalSeconds": 30,
+    "BatchSize": 50,
+    "CleanupRetentionDays": 7,
+    "DefaultMaxRetries": 3
+  }
+}
+```
+
+### Comparison: Outbox vs Scheduled Jobs
+
+| Aspect | Outbox Pattern | Scheduled Jobs |
+|--------|---------------|----------------|
+| **Purpose** | Reliable event publishing | Delayed/scheduled execution |
+| **Trigger** | After domain event raised | At specific DateTime |
+| **Processing** | ASAP after creation | At ScheduledAt time |
+| **Use Cases** | Notifications, cross-module events | Reminders, scheduled reports |
+
+---
+
+## ?? Distributed Rate Limiting
+
+Redis-backed distributed rate limiting for API protection across multiple instances.
+
+### Implementation
+
+```csharp
+// Location: src/Infrastructure/RateLimiting/IDistributedRateLimiter.cs
+public interface IDistributedRateLimiter
+{
+    Task<RateLimitResult> CheckRateLimitAsync(
+        string key, 
+        int maxRequests, 
+        TimeSpan window,
+        CancellationToken cancellationToken = default);
+}
+
+public record RateLimitResult(bool IsAllowed, int CurrentCount, int Limit);
+```
+
+### Redis Rate Limiter (Sliding Window)
+
+```csharp
+// Location: src/Infrastructure/RateLimiting/RedisRateLimiter.cs
+public sealed class RedisRateLimiter : IDistributedRateLimiter
+{
+    public async Task<RateLimitResult> CheckRateLimitAsync(
+        string key, int maxRequests, TimeSpan window, CancellationToken ct)
+    {
+        var db = _redis.GetDatabase();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var windowStart = now - (long)window.TotalSeconds;
+        
+        // Lua script for atomic sliding window operation
+        var script = @"
+            redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+            local count = redis.call('ZCARD', KEYS[1])
+            if count < tonumber(ARGV[2]) then
+                redis.call('ZADD', KEYS[1], ARGV[3], ARGV[3])
+                redis.call('EXPIRE', KEYS[1], ARGV[4])
+                return {1, count + 1, tonumber(ARGV[2])}
+            else
+                return {0, count, tonumber(ARGV[2])}
+            end
+        ";
+
+        var result = await db.ScriptEvaluateAsync(script, ...);
+        return new RateLimitResult(
+            IsAllowed: (int)result[0] == 1,
+            CurrentCount: (int)result[1],
+            Limit: (int)result[2]);
+    }
+}
+```
+
+### Rate Limiting Middleware
+
+```csharp
+// Location: src/WebApi/Middlewares/RateLimitingMiddleware.cs
+public class RateLimitingMiddleware
+{
+    public async Task InvokeAsync(HttpContext context)
+    {
+        var key = GetRateLimitKey(context); // IP or UserId
+        var limit = GetLimitForEndpoint(context.Request.Path);
+        
+        var result = await _rateLimiter.CheckRateLimitAsync(
+            key, limit.MaxRequests, limit.Window);
+
+        context.Response.Headers["X-RateLimit-Limit"] = result.Limit.ToString();
+        context.Response.Headers["X-RateLimit-Remaining"] = 
+            Math.Max(0, result.Limit - result.CurrentCount).ToString();
+
+        if (!result.IsAllowed)
+        {
+            context.Response.StatusCode = 429; // Too Many Requests
+            return;
+        }
+
+        await _next(context);
+    }
+}
+```
+
+### Configuration
+
+```json
+{
+  "RateLimiting": {
+    "EnableDistributed": true,
+    "DefaultRequestsPerMinute": 100,
+    "AuthRequestsPerMinute": 10,
+    "FileUploadRequestsPerMinute": 20,
+    "EnablePerUserLimiting": true,
+    "EnablePerIpLimiting": true,
+    "WhitelistedIps": []
+  }
+}
+```
+
+---
+
+## ?? RabbitMQ Messaging
+
+Async messaging infrastructure for decoupled, scalable event processing.
+
+### Message Bus Interface
+
+```csharp
+// Location: src/BuildingBlocks/Messaging/IMessageBus.cs
+public interface IMessageBus
+{
+    Task PublishAsync<T>(T message, CancellationToken ct = default) where T : class;
+    Task PublishAsync<T>(T message, string routingKey, CancellationToken ct = default) where T : class;
+}
+
+// Location: src/BuildingBlocks/Messaging/IMessageConsumer.cs
+public interface IMessageConsumer<TMessage> where TMessage : class
+{
+    Task HandleAsync(TMessage message, CancellationToken ct = default);
+}
+```
+
+### RabbitMQ Message Bus
+
+```csharp
+// Location: src/Infrastructure/Messaging/RabbitMqMessageBus.cs
+public sealed class RabbitMqMessageBus : IMessageBus
+{
+    private const string ExchangeName = "workhub.events";
+
+    public async Task PublishAsync<T>(T message, string routingKey, CancellationToken ct)
+    {
+        var json = JsonSerializer.Serialize(message);
+        var body = Encoding.UTF8.GetBytes(json);
+
+        var properties = new BasicProperties
+        {
+            DeliveryMode = DeliveryModes.Persistent,
+            ContentType = "application/json",
+            MessageId = Guid.NewGuid().ToString()
+        };
+
+        await _channel.BasicPublishAsync(
+            exchange: ExchangeName,
+            routingKey: routingKey,
+            basicProperties: properties,
+            body: body,
+            cancellationToken: ct);
+    }
+}
+```
+
+### Consumer Service
+
+```csharp
+// Location: src/Infrastructure/Messaging/RabbitMqConsumerService.cs
+public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await _channel.QueueDeclareAsync(_queueName, durable: true, ...);
+        await _channel.QueueBindAsync(_queueName, "workhub.events", typeof(TMessage).Name);
+
+        var consumer = new AsyncEventingBasicConsumer(_channel);
+        consumer.ReceivedAsync += async (model, ea) =>
+        {
+            var message = JsonSerializer.Deserialize<TMessage>(ea.Body.ToArray());
+            
+            using var scope = _scopeFactory.CreateScope();
+            var handler = scope.ServiceProvider.GetRequiredService<IMessageConsumer<TMessage>>();
+            
+            await handler.HandleAsync(message, stoppingToken);
+            await _channel.BasicAckAsync(ea.DeliveryTag, false, stoppingToken);
+        };
+
+        await _channel.BasicConsumeAsync(_queueName, autoAck: false, consumer: consumer);
+    }
+}
+```
+
+### Configuration
+
+```json
+{
+  "RabbitMQ": {
+    "HostName": "localhost",
+    "Port": 5672,
+    "UserName": "workhub",
+    "Password": "workhub_secret",
+    "VirtualHost": "/",
+    "EventsExchange": "workhub.events",
+    "PrefetchCount": 10
+  }
+}
+```
+
+---
+
+## ??? Read Replica Support
+
+Database read/write splitting for improved read scalability.
+
+### Connection Router
+
+```csharp
+// Location: src/Infrastructure/Persistence/ConnectionRouter.cs
+public interface IConnectionRouter
+{
+    string GetReadConnectionString();   // Routes to replica
+    string GetWriteConnectionString();  // Routes to primary
+    bool IsReadReplicaAvailable();
+}
+
+public sealed class ConnectionRouter : IConnectionRouter
+{
+    public string GetReadConnectionString()
+    {
+        if (!_options.EnableReadReplica || _readConnections.Count == 0)
+            return GetWriteConnectionString();
+
+        // Percentage-based routing for gradual rollout
+        if (_options.ReadReplicaPercentage < 100)
+        {
+            var roll = _random.Next(100);
+            if (roll >= _options.ReadReplicaPercentage)
+                return GetWriteConnectionString();
+        }
+
+        // Round-robin load balancing
+        return GetNextReplicaConnection();
+    }
+}
+```
+
+### Read-Only DbContext Base
+
+```csharp
+// Location: src/Infrastructure/Persistence/ReadWriteDbContextBase.cs
+public abstract class ReadOnlyDbContextBase : DbContext, IReadOnlyDbContext
+{
+    protected ReadOnlyDbContextBase(DbContextOptions options) : base(options)
+    {
+        ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+        ChangeTracker.AutoDetectChangesEnabled = false;
+    }
+
+    public virtual IQueryable<T> Query<T>() where T : class
+        => Set<T>().AsNoTracking();
+
+    public override Task<int> SaveChangesAsync(CancellationToken ct = default)
+        => throw new InvalidOperationException("Read-only context");
+}
+```
+
+### Configuration
+
+```json
+{
+  "Database": {
+    "PrimaryConnection": "Server=primary;Database=WorkHub;...",
+    "ReadReplicaConnection": "Server=replica;Database=WorkHub;...;ApplicationIntent=ReadOnly",
+    "EnableReadReplica": true,
+    "ReadReplicaPercentage": 100,
+    "MaxReplicationLagSeconds": 5
+  }
+}
+```
+
+---
+
+## ??? Tag-Based Cache Invalidation
+
+Efficiently invalidate related cache entries using tags.
+
+### Tagged Cache Service
+
+```csharp
+// Location: src/Infrastructure/Caching/ITaggedCacheService.cs
+public interface ITaggedCacheService
+{
+    Task<T?> GetAsync<T>(string key, CancellationToken ct = default);
+    
+    Task SetAsync<T>(
+        string key, 
+        T value, 
+        TimeSpan? expiration = null,
+        string[]? tags = null,
+        CancellationToken ct = default);
+    
+    Task InvalidateByTagAsync(string tag, CancellationToken ct = default);
+}
+```
+
+### Usage
+
+```csharp
+// Cache with tags
+await _taggedCache.SetAsync(
+    $"user:{userId}:profile",
+    userProfile,
+    TimeSpan.FromMinutes(30),
+    tags: new[] { CacheKeys.Tags.UserTag(userId), CacheKeys.Tags.OrganizationTag(orgId) });
+
+// Invalidate all entries for a user
+await _taggedCache.InvalidateByTagAsync(CacheKeys.Tags.UserTag(userId));
+```
+
+### Tag Key Conventions
+
+```csharp
+// Location: src/SharedKernel/Caching/CacheKeys.cs
+public static class Tags
+{
+    public static string UserTag(Guid userId) => $"tag:user:{userId}";
+    public static string OrganizationTag(Guid orgId) => $"tag:org:{orgId}";
+    public static string TeamTag(Guid teamId) => $"tag:team:{teamId}";
+    public static string TaskTag(Guid taskId) => $"tag:task:{taskId}";
+}
+```
+
+---
+
+## ?? Redis Session Store (Optional)
+
+Redis-backed session state for scenarios requiring server-side session storage.
+
+### Configuration
+
+```json
+{
+  "Session": {
+    "Enabled": false,
+    "IdleTimeoutMinutes": 20,
+    "CookieName": ".WorkHub.Session"
+  }
+}
+```
+
+### Program Registration
+
+```csharp
+// Location: src/WebApi/Program.cs
+var sessionSection = builder.Configuration.GetSection("Session");
+var sessionEnabled = sessionSection.GetValue<bool>("Enabled");
+if (sessionEnabled)
+{
+    builder.Services.AddSession(options =>
+    {
+        options.IdleTimeout = TimeSpan.FromMinutes(sessionSection.GetValue<int>("IdleTimeoutMinutes", 20));
+        options.Cookie.HttpOnly = true;
+        options.Cookie.IsEssential = true;
+        options.Cookie.Name = sessionSection.GetValue<string>("CookieName") ?? ".WorkHub.Session";
+    });
+}
+```
+
+### Middleware
+
+```csharp
+if (sessionEnabled)
+{
+    app.UseSession();
+}
+```
+
+---
+
 ## ?? Caching
 
 Redis-based distributed caching for improved performance.
@@ -324,6 +946,8 @@ public interface ICacheService
     Task RemoveByPrefixAsync(string prefix, CancellationToken ct = default);
 }
 ```
+
+
 
 ### Cached Query Pattern
 
@@ -639,4 +1263,22 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 
 ---
 
-*Last Updated: 2025*
+## ?? Feature Implementation Status
+
+| Feature | Status | Location |
+|---------|--------|----------|
+| **Outbox Pattern** | ? Implemented | `BuildingBlocks/Outbox/` |
+| **Scheduled Jobs** | ? Implemented | `BuildingBlocks/ScheduledJobs/` |
+| **Redis Session Store** | ? Implemented (Optional) | `WebApi/Program.cs` |
+| **Elasticsearch Search** | ? Implemented (Optional) | `Infrastructure/Search/` |
+| **Distributed Rate Limiting** | ? Implemented | `Infrastructure/RateLimiting/` |
+| **RabbitMQ Messaging** | ? Implemented | `Infrastructure/Messaging/` |
+| **SignalR Redis Backplane** | ? Implemented | `WebApi/Program.cs` |
+| **Tag-Based Caching** | ? Implemented | `Infrastructure/Caching/` |
+| **Read Replica Support** | ? Implemented | `Infrastructure/Persistence/` |
+| **Idempotency Store** | ? Implemented | `BuildingBlocks/Idempotency/` |
+| **Cache Invalidation** | ? Implemented | `Infrastructure/Caching/` |
+
+---
+
+*Last Updated: January 2025*

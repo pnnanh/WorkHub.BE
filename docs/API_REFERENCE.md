@@ -106,6 +106,37 @@ Content-Type: application/json
 
 ---
 
+## ?? System & Observability
+
+### Health Checks
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/health` | Aggregated health status | No |
+| GET | `/health/live` | Liveness probe | No |
+| GET | `/health/ready` | Readiness probe | No |
+
+**Example:**
+```http
+GET /health
+```
+
+### Metrics
+
+Base path: `/api/v1/metrics`
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/` | Metrics summary | Yes |
+
+**Example:**
+```http
+GET /api/v1/metrics
+Authorization: Bearer {accessToken}
+```
+
+---
+
 ## ?? Users Module
 
 Base path: `/api/v1/users`
