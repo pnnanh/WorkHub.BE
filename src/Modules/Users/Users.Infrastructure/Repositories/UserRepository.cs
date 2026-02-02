@@ -26,6 +26,19 @@ public sealed class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Email.Value == email, cancellationToken);
     }
 
+    public async Task<User?> GetByResetTokenAsync(string resetToken, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(resetToken))
+            return null;
+
+        return await _context.Users
+            .FirstOrDefaultAsync(u => 
+                u.ResetToken == resetToken && 
+                u.ResetTokenExpiresAt.HasValue && 
+                u.ResetTokenExpiresAt > DateTime.UtcNow, 
+                cancellationToken);
+    }
+
     public async Task<bool> ExistsAsync(string email, CancellationToken cancellationToken = default)
     {
         return await _context.Users
@@ -44,3 +57,4 @@ public sealed class UserRepository : IUserRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 }
+

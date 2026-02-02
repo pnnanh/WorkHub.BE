@@ -19,6 +19,7 @@ This documentation helps new team members understand the project.
 ### Reference Guides
 
 - [Configuration Reference](./CONFIGURATION_REFERENCE.md)
+- [Performance Testing](./PERFORMANCE_TESTING.md)
 - [Testing Strategy](./TESTING_STRATEGY.md)
 - [Troubleshooting](./TROUBLESHOOTING.md)
 - [Improvement Suggestions](./IMPROVEMENT_SUGGESTIONS.md)

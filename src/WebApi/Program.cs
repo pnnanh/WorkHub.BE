@@ -157,7 +157,8 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 // Health Checks with custom checks
 builder.Services.AddHealthChecks()
     .AddCheck<WebApi.HealthChecks.OutboxHealthCheck>("outbox", tags: new[] { "ready" })
-    .AddCheck<WebApi.HealthChecks.CacheHealthCheck>("cache", tags: new[] { "ready" });
+    .AddCheck<WebApi.HealthChecks.CacheHealthCheck>("cache", tags: new[] { "ready" })
+    .AddCheck<WebApi.HealthChecks.RateLimitHealthCheck>("ratelimit", tags: new[] { "ready" });
 
 builder.Services.AddDbContextFactory<OutboxDbContext>(options =>
 {
@@ -183,6 +184,7 @@ builder.Services.AddDbContext<OutboxDbContext>(options =>
 // Register DbContext as OutboxDbContext (for IdempotencyStore and other services)
 builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<OutboxDbContext>());
 
+
 // Register OutboxInterceptor (used by all module DbContexts)
 builder.Services.AddSingleton<OutboxInterceptor>();
 
@@ -202,17 +204,56 @@ if (!string.IsNullOrEmpty(redisConnection))
         var configuration = StackExchange.Redis.ConfigurationOptions.Parse(redisConnection);
         return StackExchange.Redis.ConnectionMultiplexer.Connect(configuration);
     });
+
+    // P0: Add Distributed Rate Limiting with Redis
+    builder.Services.AddDistributedRateLimiting(builder.Configuration);
+
+
+    // P0: Add SignalR with Redis Backplane for horizontal scaling
+    builder.Services.AddSignalR()
+        .AddStackExchangeRedis(redisConnection, options =>
+        {
+            options.Configuration.ChannelPrefix = StackExchange.Redis.RedisChannel.Literal("WorkHub");
+        });
 }
 else
 {
     // Fallback to in-memory cache if Redis is not configured
     builder.Services.AddDistributedMemoryCache();
+    builder.Services.AddSignalR(); // SignalR without Redis backplane
     builder.Logging.AddConsole().SetMinimumLevel(LogLevel.Warning);
     builder.Logging.AddDebug();
 }
 
+// Configure rate limiting options
+builder.Services.Configure<Infrastructure.RateLimiting.DistributedRateLimitOptions>(
+    builder.Configuration.GetSection("RateLimiting"));
+
+// P3: Optional Redis-backed session store
+var sessionSection = builder.Configuration.GetSection("Session");
+var sessionEnabled = sessionSection.GetValue<bool>("Enabled");
+if (sessionEnabled)
+{
+    builder.Services.AddSession(options =>
+    {
+        options.IdleTimeout = TimeSpan.FromMinutes(sessionSection.GetValue<int>("IdleTimeoutMinutes", 20));
+        options.Cookie.HttpOnly = true;
+        options.Cookie.IsEssential = true;
+        options.Cookie.Name = sessionSection.GetValue<string>("CookieName") ?? ".WorkHub.Session";
+    });
+}
+
+// P2: Add read replica support
+builder.Services.AddReadReplicaSupport(builder.Configuration);
+
+// P3: Add Elasticsearch search services (with fallback)
+builder.Services.AddSearchServices(builder.Configuration);
+
 // Infrastructure Services (includes CurrentUserService, caching, email, etc.)
 builder.Services.AddInfrastructureServices();
+
+// Scheduled job scheduling service (used by API/Application layers)
+builder.Services.AddScheduledJobScheduling();
 
 // Module Registration
 builder.Services.AddAuthModule(builder.Configuration);
@@ -230,6 +271,10 @@ builder.Services.AddAuditLogModule(builder.Configuration);
 var app = builder.Build();
 
 // Configure the HTTP request pipeline
+
+
+
+
 
 // Security Headers - add early in pipeline
 app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -253,14 +298,20 @@ app.UseCors();
 
 app.UseCorrelationId();
 
+if (sessionEnabled)
+{
+    app.UseSession();
+}
+
+
+
 // Metrics collection
 app.UseMiddleware<MetricsMiddleware>();
 
-// Rate Limiting - before authentication
-app.UseMiddleware<RateLimitingMiddleware>(new RateLimitOptions
-{
-    DefaultLimit = new RateLimit { MaxRequests = 100, WindowSeconds = 60 }
-});
+// Rate Limiting - using distributed Redis-backed rate limiting
+app.UseMiddleware<RateLimitingMiddleware>();
+
+
 
 app.UseAuthentication();
 
@@ -311,4 +362,4 @@ app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.Health
 app.MapChatHub();
 app.MapNotificationHub();
 
-app.Run();
+await app.RunAsync();

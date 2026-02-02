@@ -131,6 +131,12 @@ public class User : AggregateRoot<UserId>
         ResetTokenExpiresAt = DateTime.UtcNow.AddHours(1);
         UpdatedAt = DateTime.UtcNow;
 
+        RaiseDomainEvent(new PasswordResetTokenGeneratedDomainEvent(
+            Id.Value,
+            Email.Value,
+            token,
+            ResetTokenExpiresAt.Value));
+
         return Result<string>.Success(token);
     }
 
@@ -152,7 +158,10 @@ public class User : AggregateRoot<UserId>
         PasswordHash = hashResult.Value;
         ResetToken = null;
         ResetTokenExpiresAt = null;
-        UpdatedAt = DateTime.UtcNow;
+        var resetAt = DateTime.UtcNow;
+        UpdatedAt = resetAt;
+
+        RaiseDomainEvent(new PasswordResetCompletedDomainEvent(Id.Value, Email.Value, resetAt));
 
         return Result.Success();
     }

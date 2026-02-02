@@ -11,11 +11,16 @@ Complete reference for all configuration options in WorkHub Backend.
 3. [JWT Authentication](#jwt-authentication)
 4. [Redis Cache](#redis-cache)
 5. [Outbox Settings](#outbox-settings)
-6. [Email Settings](#email-settings)
-7. [Logging (Serilog)](#logging-serilog)
-8. [CORS Settings](#cors-settings)
-9. [Kestrel Server](#kestrel-server)
-10. [Environment Variables](#environment-variables)
+6. [Scheduled Jobs](#scheduled-jobs)
+7. [Session Store](#session-store)
+8. [Elasticsearch](#elasticsearch)
+9. [Rate Limiting](#rate-limiting)
+10. [RabbitMQ](#rabbitmq)
+11. [Email Settings](#email-settings)
+12. [Logging (Serilog)](#logging-serilog)
+13. [CORS Settings](#cors-settings)
+14. [Kestrel Server](#kestrel-server)
+15. [Environment Variables](#environment-variables)
 
 ---
 

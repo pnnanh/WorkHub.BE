@@ -306,7 +306,7 @@ ORDER BY ips.avg_fragmentation_in_percent DESC;
 
 ---
 
-## 8. PERFORMANCE TARGETS
+## 9. PERFORMANCE TARGETS
 
 | Metric | Target | Current | Status |
 |--------|--------|---------|--------|
@@ -318,7 +318,7 @@ ORDER BY ips.avg_fragmentation_in_percent DESC;
 
 ---
 
-## 9. TROUBLESHOOTING
+## 10. TROUBLESHOOTING
 
 ### Slow Query Checklist
 1. ? Check execution plan
@@ -337,7 +337,7 @@ ORDER BY ips.avg_fragmentation_in_percent DESC;
 
 ---
 
-## 10. IMPLEMENTATION CHECKLIST
+## 11. IMPLEMENTATION CHECKLIST
 
 Phase 13 Tasks:
 - [x] Create index script (30 indexes)
