@@ -44,6 +44,26 @@ builder.WebHost.ConfigureKestrel(options =>
 builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));
 
+// Add Response Compression
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+    options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+    options.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes.Concat(
+        new[] { "application/json", "application/graphql-response+json" });
+});
+
+builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = System.IO.Compression.CompressionLevel.Fastest;
+});
+
+builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProviderOptions>(options =>
+{
+    options.Level = System.IO.Compression.CompressionLevel.SmallestSize;
+});
+
 // Add services to the container with filters
 builder.Services.AddControllers(options =>
 {
@@ -155,12 +175,6 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 // Register OutboxDbContext with factory (required by OutboxInterceptor)
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("DefaultConnection not configured");
-
-// Health Checks with custom checks
-builder.Services.AddHealthChecks()
-    .AddCheck<WebApi.HealthChecks.OutboxHealthCheck>("outbox", tags: new[] { "ready" })
-    .AddCheck<WebApi.HealthChecks.CacheHealthCheck>("cache", tags: new[] { "ready" })
-    .AddCheck<WebApi.HealthChecks.RateLimitHealthCheck>("ratelimit", tags: new[] { "ready" });
 
 builder.Services.AddDbContextFactory<OutboxDbContext>(options =>
 {
@@ -288,6 +302,8 @@ builder.Services
     .AddType<WebApi.GraphQL.Types.UserType>()
     // Team Types
     .AddType<WebApi.GraphQL.Types.TeamType>()
+    // Organization Types
+    .AddType<WebApi.GraphQL.Types.OrganizationType>()
     // Meeting Types
     .AddType<WebApi.GraphQL.Types.MeetingType>()
     .AddType<WebApi.GraphQL.Types.MeetingAttendeeType>()
@@ -297,6 +313,8 @@ builder.Services
     .AddDataLoader<WebApi.GraphQL.DataLoaders.UsersDataLoader>()
     .AddDataLoader<WebApi.GraphQL.DataLoaders.TeamsDataLoader>()
     .AddDataLoader<WebApi.GraphQL.DataLoaders.MeetingsDataLoader>()
+    .AddDataLoader<WebApi.GraphQL.DataLoaders.TasksDataLoader>()
+    .AddDataLoader<WebApi.GraphQL.DataLoaders.OrganizationsDataLoader>()
     // Features
     .AddFiltering()
     .AddSorting()

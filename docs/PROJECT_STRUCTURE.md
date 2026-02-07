@@ -1,9 +1,9 @@
 ﻿# WorkHub Backend - Project Structure & Architecture Documentation
 
-> **Version:** 2.0  
-> **Last Updated:** January 2025  
+> **Version:** 3.0  
+> **Last Updated:** February 2026  
 > **Target Framework:** .NET 10  
-> **Architecture:** Modular Monolith with Clean Architecture
+> **Architecture:** Modular Monolith with Clean Architecture + GraphQL
 
 This document provides a comprehensive explanation of the WorkHub Backend source code organization, architectural patterns, design decisions, and the purpose of each file and folder.
 
@@ -37,6 +37,10 @@ This document provides a comprehensive explanation of the WorkHub Backend source
 | **Unit of Work** | Transaction management | `IUnitOfWork` interface, DbContext implementation |
 | **Result Pattern** | Explicit error handling without exceptions | `Result<T>` in BuildingBlocks |
 | **Mediator Pattern** | Decoupled request/response handling | MediatR for commands and queries |
+| **GraphQL** (NEW) | Flexible API queries | HotChocolate implementation in WebApi |
+| **DataLoader Pattern** (NEW) | Batch loading to prevent N+1 | UsersDataLoader, TeamsDataLoader, MeetingsDataLoader |
+| **Pub/Sub Pattern** (NEW) | Cache invalidation, real-time events | Redis Pub/Sub |
+| **Dependency Inversion** (NEW) | Application Layer interfaces, Infrastructure implements | IRealtimeEventPublisher |
 
 ### Key Principles
 
@@ -75,15 +79,40 @@ WorkHub.BE/
 │   ├── EndToEndTests/                # End-to-end tests
 │   └── PerformanceTests/             # Load and performance testing (planned)
 ├── docs/                             # Documentation
-│   ├── modules/                      # Module-specific business logic docs (planned)
-│   ├── PROJECT_STRUCTURE.md          # This file - complete project structure
-│   ├── architecture-decision-guide.md # Architecture decision guide (Vertical Slice vs Layered)
-│   ├── ARCHITECTURE_OVERVIEW.md      # High-level architecture overview
+│   ├── modules/                      # Module-specific business logic docs
+│   │   ├── AUDITLOG_BUSINESS_LOGIC.md
+│   │   ├── AUTH_BUSINESS_LOGIC.md
+│   │   ├── CALENDAR_BUSINESS_LOGIC.md
+│   │   ├── CHAT_BUSINESS_LOGIC.md
+│   │   ├── FILESTORAGE_BUSINESS_LOGIC.md
+│   │   ├── MEETINGS_BUSINESS_LOGIC.md
+│   │   ├── NOTIFICATIONS_BUSINESS_LOGIC.md
+│   │   ├── ORGANIZATION_BUSINESS_LOGIC.md
+│   │   ├── TASKS_BUSINESS_LOGIC.md
+│   │   ├── TEAMS_BUSINESS_LOGIC.md
+│   │   └── USERS_BUSINESS_LOGIC.md
+│   ├── ADVANCED_FEATURES.md          # Advanced feature implementations
+│   ├── ai_backend_autocoding_guide.md # AI autocoding guide
+│   ├── ai_backend_prompt_templates.md # AI prompt templates
 │   ├── API_REFERENCE.md              # API endpoint documentation
-│   ├── DEVELOPMENT_GUIDELINES.md     # Coding standards and best practices
+│   ├── architecture-decision-guide.md # Vertical Slice vs Layered guide
+│   ├── architecture_decisions.md     # Architecture decisions log
+│   ├── ARCHITECTURE_OVERVIEW.md      # High-level architecture overview
+│   ├── business_logic_project.md     # Business logic documentation
+│   ├── CHANGELOG.md                  # Version changelog
+│   ├── company_management_project_architecture.md # Project spec
 │   ├── CONFIGURATION_REFERENCE.md    # Configuration settings reference
+│   ├── database-setup-guide.md       # Database setup guide
+│   ├── DATABASE_ER_DIAGRAM.md        # ER diagram documentation
+│   ├── DATABASE_OPTIMIZATION_GUIDE.md # Database optimization
+│   ├── DEVELOPMENT_GUIDELINES.md     # Coding standards and best practices
+│   ├── GETTING_STARTED.md            # Setup and running instructions
+│   ├── GRAPHQL_COMPLETION.md         # GraphQL implementation status (NEW)
+│   ├── PROJECT_STRUCTURE.md          # This file - complete project structure
+│   ├── README.md                     # Documentation index
 │   ├── TESTING_STRATEGY.md           # Testing approach and guidelines
-│   └── GETTING_STARTED.md            # Setup and running instructions
+│   ├── TROUBLESHOOTING.md            # Troubleshooting guide
+│   └── workhub-backend_analysis.md   # Backend analysis
 └── WorkHub.sln                       # Solution file
 ```
 
@@ -99,16 +128,43 @@ The main host application that runs the API server. This is the **only executabl
 src/WebApi/
 ├── Authorization/
 │   └── PermissionAuthorizationHandler.cs  # Custom permission-based authorization
+├── Compression/                           # Response compression (NEW)
+│   └── (configuration files)
+├── Configurations/                        # Application configurations (NEW)
+│   └── (configuration files)
 ├── Controllers/
-│   └── MetricsController.cs               # System metrics endpoints
+│   ├── MetricsController.cs               # System metrics endpoints
+│   └── V1/                                # API Version 1 controllers (NEW)
+│       └── (versioned controllers)
 ├── Extensions/
 │   └── AuthorizationExtensions.cs         # DI extensions for authorization
+├── Features/                              # Feature flags (NEW)
+│   └── (feature flag configurations)
 ├── Filters/
 │   ├── GlobalExceptionFilter.cs           # MVC exception handling filter
-│   ├── ValidationFilter.cs                # Request validation filter
-│   └── RequestSizeLimitAttribute.cs       # Request size limiting
+│   ├── PaginationHeaderFilter.cs          # Pagination response headers (NEW)
+│   ├── RequestSizeLimitAttribute.cs       # Request size limiting
+│   └── ValidationFilter.cs                # Request validation filter
+├── GraphQL/                               # GraphQL API (NEW)
+│   ├── DataLoaders/                       # Batch data loading
+│   │   ├── MeetingsDataLoader.cs          # Batch load meetings
+│   │   ├── TeamsDataLoader.cs             # Batch load teams
+│   │   └── UsersDataLoader.cs             # Batch load users
+│   ├── Mutations/
+│   │   └── Mutation.cs                    # GraphQL mutations (Create, Update, Delete)
+│   ├── Queries/
+│   │   └── Query.cs                       # GraphQL queries (Read operations)
+│   ├── Subscriptions/
+│   │   ├── GraphQLEventPublisher.cs       # Event publishing for subscriptions
+│   │   └── Subscription.cs                # Real-time subscriptions
+│   └── Types/                             # GraphQL types
+│       ├── MeetingType.cs                 # Meeting GraphQL type
+│       ├── TaskType.cs                    # Task GraphQL type
+│       ├── TeamType.cs                    # Team GraphQL type
+│       └── UserType.cs                    # User GraphQL type
 ├── HealthChecks/
 │   ├── CacheHealthCheck.cs                # Redis cache health verification
+│   ├── EnhancedHealthChecks.cs            # Enhanced health checks (NEW)
 │   ├── OutboxHealthCheck.cs               # Outbox processing health check
 │   └── RateLimitHealthCheck.cs            # Rate limiter health check
 ├── Middlewares/
@@ -116,8 +172,11 @@ src/WebApi/
 │   ├── GlobalExceptionHandler.cs          # Global exception handling
 │   ├── MetricsMiddleware.cs               # Performance metrics collection
 │   ├── RateLimitingMiddleware.cs          # API rate limiting
+│   ├── RequestResponseLoggingMiddleware.cs # Request/response logging (NEW)
 │   ├── SecurityHeadersMiddleware.cs       # Security headers (CSP, HSTS, etc.)
 │   └── TokenValidationMiddleware.cs       # JWT token validation
+├── Versioning/                            # API versioning (NEW)
+│   └── (versioning configuration)
 └── Program.cs                             # Application entry point & DI setup
 ```
 
@@ -127,6 +186,9 @@ src/WebApi/
 - Module registration
 - Authentication/Authorization configuration
 - CORS and security policies
+- **GraphQL API** (NEW) - HotChocolate implementation
+- **API Versioning** (NEW) - Asp.Versioning support
+- **Response Compression** (NEW) - Gzip/Brotli compression
 
 **Purpose of Files:**
 
@@ -135,17 +197,33 @@ src/WebApi/
 
 **Controllers:**
 - **MetricsController.cs**: Exposes system metrics (requests/sec, error rate, health)
+- **V1/**: Versioned controllers for API v1 (NEW)
 
 **Extensions:**
 - **AuthorizationExtensions.cs**: Extension methods for registering authorization policies and handlers
 
 **Filters:**
 - **GlobalExceptionFilter.cs**: MVC action filter for handling exceptions in controllers
+- **PaginationHeaderFilter.cs**: Adds pagination metadata to response headers (NEW)
 - **ValidationFilter.cs**: Validates request DTOs using ModelState
 - **RequestSizeLimitAttribute.cs**: Limits request body size to prevent large payloads
 
+**GraphQL (NEW):**
+- **DataLoaders/UsersDataLoader.cs**: Batch loads users to prevent N+1 queries
+- **DataLoaders/TeamsDataLoader.cs**: Batch loads teams to prevent N+1 queries
+- **DataLoaders/MeetingsDataLoader.cs**: Batch loads meetings to prevent N+1 queries
+- **Mutations/Mutation.cs**: GraphQL mutations for Tasks, Users, Teams, Meetings
+- **Queries/Query.cs**: GraphQL queries for Tasks, Users, Teams, Meetings
+- **Subscriptions/Subscription.cs**: Real-time subscriptions for Tasks, Meetings, Notifications
+- **Subscriptions/GraphQLEventPublisher.cs**: Publishes events to GraphQL subscriptions (implements IRealtimeEventPublisher)
+- **Types/TaskType.cs**: GraphQL type for Task using TaskListItemDto (Clean Architecture compliant)
+- **Types/UserType.cs**: GraphQL type for User using UserProfileDto
+- **Types/TeamType.cs**: GraphQL type for Team using TeamDetailsDto
+- **Types/MeetingType.cs**: GraphQL type for Meeting with attendees, agenda, action items
+
 **HealthChecks:**
 - **CacheHealthCheck.cs**: Checks Redis cache connectivity and responsiveness
+- **EnhancedHealthChecks.cs**: Advanced health checks with detailed diagnostics (NEW)
 - **OutboxHealthCheck.cs**: Verifies outbox processing is running and not stalled
 - **RateLimitHealthCheck.cs**: Checks rate limiter service availability
 
@@ -154,6 +232,7 @@ src/WebApi/
 - **GlobalExceptionHandler.cs**: Catches unhandled exceptions and returns standardized error responses
 - **MetricsMiddleware.cs**: Records request duration, status codes, and custom metrics
 - **RateLimitingMiddleware.cs**: Applies rate limits per IP/user and returns 429 Too Many Requests
+- **RequestResponseLoggingMiddleware.cs**: Logs request/response details for debugging (NEW)
 - **SecurityHeadersMiddleware.cs**: Adds security headers (X-Content-Type-Options, X-Frame-Options, CSP)
 - **TokenValidationMiddleware.cs**: Validates JWT tokens and checks blacklist
 
@@ -162,7 +241,7 @@ src/WebApi/
 - Configures services (DI container)
 - Builds middleware pipeline
 - Registers modules
-- Configures logging, authentication, Swagger, etc.
+- Configures logging, authentication, Swagger, **GraphQL**, etc.
 
 ---
 
@@ -215,6 +294,9 @@ Foundational infrastructure components shared across all modules.
 
 ```
 src/BuildingBlocks/
+├── Application/                           # Application layer abstractions (NEW)
+│   └── Events/
+│       └── IRealtimeEventPublisher.cs     # Real-time event publishing interface
 ├── Cqrs/                                  # CQRS pattern interfaces
 │   ├── ICommand.cs                        # Command without response
 │   ├── ICommand{TResponse}.cs             # Command with typed response
@@ -250,6 +332,7 @@ src/BuildingBlocks/
 │   └── OutboxInterceptor.cs               # Captures domain events on SaveChanges
 ├── Result/                                # Result pattern for error handling
 │   ├── Error.cs                           # Error representation
+│   ├── ErrorCodes.cs                      # Centralized error codes (NEW)
 │   ├── ErrorType.cs                       # Error type enumeration
 │   ├── Result.cs                          # Non-generic result
 │   └── Result{T}.cs                       # Generic result with value
@@ -264,6 +347,9 @@ src/BuildingBlocks/
 ```
 
 **Purpose of Files:**
+
+**Application (NEW):**
+- **Events/IRealtimeEventPublisher.cs**: Interface for publishing real-time events (implemented by GraphQLEventPublisher in WebApi). Enables Application Layer to publish events without depending on Presentation Layer (Dependency Inversion Principle).
 
 **CQRS:**
 - **ICommand.cs / ICommand{TResponse}.cs**: Marker interfaces for commands (write operations)
@@ -322,6 +408,93 @@ src/BuildingBlocks/
 
 ---
 
+## GraphQL API (NEW)
+
+WorkHub provides a GraphQL API alongside REST APIs for flexible data querying.
+
+### Architecture Compliance
+
+The GraphQL implementation follows **Clean Architecture** principles:
+
+| Requirement | Implementation | Status |
+|-------------|---------------|--------|
+| Types use DTOs | TaskType uses TaskListItemDto | ✅ |
+| Queries via Mediator | All queries go through IMediator | ✅ |
+| Mutations via Mediator | All mutations go through IMediator | ✅ |
+| DataLoaders for N+1 | UsersDataLoader, TeamsDataLoader, MeetingsDataLoader | ✅ |
+| No Domain Exposure | GraphQL types never expose domain entities | ✅ |
+
+### GraphQL Schema
+
+```graphql
+type Query {
+  # Tasks
+  getTasks(...): PagedTasksResult
+  getMyTasks(...): PagedTasksResult
+  searchTasks(...): SearchTasksResult
+  
+  # Users
+  getUser(id: ID!): User
+  getMe: User
+  
+  # Teams
+  getTeam(id: ID!): Team
+  
+  # Meetings
+  getMeeting(id: ID!): Meeting
+  getUpcomingMeetings(organizationId: ID!, days: Int): [UpcomingMeeting]
+}
+
+type Mutation {
+  # Tasks
+  createTask(input: CreateTaskInput!): TaskMutationResult
+  
+  # Users
+  updateProfile(input: UpdateProfileInput!): UserMutationResult
+  
+  # Teams
+  createTeam(input: CreateTeamInput!): TeamMutationResult
+  
+  # Meetings
+  createMeeting(input: CreateMeetingInput!): MeetingMutationResult
+}
+
+type Subscription {
+  # Tasks
+  onTaskUpdated(taskId: ID!): TaskUpdatedEvent
+  onTaskCreated(organizationId: ID!): TaskCreatedEvent
+  onTaskStatusChanged(taskId: ID!): TaskStatusChangedEvent
+  
+  # Meetings
+  onMeetingReminder(userId: ID!): MeetingReminderEvent
+  onMeetingStatusChanged(meetingId: ID!): MeetingStatusChangedEvent
+  onMeetingCreated(organizationId: ID!): MeetingCreatedEvent
+  
+  # General
+  onNotificationReceived(userId: ID!): NotificationReceivedEvent
+  onChatMessage(roomId: ID!): ChatMessageEvent
+  onUserPresenceChanged: UserPresenceEvent
+}
+```
+
+### GraphQL Files
+
+| File | Purpose |
+|------|---------|
+| `Query.cs` | Root query type with all read operations |
+| `Mutation.cs` | Root mutation type with all write operations |
+| `Subscription.cs` | Real-time subscription definitions |
+| `GraphQLEventPublisher.cs` | Implements IRealtimeEventPublisher for Presentation |
+| `TaskType.cs` | GraphQL type using TaskListItemDto |
+| `UserType.cs` | GraphQL type using UserProfileDto |
+| `TeamType.cs` | GraphQL type using TeamDetailsDto |
+| `MeetingType.cs` | GraphQL type with nested types (Attendee, Agenda, ActionItem) |
+| `UsersDataLoader.cs` | Batch loads users (prevents N+1) |
+| `TeamsDataLoader.cs` | Batch loads teams (prevents N+1) |
+| `MeetingsDataLoader.cs` | Batch loads meetings (prevents N+1) |
+
+---
+
 ### 4. SharedKernel (`src/SharedKernel/`)
 
 Shared domain concepts that can be safely used across module boundaries.
@@ -362,6 +535,9 @@ src/SharedKernel/
 │       ├── Address.cs                     # Address value object
 │       ├── Email.cs                       # Email address with validation
 │       └── PhoneNumber.cs                 # Phone number with validation
+├── Errors/                                # Centralized error definitions (NEW)
+│   ├── DomainErrors.cs                    # Domain-specific errors
+│   └── ValidationErrors.cs                # Validation error codes
 ├── Infrastructure/
 │   └── DateTimeProvider.cs                # DateTime provider implementation
 └── Interfaces/
@@ -384,22 +560,40 @@ src/Infrastructure/
 ├── Caching/
 │   ├── ICacheService.cs                   # Cache service interface
 │   ├── RedisCacheService.cs               # Redis cache implementation
+│   ├── InMemoryCacheService.cs            # In-memory cache implementation (NEW)
 │   ├── ICacheInvalidationService.cs       # Cache invalidation interface
 │   ├── CacheInvalidationService.cs        # Cache invalidation implementation
 │   ├── CacheInvalidationKeys.cs           # Bulk invalidation key helpers
+│   ├── CacheInvalidationPubSub.cs         # Redis Pub/Sub for cache invalidation (NEW)
+│   ├── CacheWarmupHostedService.cs        # Cache warmup on startup (NEW)
 │   ├── ITaggedCacheService.cs             # Tagged cache service interface
-│   └── RedisTaggedCacheService.cs         # Redis tagged cache implementation
+│   ├── InMemoryTaggedCacheService.cs      # In-memory tagged cache (NEW)
+│   ├── RedisTaggedCacheService.cs         # Redis tagged cache implementation
+│   └── NoOpCacheInvalidationPublisher.cs  # No-op publisher for non-Redis (NEW)
+├── Configuration/                         # Application configuration (NEW)
+│   └── ApplicationSettings.cs             # Strongly-typed settings
 ├── Decorators/
 │   └── CachedQueryDecorator.cs            # Automatic query result caching
 ├── Email/
 │   ├── IEmailService.cs                   # Email service interface
 │   ├── SmtpEmailService.cs                # SMTP email implementation
+│   ├── SendGridEmailService.cs            # SendGrid email implementation (NEW)
+│   ├── ITemplatedEmailService.cs          # Templated email interface (NEW)
 │   ├── EmailTemplateService.cs            # Email template rendering
+│   ├── EmailTemplates.cs                  # Email template definitions (NEW)
 │   ├── EmailMessage.cs                    # Email message DTO
-│   └── EmailSettings.cs                   # Email configuration
+│   ├── EmailSettings.cs                   # Email configuration
+│   └── Templates/                         # Email templates (NEW)
+│       ├── PasswordResetEmailTemplate.cs  # Password reset email template
+│       ├── PasswordResetSuccessEmailTemplate.cs # Password reset success template
+│       └── TemplateDataModels.cs          # Template data models
+├── EventHandlers/                         # Domain event handlers (NEW)
+│   ├── PasswordResetTokenGeneratedDomainEventHandler.cs # Sends password reset email
+│   └── PasswordResetCompletedDomainEventHandler.cs      # Sends password reset confirmation
 ├── Messaging/
 │   ├── RabbitMqMessageBus.cs              # RabbitMQ message bus implementation
 │   ├── RabbitMqConsumerService.cs         # RabbitMQ consumer background service
+│   ├── RabbitMqDomainEventPublisher.cs    # Domain event publisher to RabbitMQ (NEW)
 │   ├── RabbitMqOptions.cs                 # RabbitMQ configuration options
 │   ├── Events/
 │   │   ├── NotificationEvents.cs          # Integration events for notifications
@@ -423,6 +617,10 @@ src/Infrastructure/
 │   ├── RedisRateLimiter.cs                # Redis-based rate limiter
 │   ├── DistributedRateLimitOptions.cs     # Rate limit configuration
 │   └── RateLimitResult.cs                 # Rate limit check result
+├── Realtime/                              # Real-time infrastructure (NEW)
+│   ├── NotificationData.cs                # Notification data DTO
+│   ├── RedisConnectionTracker.cs          # Tracks connected users via Redis
+│   └── RedisNotificationPushService.cs    # Redis Pub/Sub notification push
 ├── Search/
 │   ├── SearchService.cs                   # Full-text search service (basic)
 │   ├── ElasticSearchService.cs            # Elasticsearch implementation
@@ -647,16 +845,16 @@ src/Modules/{ModuleName}/
 
 | Module | Purpose | Key Features | Architecture | Use Cases |
 |--------|---------|--------------|--------------|-----------|
-| **Auth** | Authentication & authorization | JWT tokens, login, register, password reset, email verification | Vertical Slice | 8 commands |
-| **Users** | User profile management | Profile CRUD, activation, suspension, preferences | Vertical Slice | 5 commands + 5 queries |
-| **Organization** | Organization management | Create org, members, roles, ownership, multi-tenancy | Vertical Slice | 10 commands + 5 queries |
-| **Teams** | Team management | Teams within orgs, members, leads, collaboration | Vertical Slice | 7 commands + 5 queries |
+| **Auth** | Authentication & authorization | JWT tokens, login, register, password reset, email verification, refresh tokens | Vertical Slice | 8 commands |
+| **Users** | User profile management | Profile CRUD, activation, suspension, preferences | Vertical Slice | 6 commands + 5 queries |
+| **Organization** | Organization management | Create org, members, roles, ownership transfer, multi-tenancy | Vertical Slice | 6 commands + 5 queries |
+| **Teams** | Team management | Teams within orgs, members, leads, archive/unarchive | Vertical Slice | 7 commands + 5 queries |
 | **Tasks** | Task management | Tasks, comments, checklists, reminders, status, attachments | Vertical Slice | 17 commands + 8 queries |
-| **Meetings** | Meeting scheduling | Meetings, attendees, agenda, minutes, responses | Vertical Slice | 14 commands + 6 queries |
-| **Calendar** | Calendar events | Events, availability, conflicts, recurring events | Vertical Slice | 7 commands + 6 queries |
-| **Chat** | Real-time messaging | Rooms, messages, reactions, typing indicators (SignalR) | Vertical Slice | 12 commands + 4 queries |
-| **Notifications** | Push notifications | Alerts, read status, preferences, real-time (SignalR) | Vertical Slice | 6 commands + 4 queries |
-| **FileStorage** | File management | Upload, download, metadata, access control | Layered | 4 commands + 5 queries |
+| **Meetings** | Meeting scheduling | Meetings, attendees, agenda, minutes, responses, reschedule | Vertical Slice | 12 commands + 6 queries |
+| **Calendar** | Calendar events | Events, availability, conflicts, smart suggestions, leave tracking | Vertical Slice | 7 commands + 6 queries |
+| **Chat** | Real-time messaging | Rooms, messages, reactions, member management (SignalR) | Vertical Slice | 12 commands + 4 queries |
+| **Notifications** | Push notifications | Alerts, read status, preferences, 15 event handlers (SignalR) | Vertical Slice | 6 commands + 4 queries |
+| **FileStorage** | File management | Upload, download, metadata, access control, sharing | Layered | 4 commands + 5 queries |
 | **AuditLog** | Audit trail | Activity logging, compliance, search, export | Layered | 1 command + 4 queries |
 
 ---
@@ -774,6 +972,31 @@ Tasks.API/
 
 #### Chat Module (Vertical Slice - Complex with SignalR)
 
+**API Layer:**
+```
+Chat.API/
+├── Controllers/
+│   └── ChatController.cs
+├── Requests/
+│   ├── AddRoomMemberRequest.cs
+│   ├── ChangeMemberRoleRequest.cs
+│   ├── CreateRoomRequest.cs
+│   ├── EditMessageRequest.cs
+│   ├── MarkAsReadRequest.cs
+│   ├── ReactToMessageRequest.cs
+│   ├── SendMessageRequest.cs
+│   ├── TransferCreatorRequest.cs
+│   └── UpdateRoomRequest.cs
+├── Hubs/
+│   └── ChatHub.cs                     # SignalR hub for real-time messaging
+├── EventHandlers/
+│   ├── MemberLeftRoomEventHandler.cs
+│   ├── MessagesReadEventHandler.cs
+│   ├── RoomMemberAddedEventHandler.cs
+│   └── RoomMemberRemovedEventHandler.cs
+└── ChatModule.cs
+```
+
 **Application Layer:**
 ```
 Chat.Application/
@@ -798,34 +1021,55 @@ Chat.Application/
 └── ChatApplicationMarker.cs
 ```
 
-**API Layer:**
+**Domain Layer:**
 ```
-Chat.API/
-├── Controllers/
-│   └── ChatController.cs
-├── Requests/
-│   ├── CreateRoomRequest.cs
-│   ├── UpdateRoomRequest.cs
-│   ├── AddRoomMemberRequest.cs
-│   ├── ChangeMemberRoleRequest.cs
-│   ├── TransferCreatorRequest.cs
-│   ├── SendMessageRequest.cs
-│   ├── EditMessageRequest.cs
-│   ├── ReactToMessageRequest.cs
-│   └── MarkAsReadRequest.cs
-├── Hubs/
-│   └── ChatHub.cs                 # SignalR hub for real-time messaging
-├── EventHandlers/
-│   ├── RoomMemberAddedEventHandler.cs
-│   ├── RoomMemberRemovedEventHandler.cs
-│   ├── MemberLeftRoomEventHandler.cs
-│   └── MessagesReadEventHandler.cs
-└── ChatModule.cs
+Chat.Domain/
+├── Aggregates/
+│   ├── ChatIds.cs                     # Chat-related strongly-typed IDs
+│   ├── ChatRoom.cs                    # Chat room aggregate
+│   └── Message.cs                     # Message aggregate
+├── Entities/
+│   ├── MessageReaction.cs             # Message reaction entity
+│   └── RoomMember.cs                  # Room member entity
+├── Events/
+│   └── ChatDomainEvents.cs            # All chat domain events
+├── Repositories/
+│   └── IChatRepositories.cs           # Chat repository interfaces
+└── ValueObjects/
+    └── MessageContent.cs              # Message content value object
+```
+
+**Infrastructure Layer:**
+```
+Chat.Infrastructure/
+├── Configurations/
+│   ├── ChatRoomConfiguration.cs
+│   ├── MessageConfiguration.cs
+│   ├── MessageReactionConfiguration.cs
+│   └── RoomMemberConfiguration.cs
+├── EF/
+│   ├── ChatDbContext.cs
+│   └── ChatDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154652_InitialMigration.cs
+│   └── ChatDbContextModelSnapshot.cs
+└── Repositories/
+    └── ChatRepositories.cs
 ```
 
 ---
 
 #### AuditLog Module (Layered - Simple)
+
+**API Layer:**
+```
+AuditLog.API/
+├── Controllers/
+│   └── AuditLogController.cs
+├── Requests/
+│   └── LogActionRequest.cs
+└── AuditLogModule.cs
+```
 
 **Application Layer:**
 ```
@@ -853,11 +1097,51 @@ AuditLog.Application/
 └── AuditLogApplicationMarker.cs
 ```
 
+**Domain Layer:**
+```
+AuditLog.Domain/
+├── Aggregates/
+│   ├── AuditLogEntry.cs               # Audit log entry aggregate
+│   └── AuditLogId.cs                  # Strongly-typed ID
+└── Repositories/
+    └── IAuditLogRepository.cs
+```
+
+**Infrastructure Layer:**
+```
+AuditLog.Infrastructure/
+├── Configurations/
+│   └── AuditLogConfiguration.cs
+├── EF/
+│   ├── AuditLogDbContext.cs
+│   └── AuditLogDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154719_InitialMigration.cs
+│   └── AuditLogDbContextModelSnapshot.cs
+└── Repositories/
+    └── AuditLogRepository.cs
+```
+
 **Why Layered:** Simple module with shared DTOs, minimal business logic, utility purpose.
 
 ---
 
 #### Meetings Module (Vertical Slice - Complex)
+
+**API Layer:**
+```
+Meetings.API/
+├── Controllers/
+│   └── MeetingsController.cs
+├── Requests/
+│   ├── AddAgendaItemRequest.cs
+│   ├── AddAttendeeRequest.cs
+│   ├── CreateMeetingRequest.cs
+│   ├── RescheduleMeetingRequest.cs
+│   ├── RespondToMeetingRequest.cs
+│   └── UpdateMinutesRequest.cs
+└── MeetingsModule.cs
+```
 
 **Application Layer:**
 ```
@@ -889,9 +1173,62 @@ Meetings.Application/
 └── MeetingsApplicationMarker.cs
 ```
 
+**Domain Layer:**
+```
+Meetings.Domain/
+├── Aggregates/
+│   ├── Meeting.cs                     # Meeting aggregate root
+│   └── MeetingId.cs                   # Strongly-typed ID
+├── Entities/
+│   ├── ActionItem.cs                  # Action item entity
+│   ├── AgendaItem.cs                  # Agenda item entity
+│   └── MeetingAttendee.cs             # Attendee entity
+├── Events/
+│   ├── AttendeeRespondedToMeetingDomainEvent.cs
+│   ├── MeetingCreatedDomainEvent.cs
+│   └── MeetingDomainEvents.cs         # Other meeting events
+├── Repositories/
+│   └── IMeetingRepository.cs
+└── ValueObjects/
+    └── MeetingTitle.cs                # Value object with validation
+```
+
+**Infrastructure Layer:**
+```
+Meetings.Infrastructure/
+├── Configurations/
+│   ├── ActionItemConfiguration.cs
+│   ├── AgendaItemConfiguration.cs
+│   ├── MeetingAttendeeConfiguration.cs
+│   └── MeetingConfiguration.cs
+├── EF/
+│   ├── MeetingsDbContext.cs
+│   └── MeetingsDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154643_InitialMigration.cs
+│   └── MeetingsDbContextModelSnapshot.cs
+├── ReadStores/
+│   └── MeetingReadStore.cs
+└── Repositories/
+    └── MeetingRepository.cs
+```
+
 ---
 
 #### Notifications Module (Vertical Slice with Event Handlers)
+
+**API Layer:**
+```
+Notifications.API/
+├── Controllers/
+│   └── NotificationsController.cs
+├── Requests/
+│   ├── SendNotificationRequest.cs
+│   └── UpdateNotificationSettingsRequest.cs
+├── Hubs/
+│   └── NotificationsHub.cs            # SignalR hub for real-time notifications
+└── NotificationsModule.cs
+```
 
 **Application Layer:**
 ```
@@ -927,9 +1264,44 @@ Notifications.Application/
 └── NotificationsApplicationMarker.cs
 ```
 
+**Domain Layer:**
+```
+Notifications.Domain/
+├── Aggregates/
+│   ├── Notification.cs                # Notification aggregate
+│   └── NotificationId.cs              # Strongly-typed ID
+├── Events/
+│   └── NotificationDomainEvents.cs    # Notification domain events
+└── Repositories/
+    └── INotificationRepository.cs
+```
+
+**Infrastructure Layer:**
+```
+Notifications.Infrastructure/
+├── Configurations/
+│   └── NotificationConfiguration.cs
+├── EF/
+│   ├── NotificationsDbContext.cs
+│   └── NotificationsDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154700_InitialMigration.cs
+│   └── NotificationsDbContextModelSnapshot.cs
+└── Repositories/
+    └── NotificationRepository.cs
+```
+
 ---
 
 #### Auth Module (Vertical Slice)
+
+**API Layer:**
+```
+Auth.API/
+├── Controllers/
+│   └── AuthController.cs              # Login, Register, Logout, RefreshToken, etc.
+└── AuthModule.cs                      # DI registration
+```
 
 **Application Layer:**
 ```
@@ -944,13 +1316,64 @@ Auth.Application/
 │   ├── ResetPassword/
 │   └── ChangePassword/
 ├── Services/
-│   └── IJwtTokenGenerator.cs      # Application service for JWT generation
+│   └── IJwtTokenGenerator.cs          # JWT generation interface
 └── AuthApplicationMarker.cs
+```
+
+**Domain Layer:**
+```
+Auth.Domain/
+├── Aggregates/
+│   └── RefreshToken.cs                # Refresh token aggregate
+├── Events/
+│   ├── EmailVerifiedDomainEvent.cs
+│   ├── PasswordChangedDomainEvent.cs
+│   ├── PasswordResetDomainEvent.cs
+│   ├── PasswordResetRequestedDomainEvent.cs
+│   ├── TokenRefreshedDomainEvent.cs
+│   ├── UserLoggedInDomainEvent.cs
+│   ├── UserLoggedOutDomainEvent.cs
+│   └── UserRegisteredDomainEvent.cs
+├── Repositories/
+│   └── IRefreshTokenRepository.cs
+└── ValueObjects/
+    ├── PasswordHash.cs
+    ├── ResetToken.cs
+    └── VerificationToken.cs
+```
+
+**Infrastructure Layer:**
+```
+Auth.Infrastructure/
+├── Configurations/
+│   └── RefreshTokenConfiguration.cs   # EF configuration
+├── EF/
+│   ├── AuthDbContext.cs
+│   └── AuthDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154517_InitialMigration.cs
+│   └── AuthDbContextModelSnapshot.cs
+├── Repositories/
+│   └── RefreshTokenRepository.cs
+└── Services/
+    ├── JwtSettings.cs                 # JWT configuration
+    └── JwtTokenGenerator.cs           # JWT implementation
 ```
 
 ---
 
 #### Users Module (Vertical Slice - Medium Complexity)
+
+**API Layer:**
+```
+Users.API/
+├── Controllers/
+│   └── UsersController.cs
+├── Requests/
+│   ├── SuspendUserRequest.cs
+│   └── UpdateUserPreferencesRequest.cs
+└── UsersModule.cs
+```
 
 **Application Layer:**
 ```
@@ -978,26 +1401,34 @@ Users.Application/
 ```
 Users.Domain/
 ├── Aggregates/
-│   └── User.cs                    # User aggregate with profile, status
+│   └── User.cs                        # User aggregate with profile, status
 ├── Events/
-│   ├── UserRegisteredDomainEvent.cs
-│   ├── UserProfileUpdatedDomainEvent.cs
+│   ├── PasswordResetCompletedDomainEvent.cs
+│   ├── PasswordResetTokenGeneratedDomainEvent.cs
 │   ├── UserActivatedDomainEvent.cs
 │   ├── UserDeactivatedDomainEvent.cs
+│   ├── UserProfileUpdatedDomainEvent.cs
+│   ├── UserRegisteredDomainEvent.cs
 │   └── UserSuspendedDomainEvent.cs
 └── Repositories/
     └── IUserRepository.cs
 ```
 
-**API Layer:**
+**Infrastructure Layer:**
 ```
-Users.API/
-├── Controllers/
-│   └── UsersController.cs
-├── Requests/
-│   ├── UpdateUserPreferencesRequest.cs
-│   └── SuspendUserRequest.cs
-└── UsersModule.cs
+Users.Infrastructure/
+├── Configurations/
+│   └── UserConfiguration.cs
+├── EF/
+│   ├── UsersDbContext.cs
+│   └── UsersDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154524_InitialMigration.cs
+│   └── UsersDbContextModelSnapshot.cs
+├── ReadStores/
+│   └── UsersReadStore.cs
+└── Repositories/
+    └── UserRepository.cs
 ```
 
 **Key Features:**
@@ -1009,6 +1440,17 @@ Users.API/
 ---
 
 #### Organization Module (Vertical Slice - High Complexity)
+
+**API Layer:**
+```
+Organization.API/
+├── Controllers/
+│   └── OrganizationController.cs
+├── Requests/
+│   ├── BulkInviteMembersRequest.cs
+│   └── TransferOwnershipRequest.cs
+└── OrganizationModule.cs
+```
 
 **Application Layer:**
 ```
@@ -1040,35 +1482,42 @@ Organization.Application/
 ```
 Organization.Domain/
 ├── Aggregates/
-│   ├── Organization.cs            # Organization aggregate root
-│   └── OrganizationId.cs          # Strongly-typed ID
+│   ├── Organization.cs                # Organization aggregate root
+│   └── OrganizationId.cs              # Strongly-typed ID
 ├── Entities/
-│   └── OrganizationMember.cs      # Member entity with role
-├── ValueObjects/
-│   └── OrganizationName.cs        # Value object with validation
+│   └── OrganizationMember.cs          # Member entity with role
 ├── Events/
-│   ├── OrganizationCreatedDomainEvent.cs
-│   ├── OrganizationUpdatedDomainEvent.cs
-│   ├── OrganizationArchivedDomainEvent.cs
+│   ├── InvitationCancelledDomainEvent.cs
+│   ├── InvitationResentDomainEvent.cs
 │   ├── MemberAddedDomainEvent.cs
 │   ├── MemberRemovedDomainEvent.cs
 │   ├── MemberRoleUpdatedDomainEvent.cs
-│   ├── OwnershipTransferredDomainEvent.cs
-│   ├── InvitationResentDomainEvent.cs
-│   └── InvitationCancelledDomainEvent.cs
-└── Repositories/
-    └── IOrganizationRepository.cs
+│   ├── OrganizationArchivedDomainEvent.cs
+│   ├── OrganizationCreatedDomainEvent.cs
+│   ├── OrganizationUpdatedDomainEvent.cs
+│   └── OwnershipTransferredDomainEvent.cs
+├── Repositories/
+│   └── IOrganizationRepository.cs
+└── ValueObjects/
+    └── OrganizationName.cs            # Value object with validation
 ```
 
-**API Layer:**
+**Infrastructure Layer:**
 ```
-Organization.API/
-├── Controllers/
-│   └── OrganizationController.cs
-├── Requests/
-│   ├── BulkInviteMembersRequest.cs
-│   └── TransferOwnershipRequest.cs
-└── OrganizationModule.cs
+Organization.Infrastructure/
+├── Configurations/
+│   ├── OrganizationConfiguration.cs
+│   └── OrganizationMemberConfiguration.cs
+├── EF/
+│   ├── OrganizationDbContext.cs
+│   └── OrganizationDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154612_InitialMigration.cs
+│   └── OrganizationDbContextModelSnapshot.cs
+├── ReadStores/
+│   └── OrganizationReadStore.cs
+└── Repositories/
+    └── OrganizationRepository.cs
 ```
 
 **Key Features:**
@@ -1082,6 +1531,14 @@ Organization.API/
 ---
 
 #### Teams Module (Vertical Slice - High Complexity)
+
+**API Layer:**
+```
+Teams.API/
+├── Controllers/
+│   └── TeamsController.cs
+└── TeamsModule.cs
+```
 
 **Application Layer:**
 ```
@@ -1113,27 +1570,37 @@ Teams.Domain/
 │   ├── Team.cs                    # Team aggregate root
 │   └── TeamId.cs                  # Strongly-typed ID
 ├── Entities/
-│   └── TeamMember.cs              # Team member entity
-├── ValueObjects/
-│   └── TeamName.cs                # Value object with validation
+│   └── TeamMember.cs                  # Team member entity
 ├── Events/
-│   ├── TeamCreatedDomainEvent.cs
-│   ├── TeamUpdatedDomainEvent.cs
 │   ├── TeamArchivedDomainEvent.cs
-│   ├── TeamUnarchivedDomainEvent.cs
+│   ├── TeamCreatedDomainEvent.cs
+│   ├── TeamLeadTransferredDomainEvent.cs
 │   ├── TeamMemberAddedDomainEvent.cs
 │   ├── TeamMemberRemovedDomainEvent.cs
-│   └── TeamLeadTransferredDomainEvent.cs
-└── Repositories/
-    └── ITeamRepository.cs
+│   ├── TeamUnarchivedDomainEvent.cs
+│   └── TeamUpdatedDomainEvent.cs
+├── Repositories/
+│   └── ITeamRepository.cs
+└── ValueObjects/
+    └── TeamName.cs                    # Value object with validation
 ```
 
-**API Layer:**
+**Infrastructure Layer:**
 ```
-Teams.API/
-├── Controllers/
-│   └── TeamsController.cs
-└── TeamsModule.cs
+Teams.Infrastructure/
+├── Configurations/
+│   ├── TeamConfiguration.cs
+│   └── TeamMemberConfiguration.cs
+├── EF/
+│   ├── TeamsDbContext.cs
+│   └── TeamsDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154620_InitialMigration.cs
+│   └── TeamsDbContextModelSnapshot.cs
+├── ReadStores/
+│   └── TeamsReadStore.cs
+└── Repositories/
+    └── TeamRepository.cs
 ```
 
 **Key Features:**
@@ -1147,6 +1614,20 @@ Teams.API/
 ---
 
 #### Calendar Module (Vertical Slice - High Complexity)
+
+**API Layer:**
+```
+Calendar.API/
+├── Controllers/
+│   └── CalendarController.cs
+├── Requests/
+│   ├── AddAttendeeRequest.cs
+│   ├── CreateEventRequest.cs
+│   ├── MarkLeaveRequest.cs
+│   ├── RespondToEventRequest.cs
+│   └── UpdateEventRequest.cs
+└── CalendarModule.cs
+```
 
 **Application Layer:**
 ```
@@ -1173,37 +1654,39 @@ Calendar.Application/
 ```
 Calendar.Domain/
 ├── Aggregates/
-│   ├── CalendarEvent.cs           # Calendar event aggregate
-│   └── CalendarEventId.cs         # Strongly-typed ID
+│   ├── CalendarEvent.cs               # Calendar event aggregate
+│   └── CalendarEventId.cs             # Strongly-typed ID
 ├── Entities/
-│   └── EventAttendee.cs           # Attendee entity with response status
-├── ValueObjects/
-│   ├── EventTitle.cs              # Value object with validation
-│   └── DateTimeRange.cs           # Value object for start/end time
+│   └── EventAttendee.cs               # Attendee entity with response status
 ├── Events/
-│   ├── CalendarEventCreatedDomainEvent.cs
-│   ├── CalendarEventUpdatedDomainEvent.cs
-│   ├── CalendarEventDeletedDomainEvent.cs
 │   ├── AttendeeAddedDomainEvent.cs
 │   ├── AttendeeRemovedDomainEvent.cs
 │   ├── AttendeeRespondedDomainEvent.cs
+│   ├── CalendarEventCreatedDomainEvent.cs
+│   ├── CalendarEventDeletedDomainEvent.cs
+│   ├── CalendarEventUpdatedDomainEvent.cs
 │   └── LeaveMarkedDomainEvent.cs
-└── Repositories/
-    └── ICalendarEventRepository.cs
+├── Repositories/
+│   └── ICalendarEventRepository.cs
+└── ValueObjects/
+    ├── DateTimeRange.cs               # Value object for start/end time
+    └── EventTitle.cs                  # Value object with validation
 ```
 
-**API Layer:**
+**Infrastructure Layer:**
 ```
-Calendar.API/
-├── Controllers/
-│   └── CalendarController.cs
-├── Requests/
-│   ├── CreateEventRequest.cs
-│   ├── UpdateEventRequest.cs
-│   ├── AddAttendeeRequest.cs
-│   ├── RespondToEventRequest.cs
-│   └── MarkLeaveRequest.cs
-└── CalendarModule.cs
+Calendar.Infrastructure/
+├── Configurations/
+│   ├── CalendarEventConfiguration.cs
+│   └── EventAttendeeConfiguration.cs
+├── EF/
+│   ├── CalendarDbContext.cs
+│   └── CalendarDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154635_InitialMigration.cs
+│   └── CalendarDbContextModelSnapshot.cs
+└── Repositories/
+    └── CalendarEventRepository.cs
 ```
 
 **Key Features:**
@@ -1219,6 +1702,18 @@ Calendar.API/
 ---
 
 #### FileStorage Module (Layered - Low Complexity)
+
+**API Layer:**
+```
+FileStorage.API/
+├── Controllers/
+│   └── FilesController.cs
+├── Requests/
+│   ├── ShareFileRequest.cs
+│   ├── UpdateFileMetadataRequest.cs
+│   └── UploadFileRequest.cs
+└── FileStorageModule.cs
+```
 
 **Application Layer:**
 ```
@@ -1251,26 +1746,31 @@ FileStorage.Application/
 ```
 FileStorage.Domain/
 ├── Aggregates/
-│   ├── FileMetadata.cs            # File metadata aggregate
-│   └── FileMetadataId.cs          # Strongly-typed ID
+│   ├── FileMetadata.cs                # File metadata aggregate
+│   └── FileMetadataId.cs              # Strongly-typed ID
 ├── Events/
-│   └── FileStorageDomainEvents.cs # All file storage events
-├── Services/
-│   └── IFileStorageService.cs     # Domain service for file operations
-└── Repositories/
-    └── IFileMetadataRepository.cs
+│   └── FileStorageDomainEvents.cs     # All file storage events
+├── Repositories/
+│   └── IFileMetadataRepository.cs
+└── Services/
+    └── IFileStorageService.cs         # Domain service for file operations
 ```
 
-**API Layer:**
+**Infrastructure Layer:**
 ```
-FileStorage.API/
-├── Controllers/
-│   └── FilesController.cs
-├── Requests/
-│   ├── UploadFileRequest.cs
-│   ├── UpdateFileMetadataRequest.cs
-│   └── ShareFileRequest.cs
-└── FileStorageModule.cs
+FileStorage.Infrastructure/
+├── Configurations/
+│   └── FileMetadataConfiguration.cs
+├── EF/
+│   ├── FileStorageDbContext.cs
+│   └── FileStorageDbContextFactory.cs
+├── Migrations/
+│   ├── 20260125154708_InitialMigration.cs
+│   └── FileStorageDbContextModelSnapshot.cs
+├── Repositories/
+│   └── FileMetadataRepository.cs
+└── Services/
+    └── LocalFileStorageService.cs     # Local file system implementation
 ```
 
 **Key Features:**
@@ -1359,23 +1859,25 @@ This section provides a comprehensive comparison of infrastructure components ac
 
 ## Module File Count Summary
 
-This table shows the approximate file count for each module layer to help understand module size and complexity.
+This table shows the **actual file count** for each module layer based on the current source code.
 
 | Module | Domain Files | Application Files | Infrastructure Files | API Files | Total |
 |--------|--------------|-------------------|---------------------|-----------|-------|
-| **Auth** | 10+ | 24+ | 15+ | 10+ | 60+ |
-| **Users** | 7 | 18 | 8 | 3 | 36 |
-| **Organization** | 11 | 40+ | 10 | 3 | 65+ |
-| **Teams** | 9 | 27 | 9 | 2 | 47 |
-| **Tasks** | 22 | 67 | 13 | 13 | 115 |
-| **Meetings** | 15+ | 58 | 12+ | 10+ | 95+ |
-| **Calendar** | 13 | 39 | 10+ | 7 | 70+ |
-| **Chat** | 10+ | 48 | 10+ | 11 | 80+ |
-| **Notifications** | 8+ | 42 | 10+ | 8+ | 70+ |
-| **FileStorage** | 6 | 18 | 8+ | 4 | 36 |
-| **AuditLog** | 5 | 13 | 8+ | 3 | 30+ |
+| **Auth** | 12 | 27 | 8 | 2 | **49** |
+| **Users** | 8 | 32 | 8 | 4 | **52** |
+| **Organization** | 12 | 32 | 8 | 3 | **55** |
+| **Teams** | 10 | 36 | 8 | 2 | **56** |
+| **Tasks** | 18 | 67 | 9 | 11 | **105** |
+| **Meetings** | 9 | 43 | 10 | 3 | **65** |
+| **Calendar** | 10 | 42 | 6 | 6 | **64** |
+| **Chat** | 7 | 48 | 8 | 11 | **74** |
+| **Notifications** | 4 | 37 | 6 | 4 | **51** |
+| **FileStorage** | 5 | 21 | 6 | 4 | **36** |
+| **AuditLog** | 3 | 13 | 6 | 3 | **25** |
 
-**Note:** File counts include source files only (excluding generated files, obj/, bin/ folders).
+**Total Source Files:** ~632 files across all modules
+
+**Note:** File counts include source files only (excluding generated files, obj/, bin/ folders, *.Designer.cs files).
 
 ---
 
@@ -1512,13 +2014,19 @@ tests/
 
 ## Related Documentation
 
-- [Architecture Decision Guide](architecture-decision-guide.md) - **NEW:** Vertical Slice vs Layered architecture decisions
-- [Architecture Overview](ARCHITECTURE_OVERVIEW.md)
-- [API Reference](API_REFERENCE.md)
-- [Development Guidelines](DEVELOPMENT_GUIDELINES.md)
-- [Configuration Reference](CONFIGURATION_REFERENCE.md)
-- [Testing Strategy](TESTING_STRATEGY.md)
-- [Getting Started](GETTING_STARTED.md)
+- [Architecture Decision Guide](architecture-decision-guide.md) - Vertical Slice vs Layered architecture decisions
+- [Architecture Decisions](architecture_decisions.md) - Architecture decision log (NEW)
+- [Architecture Overview](ARCHITECTURE_OVERVIEW.md) - High-level architecture overview
+- [Advanced Features](ADVANCED_FEATURES.md) - Advanced feature implementations (NEW)
+- [API Reference](API_REFERENCE.md) - REST API endpoint documentation
+- [GraphQL Completion](GRAPHQL_COMPLETION.md) - GraphQL implementation status (NEW)
+- [Development Guidelines](DEVELOPMENT_GUIDELINES.md) - Coding standards and best practices
+- [Configuration Reference](CONFIGURATION_REFERENCE.md) - Configuration settings reference
+- [Database Setup Guide](database-setup-guide.md) - Database setup instructions (NEW)
+- [Database Optimization Guide](DATABASE_OPTIMIZATION_GUIDE.md) - Database optimization (NEW)
+- [Testing Strategy](TESTING_STRATEGY.md) - Testing approach and guidelines
+- [Getting Started](GETTING_STARTED.md) - Setup and running instructions
+- [Troubleshooting](TROUBLESHOOTING.md) - Common issues and solutions (NEW)
 
 ---
 
@@ -1838,4 +2346,4 @@ public class TaskCreatedDomainEventHandler
 
 ---
 
-*Document Version: 2.0 | Last Updated: January 2025*
+*Document Version: 3.0 | Last Updated: February 2026*

@@ -242,17 +242,43 @@ public sealed class TasksReadStore : ITasksReadStore
                                             t.Status != TaskStatusEnum.Cancelled);
 
         var tasksByPriority = tasks
-            .GroupBy(t => t.Priority.ToString())
-            .ToDictionary(g => g.Key, g => g.Count());
+                    .GroupBy(t => t.Priority.ToString())
+                    .ToDictionary(g => g.Key, g => g.Count());
 
-        return new TaskStatisticsDto(
-            totalTasks,
-            todoTasks,
-            inProgressTasks,
-            doneTasks,
-            cancelledTasks,
-            overdueTasks,
-            tasksByPriority
-        );
-    }
-}
+                return new TaskStatisticsDto(
+                    totalTasks,
+                    todoTasks,
+                    inProgressTasks,
+                    doneTasks,
+                    cancelledTasks,
+                    overdueTasks,
+                    tasksByPriority
+                );
+            }
+
+            public async System.Threading.Tasks.Task<IReadOnlyList<TaskListItemDto>> GetTasksByIdsAsync(
+                    IReadOnlyList<Guid> taskIds,
+                    CancellationToken cancellationToken = default)
+                {
+                    if (taskIds == null || taskIds.Count == 0)
+                        return [];
+
+                    var tasks = await _context.Tasks
+                        .Where(t => taskIds.Contains(t.Id.Value))
+                        .Select(t => new TaskListItemDto(
+                            t.Id.Value,
+                            t.OrganizationId,
+                            t.TeamId,
+                            t.Title.Value,
+                            t.Status,
+                            t.Priority,
+                            t.AssigneeId,
+                            null, // AssigneeName - would need join
+                            t.DueDate,
+                            t.CreatedAt
+                        ))
+                        .ToListAsync(cancellationToken);
+
+                    return tasks;
+                }
+            }

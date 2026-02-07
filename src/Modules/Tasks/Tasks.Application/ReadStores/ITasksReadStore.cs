@@ -44,11 +44,18 @@ public interface ITasksReadStore
         Guid? assigneeId,
         CancellationToken cancellationToken);
 
-    System.Threading.Tasks.Task<TaskStatisticsDto> GetTaskStatisticsAsync(
-        Guid organizationId,
-        Guid? teamId,
-        CancellationToken cancellationToken);
-}
+            System.Threading.Tasks.Task<TaskStatisticsDto> GetTaskStatisticsAsync(
+                Guid organizationId,
+                Guid? teamId,
+                CancellationToken cancellationToken);
+
+            /// <summary>
+            /// Get tasks by IDs for DataLoader batch loading
+            /// </summary>
+            System.Threading.Tasks.Task<IReadOnlyList<TaskListItemDto>> GetTasksByIdsAsync(
+                IReadOnlyList<Guid> taskIds,
+                CancellationToken cancellationToken = default);
+        }
 
 public record OverdueTaskDto(
     Guid Id,
