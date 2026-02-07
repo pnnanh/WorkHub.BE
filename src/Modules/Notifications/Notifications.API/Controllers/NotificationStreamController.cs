@@ -1,0 +1,183 @@
+using System.Threading.Channels;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using Infrastructure.Realtime;
+using System.Security.Claims;
+
+namespace Notifications.API.Controllers;
+
+[ApiController]
+[Route("api/notifications")]
+[Authorize]
+public class NotificationStreamController : ControllerBase
+{
+    private readonly INotificationPushService _pushService;
+    private readonly ILogger<NotificationStreamController> _logger;
+
+    public NotificationStreamController(
+        INotificationPushService pushService,
+        ILogger<NotificationStreamController> logger)
+    {
+        _pushService = pushService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Server-Sent Events (SSE) endpoint for real-time notifications
+    /// Keeps connection open and pushes notifications as they arrive
+    /// </summary>
+    /// <response code="200">SSE stream established</response>
+    [HttpGet("stream")]
+    [ProducesResponseType(200)]
+    public async Task StreamNotifications(CancellationToken ct)
+    {
+        // Configure response for SSE
+        Response.Headers["Content-Type"] = "text/event-stream";
+        Response.Headers["Cache-Control"] = "no-cache";
+        Response.Headers["Connection"] = "keep-alive";
+        Response.Headers["X-Accel-Buffering"] = "no"; // Disable nginx buffering
+
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userIdClaim, out var userId))
+        {
+            _logger.LogWarning("Invalid user ID in token");
+            Response.StatusCode = 401;
+            return;
+        }
+
+        var channel = Channel.CreateUnbounded<NotificationData>(new UnboundedChannelOptions
+        {
+            SingleReader = true,
+            SingleWriter = false
+        });
+
+        try
+        {
+            _logger.LogInformation(
+                "Starting notification stream for user {UserId}",
+                userId);
+
+            // Send initial connection success message
+            await WriteSSEMessageAsync("connected", new
+            {
+                userId,
+                timestamp = DateTime.UtcNow,
+                message = "Notification stream established"
+            }, ct);
+
+            // Subscribe to notifications
+            var subscribeTask = _pushService.SubscribeAsync(
+                userId,
+                channel.Writer,
+                ct);
+
+            // Send heartbeat every 30 seconds to keep connection alive
+            var heartbeatTimer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+            var heartbeatTask = Task.Run(async () =>
+            {
+                while (await heartbeatTimer.WaitForNextTickAsync(ct))
+                {
+                    try
+                    {
+                        var heartbeatBytes = Encoding.UTF8.GetBytes(": heartbeat\n\n");
+                        await Response.Body.WriteAsync(heartbeatBytes, ct);
+                        await Response.Body.FlushAsync(ct);
+                        
+                        _logger.LogDebug(
+                            "Sent heartbeat to user {UserId}",
+                            userId);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex,
+                            "Failed to send heartbeat to user {UserId}",
+                            userId);
+                        break;
+                    }
+                }
+            }, ct);
+
+            // Stream notifications
+            await foreach (var notification in channel.Reader.ReadAllAsync(ct))
+            {
+                try
+                {
+                    await WriteSSEMessageAsync("notification", notification, ct);
+                    
+                    _logger.LogInformation(
+                        "Streamed notification {NotificationId} to user {UserId}",
+                        notification.Id, userId);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "Failed to send notification {NotificationId} to user {UserId}",
+                        notification.Id, userId);
+                    break;
+                }
+            }
+
+            _logger.LogInformation(
+                "Notification stream ended for user {UserId}",
+                userId);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogInformation(
+                "Notification stream cancelled for user {UserId}",
+                userId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Error in notification stream for user {UserId}",
+                userId);
+
+            try
+            {
+                await WriteSSEMessageAsync("error", new
+                {
+                    message = "Stream error occurred",
+                    timestamp = DateTime.UtcNow
+                }, ct);
+            }
+            catch
+            {
+                // Ignore - connection likely closed
+            }
+        }
+        finally
+        {
+            channel.Writer.Complete();
+            
+            _logger.LogInformation(
+                "Notification stream cleanup completed for user {UserId}",
+                userId);
+        }
+    }
+
+    /// <summary>
+    /// Helper method to write SSE formatted messages
+    /// </summary>
+    private async Task WriteSSEMessageAsync(
+        string eventType,
+        object data,
+        CancellationToken ct)
+    {
+        var json = JsonSerializer.Serialize(data, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+
+        var message = $"event: {eventType}\ndata: {json}\n\n";
+        var messageBytes = Encoding.UTF8.GetBytes(message);
+        
+        await Response.Body.WriteAsync(messageBytes, ct);
+        await Response.Body.FlushAsync(ct);
+    }
+}
+

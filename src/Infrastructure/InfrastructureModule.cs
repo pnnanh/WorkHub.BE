@@ -23,7 +23,7 @@ namespace Infrastructure;
 
 public static class InfrastructureModule
 {
-    public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
+    public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         // Add HttpContextAccessor
         services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
@@ -44,12 +44,45 @@ public static class InfrastructureModule
         // PLAN B: Register Idempotency infrastructure (for event consumers)
         services.AddScoped<IIdempotencyStore, IdempotencyStore>();
         
-        // Register caching services
-        services.AddSingleton<ICacheService, RedisCacheService>();
+        // Register caching services (conditionally based on Redis availability)
+        var redisConnection = configuration.GetConnectionString("Redis");
+        var hasRedis = !string.IsNullOrEmpty(redisConnection);
+
+        if (hasRedis)
+        {
+            services.AddSingleton<ICacheService, RedisCacheService>();
+            services.AddSingleton<ITaggedCacheService, RedisTaggedCacheService>();
+            services.AddSingleton<ICacheInvalidationPublisher, RedisCacheInvalidationPublisher>();
+            
+            // Register real-time services (SignalR connection tracking, SSE)
+            services.AddSingleton<Realtime.IConnectionTracker, Realtime.RedisConnectionTracker>();
+            services.AddSingleton<Realtime.INotificationPushService, Realtime.RedisNotificationPushService>();
+        }
+        else
+        {
+            // Fallback to in-memory cache implementations
+            services.AddSingleton<ICacheService, InMemoryCacheService>();
+            services.AddSingleton<ITaggedCacheService, InMemoryTaggedCacheService>();
+            services.AddSingleton<ICacheInvalidationPublisher, NoOpCacheInvalidationPublisher>();
+            
+            // Note: Real-time services require Redis, no in-memory fallback
+            // If Redis is not available, real-time features will not work
+        }
+
         services.AddSingleton<ICacheInvalidationService, CacheInvalidationService>();
 
         // Register email services
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         services.AddSingleton<IEmailTemplateService, EmailTemplateService>();
+        
+        // Register email service based on provider configuration
+        var emailOptions = configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>();
+        if (emailOptions?.Provider == EmailProvider.SendGrid)
+        {
+            services.AddScoped<ITemplatedEmailService, SendGridEmailService>();
+        }
+        
+        // Keep legacy SMTP service for backward compatibility
         services.AddScoped<IEmailService, SmtpEmailService>();
 
         // Register security services
@@ -60,9 +93,6 @@ public static class InfrastructureModule
 
         // Register advanced features
         services.AddScoped<IAnalyticsService, AnalyticsService>();
-
-        // Register tag-based cache service
-        services.AddSingleton<ITaggedCacheService, RedisTaggedCacheService>();
 
         return services;
     }
@@ -131,6 +161,11 @@ public static class InfrastructureModule
             factory.VirtualHost = options.VirtualHost;
         }
 
+        // Configure automatic recovery
+        factory.AutomaticRecoveryEnabled = true;
+        factory.NetworkRecoveryInterval = TimeSpan.FromSeconds(10);
+        factory.TopologyRecoveryEnabled = true;
+
         // Register connection as singleton
         services.AddSingleton<IConnection>(sp =>
         {
@@ -139,6 +174,9 @@ public static class InfrastructureModule
 
         // Register message bus
         services.AddSingleton<IMessageBus, RabbitMqMessageBus>();
+
+        // Register domain event publisher
+        services.AddSingleton<Messaging.IDomainEventPublisher, Messaging.RabbitMqDomainEventPublisher>();
 
         // Register message consumers
         services.AddScoped<IMessageConsumer<Messaging.Events.SendNotificationEvent>, Messaging.Consumers.SendNotificationConsumer>();

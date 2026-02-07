@@ -33,7 +33,7 @@ public sealed class GlobalExceptionFilter : IAsyncExceptionFilter
                 Detail = string.Join("; ", ex.Errors.Select(e => e.ErrorMessage)),
                 Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1"
             },
-            KeyNotFoundException ex => new ProblemDetails
+            System.Collections.Generic.KeyNotFoundException ex => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
                 Title = "Resource Not Found",

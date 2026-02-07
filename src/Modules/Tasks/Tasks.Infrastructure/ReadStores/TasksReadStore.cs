@@ -31,7 +31,9 @@ public sealed class TasksReadStore : ITasksReadStore
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var query = _context.Tasks.AsQueryable();
+        var query = _context.Tasks
+            .AsNoTracking() // ? Read-only optimization
+            .AsQueryable();
 
         if (organizationId.HasValue)
         {
@@ -53,6 +55,7 @@ public sealed class TasksReadStore : ITasksReadStore
             query = query.Where(t => t.Priority == priority.Value);
         }
 
+        // ? Use projection instead of Include to avoid N+1
         var result = query
             .OrderByDescending(t => t.CreatedAt)
             .Select(t => new TaskListItemDto(
@@ -63,7 +66,7 @@ public sealed class TasksReadStore : ITasksReadStore
                 t.Status,
                 t.Priority,
                 t.AssigneeId,
-                "", // AssigneeName - will need to join with Users
+                "", // AssigneeName - will be filled by UserLookupCache
                 t.DueDate,
                 t.CreatedAt));
 
@@ -78,13 +81,16 @@ public sealed class TasksReadStore : ITasksReadStore
         CancellationToken cancellationToken = default)
     {
         var query = _context.Tasks
+            .AsNoTracking() // ? Read-only optimization
             .Where(t => t.AssigneeId == userId || t.CreatorId == userId);
 
         if (status.HasValue)
         {
             query = query.Where(t => t.Status == status.Value);
+
         }
 
+        // ? Use projection - no Include needed
         var result = query
             .OrderByDescending(t => t.CreatedAt)
             .Select(t => new TaskListItemDto(
@@ -95,7 +101,7 @@ public sealed class TasksReadStore : ITasksReadStore
                 t.Status,
                 t.Priority,
                 t.AssigneeId,
-                "", // AssigneeName - will need to join with Users
+                "", // AssigneeName - will be filled by UserLookupCache
                 t.DueDate,
                 t.CreatedAt));
 

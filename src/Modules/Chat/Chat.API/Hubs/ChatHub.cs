@@ -1,84 +1,297 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using MediatR;
+using Microsoft.Extensions.Logging;
+using Infrastructure.Realtime;
+using System.Security.Claims;
 
 namespace Chat.API.Hubs;
 
 [Authorize]
 public sealed class ChatHub : Hub
 {
-    public async System.Threading.Tasks.Task JoinRoom(string roomId)
+    private readonly IConnectionTracker _connectionTracker;
+    private readonly IMediator _mediator;
+    private readonly ILogger<ChatHub> _logger;
+
+    public ChatHub(
+        IConnectionTracker connectionTracker,
+        IMediator mediator,
+        ILogger<ChatHub> logger)
     {
-        await Groups.AddToGroupAsync(Context.ConnectionId, roomId);
+        _connectionTracker = connectionTracker;
+        _mediator = mediator;
+        _logger = logger;
     }
 
-    public async System.Threading.Tasks.Task LeaveRoom(string roomId)
+    public override async Task OnConnectedAsync()
     {
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, roomId);
+        try
+        {
+            var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId != null)
+            {
+                await _connectionTracker.AddConnectionAsync(
+                    userId,
+                    Context.ConnectionId);
+
+                // Broadcast user online to all clients
+                await Clients.All.SendAsync("UserOnline", new
+                {
+                    UserId = userId,
+                    ConnectionId = Context.ConnectionId,
+                    Timestamp = DateTime.UtcNow
+                });
+
+                _logger.LogInformation(
+                    "User {UserId} connected with connection {ConnectionId}",
+                    userId, Context.ConnectionId);
+            }
+
+            await base.OnConnectedAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in OnConnectedAsync");
+            // Don't throw - allow connection to continue
+        }
     }
 
-    public async System.Threading.Tasks.Task SendMessageToRoom(string roomId, string message)
+    public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        await Clients.Group(roomId).SendAsync("ReceiveMessage", Context.User?.Identity?.Name, message);
+        try
+        {
+            var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId != null)
+            {
+                await _connectionTracker.RemoveConnectionAsync(
+                    userId,
+                    Context.ConnectionId);
+
+                // Check if user is completely offline
+                var isOnline = await _connectionTracker.IsUserOnlineAsync(userId);
+
+                if (!isOnline)
+                {
+                    // Broadcast user offline
+                    await Clients.All.SendAsync("UserOffline", new
+                    {
+                        UserId = userId,
+                        Timestamp = DateTime.UtcNow,
+                        LastSeen = DateTime.UtcNow
+                    });
+                }
+
+                _logger.LogInformation(
+                    "User {UserId} disconnected from {ConnectionId}. Still online: {IsOnline}",
+                    userId, Context.ConnectionId, isOnline);
+            }
+
+            await base.OnDisconnectedAsync(exception);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in OnDisconnectedAsync");
+        }
     }
 
-    public async System.Threading.Tasks.Task NotifyTyping(string roomId)
+    public async Task JoinRoom(string roomId)
     {
-        await Clients.OthersInGroup(roomId).SendAsync("UserTyping", Context.User?.Identity?.Name);
+        try
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, roomId);
+            
+            _logger.LogInformation(
+                "Connection {ConnectionId} joined room {RoomId}",
+                Context.ConnectionId, roomId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, 
+                "Error joining room {RoomId}", roomId);
+            throw;
+        }
+    }
+
+    public async Task LeaveRoom(string roomId)
+    {
+        try
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, roomId);
+            
+            _logger.LogInformation(
+                "Connection {ConnectionId} left room {RoomId}",
+                Context.ConnectionId, roomId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Error leaving room {RoomId}", roomId);
+            throw;
+        }
+    }
+
+    public async Task SendMessage(SendMessageRequest request)
+    {
+        try
+        {
+            var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId == null)
+            {
+                await Clients.Caller.SendAsync("MessageFailed", new
+                {
+                    Error = "Unauthorized",
+                    TemporaryId = request.TemporaryId
+                });
+                return;
+            }
+
+            // TODO: Persist message via CQRS command (to be implemented)
+            // For now, just broadcast the message
+            // In production, you should persist first, then broadcast
+
+            var messageId = Guid.NewGuid();
+            var timestamp = DateTime.UtcNow;
+
+            // Broadcast to room
+            await Clients.Group(request.RoomId.ToString()).SendAsync(
+                "ReceiveMessage",
+                new
+                {
+                    MessageId = messageId,
+                    RoomId = request.RoomId,
+                    Content = request.Content,
+                    SenderId = userId,
+                    SenderName = Context.User?.Identity?.Name ?? "Unknown",
+                    CreatedAt = timestamp,
+                    TemporaryId = request.TemporaryId
+                });
+
+            _logger.LogInformation(
+                "Message {MessageId} sent to room {RoomId} by user {UserId}",
+                messageId, request.RoomId, userId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending message to room {RoomId}", request.RoomId);
+
+            await Clients.Caller.SendAsync("MessageFailed", new
+            {
+                Error = "Failed to send message",
+                TemporaryId = request.TemporaryId
+            });
+        }
+    }
+
+    public async Task NotifyTyping(string roomId)
+    {
+        try
+        {
+            var userName = Context.User?.Identity?.Name ?? "Unknown";
+            
+            await Clients.OthersInGroup(roomId).SendAsync("UserTyping", new
+            {
+                UserName = userName,
+                RoomId = roomId,
+                Timestamp = DateTime.UtcNow
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in NotifyTyping");
+        }
     }
 
     /// <summary>
     /// Broadcasts to all clients in a room that a member has been added
     /// </summary>
-    public async System.Threading.Tasks.Task MemberAddedToRoom(string roomId, string userId, string userName)
+    public async Task MemberAddedToRoom(string roomId, string userId, string userName)
     {
-        await Clients.Group(roomId).SendAsync("MemberAdded", new
+        try
         {
-            roomId,
-            userId,
-            userName,
-            timestamp = DateTime.UtcNow
-        });
+            await Clients.Group(roomId).SendAsync("MemberAdded", new
+            {
+                roomId,
+                userId,
+                userName,
+                timestamp = DateTime.UtcNow
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in MemberAddedToRoom");
+        }
     }
 
     /// <summary>
     /// Broadcasts to all clients in a room that a member has been removed
     /// </summary>
-    public async System.Threading.Tasks.Task RoomMemberRemoved(string roomId, string userId, string userName)
+    public async Task RoomMemberRemoved(string roomId, string userId, string userName)
     {
-        await Clients.Group(roomId).SendAsync("MemberRemoved", new
+        try
         {
-            roomId,
-            userId,
-            userName,
-            timestamp = DateTime.UtcNow
-        });
+            await Clients.Group(roomId).SendAsync("MemberRemoved", new
+            {
+                roomId,
+                userId,
+                userName,
+                timestamp = DateTime.UtcNow
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in RoomMemberRemoved");
+        }
     }
 
     /// <summary>
     /// Broadcasts to all clients in a room that a member has left
     /// </summary>
-    public async System.Threading.Tasks.Task RoomMemberLeft(string roomId, string userId, string userName)
+    public async Task RoomMemberLeft(string roomId, string userId, string userName)
     {
-        await Clients.Group(roomId).SendAsync("MemberLeft", new
+        try
         {
-            roomId,
-            userId,
-            userName,
-            timestamp = DateTime.UtcNow
-        });
+            await Clients.Group(roomId).SendAsync("MemberLeft", new
+            {
+                roomId,
+                userId,
+                userName,
+                timestamp = DateTime.UtcNow
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in RoomMemberLeft");
+        }
     }
 
     /// <summary>
     /// Broadcasts to all clients in a room that messages have been read
     /// </summary>
-    public async System.Threading.Tasks.Task RoomMessagesRead(string roomId, string userId, string lastReadMessageId)
+    public async Task RoomMessagesRead(string roomId, string userId, string lastReadMessageId)
     {
-        await Clients.Group(roomId).SendAsync("MessagesRead", new
+        try
         {
-            roomId,
-            userId,
-            lastReadMessageId,
-            timestamp = DateTime.UtcNow
-        });
+            await Clients.Group(roomId).SendAsync("MessagesRead", new
+            {
+                roomId,
+                userId,
+                lastReadMessageId,
+                timestamp = DateTime.UtcNow
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in RoomMessagesRead");
+        }
     }
 }
+
+/// <summary>
+/// Request model for sending messages
+/// </summary>
+public record SendMessageRequest(
+    Guid RoomId,
+    string Content,
+    string? TemporaryId); // For client-side optimistic updates
+

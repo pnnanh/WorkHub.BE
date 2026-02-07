@@ -26,21 +26,29 @@ public sealed class TaskRepository : ITaskRepository
 
     public async System.Threading.Tasks.Task<List<TaskAggregate>> GetByOrganizationIdAsync(
         Guid organizationId,
+        int pageNumber = 1,
+        int pageSize = 100,
         CancellationToken cancellationToken = default)
     {
         return await _context.Tasks
-            .Include("_comments")
             .Where(t => t.OrganizationId == organizationId)
+            .OrderByDescending(t => t.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
     }
 
     public async System.Threading.Tasks.Task<List<TaskAggregate>> GetByAssigneeIdAsync(
         Guid assigneeId,
+        int pageNumber = 1,
+        int pageSize = 100,
         CancellationToken cancellationToken = default)
     {
         return await _context.Tasks
-            .Include("_comments")
             .Where(t => t.AssigneeId == assigneeId)
+            .OrderByDescending(t => t.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
     }
 

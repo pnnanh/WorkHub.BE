@@ -1,0 +1,143 @@
+# ============================================
+# WorkHub Backend - Docker Compose
+# Development Environment
+# ============================================
+
+version: '3.8'
+
+services:
+  # ============================================
+  # SQL Server Database
+  # ============================================
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: workhub-sqlserver
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=WorkHub@2025!
+      - MSSQL_PID=Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    networks:
+      - workhub-network
+    healthcheck:
+      test: /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P WorkHub@2025! -Q "SELECT 1" || exit 1
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # ============================================
+  # Redis Cache
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: workhub-redis
+    command: redis-server --appendonly yes --requirepass WorkHub@2025!
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - workhub-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "WorkHub@2025!", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ============================================
+  # RabbitMQ Message Broker
+  # ============================================
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: workhub-rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=workhub
+      - RABBITMQ_DEFAULT_PASS=WorkHub@2025!
+      - RABBITMQ_DEFAULT_VHOST=/
+    ports:
+      - "5672:5672"   # AMQP port
+      - "15672:15672" # Management UI
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - workhub-network
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ============================================
+  # Elasticsearch (Optional - for search)
+  # ============================================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: workhub-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks:
+      - workhub-network
+    healthcheck:
+      test: curl -s http://localhost:9200 >/dev/null || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ============================================
+  # Redis Commander (Redis UI)
+  # ============================================
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: workhub-redis-ui
+    environment:
+      - REDIS_HOSTS=local:redis:6379:0:WorkHub@2025!
+    ports:
+      - "8081:8081"
+    networks:
+      - workhub-network
+    depends_on:
+      - redis
+
+  # ============================================
+  # SQL Server Management Tool (Optional)
+  # ============================================
+  adminer:
+    image: adminer:latest
+    container_name: workhub-adminer
+    ports:
+      - "8080:8080"
+    networks:
+      - workhub-network
+    depends_on:
+      - sqlserver
+
+# ============================================
+# Networks
+# ============================================
+networks:
+  workhub-network:
+    driver: bridge
+
+# ============================================
+# Volumes
+# ============================================
+volumes:
+  sqlserver-data:
+    driver: local
+  redis-data:
+    driver: local
+  rabbitmq-data:
+    driver: local
+  elasticsearch-data:
+    driver: local
