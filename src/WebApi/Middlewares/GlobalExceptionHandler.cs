@@ -32,10 +32,14 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         var (statusCode, error) = exception switch
         {
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized,
-                Error.Unauthorized("Auth.Unauthorized", "Unauthorized access")),
+                BuildingBlocks.Result.Error.Unauthorized(
+                    BuildingBlocks.Result.ErrorCodes.AUTH_UNAUTHORIZED,
+                    "Unauthorized access")),
 
             _ => (StatusCodes.Status500InternalServerError,
-                Error.Internal("Server.InternalError", "An internal server error occurred"))
+                BuildingBlocks.Result.Error.Internal(
+                    BuildingBlocks.Result.ErrorCodes.GENERAL_INTERNAL_ERROR,
+                    "An internal server error occurred"))
         };
 
         var problemDetails = new ProblemDetails
@@ -47,9 +51,16 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Extensions =
             {
                 ["traceId"] = traceId,
-                ["errorCode"] = error.Code
+                ["errorCode"] = error.Code,
+                ["timestamp"] = DateTime.UtcNow
             }
         };
+
+        // Add metadata if available
+        if (error.Metadata != null && error.Metadata.Any())
+        {
+            problemDetails.Extensions["metadata"] = error.Metadata;
+        }
 
         httpContext.Response.StatusCode = statusCode;
         await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
@@ -64,6 +75,8 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         ErrorType.Conflict => "Conflict",
         ErrorType.Unauthorized => "Unauthorized",
         ErrorType.Forbidden => "Forbidden",
-        _ => "Internal Server Error"
+        ErrorType.Internal => "Internal Server Error",
+        _ => "Error"
     };
 }
+

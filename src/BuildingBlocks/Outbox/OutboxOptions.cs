@@ -31,4 +31,11 @@ public sealed class OutboxOptions
     /// Default: 30 days
     /// </summary>
     public int CleanupRetentionDays { get; set; } = 30;
+
+    /// <summary>
+    /// Maximum degree of parallelism for processing messages
+    /// Default: 10 (process up to 10 messages concurrently)
+    /// </summary>
+    public int MaxDegreeOfParallelism { get; set; } = 10;
 }
+

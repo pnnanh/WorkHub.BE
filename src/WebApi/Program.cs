@@ -21,6 +21,7 @@ using Users.API;
 using WebApi.Extensions;
 using WebApi.Filters;
 using WebApi.Middlewares;
+using Microsoft.FeatureManagement;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -48,6 +49,7 @@ builder.Services.AddControllers(options =>
 {
     options.Filters.Add<GlobalExceptionFilter>();
     options.Filters.Add<ValidationFilter>();
+    options.Filters.Add<PaginationHeaderFilter>();
 });
 builder.Services.AddEndpointsApiExplorer();
 
@@ -205,11 +207,11 @@ if (!string.IsNullOrEmpty(redisConnection))
         return StackExchange.Redis.ConnectionMultiplexer.Connect(configuration);
     });
 
-    // P0: Add Distributed Rate Limiting with Redis
+    // Add Distributed Rate Limiting with Redis
     builder.Services.AddDistributedRateLimiting(builder.Configuration);
 
 
-    // P0: Add SignalR with Redis Backplane for horizontal scaling
+    // Add SignalR with Redis Backplane for horizontal scaling
     builder.Services.AddSignalR()
         .AddStackExchangeRedis(redisConnection, options =>
         {
@@ -229,7 +231,7 @@ else
 builder.Services.Configure<Infrastructure.RateLimiting.DistributedRateLimitOptions>(
     builder.Configuration.GetSection("RateLimiting"));
 
-// P3: Optional Redis-backed session store
+// Optional Redis-backed session store
 var sessionSection = builder.Configuration.GetSection("Session");
 var sessionEnabled = sessionSection.GetValue<bool>("Enabled");
 if (sessionEnabled)
@@ -243,14 +245,17 @@ if (sessionEnabled)
     });
 }
 
-// P2: Add read replica support
+// Add read replica support
 builder.Services.AddReadReplicaSupport(builder.Configuration);
 
-// P3: Add Elasticsearch search services (with fallback)
+// Add Elasticsearch search services (with fallback)
 builder.Services.AddSearchServices(builder.Configuration);
 
 // Infrastructure Services (includes CurrentUserService, caching, email, etc.)
-builder.Services.AddInfrastructureServices();
+builder.Services.AddInfrastructureServices(builder.Configuration);
+
+// Cache warmup background service
+builder.Services.AddHostedService<Infrastructure.Caching.CacheWarmupHostedService>();
 
 // Scheduled job scheduling service (used by API/Application layers)
 builder.Services.AddScheduledJobScheduling();
@@ -268,16 +273,82 @@ builder.Services.AddNotificationsModule(builder.Configuration);
 builder.Services.AddFileStorageModule(builder.Configuration);
 builder.Services.AddAuditLogModule(builder.Configuration);
 
+// ============================================
+// GraphQL Configuration
+// ============================================
+builder.Services
+    .AddGraphQLServer()
+    .AddQueryType<WebApi.GraphQL.Queries.Query>()
+    .AddMutationType<WebApi.GraphQL.Mutations.Mutation>()
+    .AddSubscriptionType<WebApi.GraphQL.Subscriptions.Subscription>()
+    // Task Types
+    .AddType<WebApi.GraphQL.Types.TaskType>()
+    .AddType<WebApi.GraphQL.Types.TaskSearchResultType>()
+    // User Types
+    .AddType<WebApi.GraphQL.Types.UserType>()
+    // Team Types
+    .AddType<WebApi.GraphQL.Types.TeamType>()
+    // Meeting Types
+    .AddType<WebApi.GraphQL.Types.MeetingType>()
+    .AddType<WebApi.GraphQL.Types.MeetingAttendeeType>()
+    .AddType<WebApi.GraphQL.Types.AgendaItemType>()
+    .AddType<WebApi.GraphQL.Types.ActionItemType>()
+    // DataLoaders
+    .AddDataLoader<WebApi.GraphQL.DataLoaders.UsersDataLoader>()
+    .AddDataLoader<WebApi.GraphQL.DataLoaders.TeamsDataLoader>()
+    .AddDataLoader<WebApi.GraphQL.DataLoaders.MeetingsDataLoader>()
+    // Features
+    .AddFiltering()
+    .AddSorting()
+    .AddProjections()
+    .AddInMemorySubscriptions()
+    .ModifyRequestOptions(opt =>
+    {
+        opt.IncludeExceptionDetails = builder.Environment.IsDevelopment();
+        opt.ExecutionTimeout = TimeSpan.FromSeconds(30);
+    });
+
+
+// Register GraphQL event publisher
+builder.Services.AddScoped<WebApi.GraphQL.Subscriptions.IGraphQLEventPublisher, 
+    WebApi.GraphQL.Subscriptions.GraphQLEventPublisher>();
+
+// Register IRealtimeEventPublisher (abstraction for Application Layer)
+builder.Services.AddScoped<BuildingBlocks.Application.Events.IRealtimeEventPublisher>(sp => 
+    sp.GetRequiredService<WebApi.GraphQL.Subscriptions.GraphQLEventPublisher>());
+
+
+
+// Request/Response Logging
+builder.Services.AddRequestResponseLogging(options =>
+{
+    options.LogRequestBody = builder.Environment.IsDevelopment();
+    options.LogResponseBody = false; // Disable in production for performance
+    options.MaxBodyLength = 1000;
+});
+
+// Enhanced Health Checks
+builder.Services.AddHealthChecks()
+    .AddCheck<WebApi.HealthChecks.OutboxHealthCheck>("outbox", tags: new[] { "ready" })
+    .AddCheck<WebApi.HealthChecks.CacheHealthCheck>("cache", tags: new[] { "ready" })
+    .AddCheck<WebApi.HealthChecks.RateLimitHealthCheck>("ratelimit", tags: new[] { "ready" })
+    .AddCheck<WebApi.HealthChecks.RabbitMqHealthCheck>("rabbitmq", tags: new[] { "ready" })
+    .AddCheck<WebApi.HealthChecks.SendGridHealthCheck>("sendgrid", tags: new[] { "ready" })
+    .AddCheck<WebApi.HealthChecks.ElasticsearchHealthCheck>("elasticsearch", tags: new[] { "ready" })
+    .AddCheck<WebApi.HealthChecks.DatabaseConnectionPoolHealthCheck>("database-pool", tags: new[] { "ready" });
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline
 
-
-
-
+// Response Compression - add early for all responses
+app.UseResponseCompression();
 
 // Security Headers - add early in pipeline
 app.UseMiddleware<SecurityHeadersMiddleware>();
+
+// Request/Response Logging - after security headers
+app.UseRequestResponseLogging();
 
 // Exception Handler
 app.UseExceptionHandler();
@@ -321,6 +392,17 @@ app.UseMiddleware<TokenValidationMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Map GraphQL endpoint with WebSocket support for subscriptions
+app.MapGraphQL("/graphql")
+    .RequireAuthorization() // Require authentication for GraphQL
+    .WithOptions(new HotChocolate.AspNetCore.GraphQLServerOptions
+    {
+        Tool = 
+        {
+            Enable = app.Environment.IsDevelopment()
+        }
+    });
 
 // Enhanced health check endpoints
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions

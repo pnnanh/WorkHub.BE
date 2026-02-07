@@ -56,11 +56,15 @@ public sealed class NotificationRepository : INotificationRepository
 
     public async System.Threading.Tasks.Task<List<NotificationAggregate>> GetUnreadByUserIdAsync(
         Guid userId,
+        int pageNumber = 1,
+        int pageSize = 50,
         CancellationToken cancellationToken = default)
     {
         return await _context.Notifications
             .Where(n => n.UserId == userId && !n.IsRead)
             .OrderByDescending(n => n.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
     }
 
