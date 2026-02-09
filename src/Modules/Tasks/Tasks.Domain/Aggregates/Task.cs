@@ -248,111 +248,123 @@ public sealed class Task : AggregateRoot<TaskId>
         return Result.Success();
     }
 
-    public Result AddChecklistItem(string description)
+    public Result AddChecklistItem(string description, Guid requestingUserId)
     {
-        if (Status == TaskStatusEnum.Cancelled)
-            return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot add checklist items to cancelled task"));
-
-        if (Status == TaskStatusEnum.Done)
-            return Result.Failure(
-                Error.Validation("Task.Completed", "Cannot add checklist items to completed task"));
-
         if (string.IsNullOrWhiteSpace(description))
             return Result.Failure(
-                Error.Validation("Task.ChecklistItem.Empty", "Checklist item description is required"));
+                Error.Validation("Task.Checklist.Empty", "Checklist item description is required"));
 
         if (description.Length > 500)
             return Result.Failure(
-                Error.Validation("Task.ChecklistItem.TooLong", "Checklist item cannot exceed 500 characters"));
+                Error.Validation("Task.Checklist.TooLong", "Checklist item description cannot exceed 500 characters"));
 
-        if (_checklistItems.Count >= 50)
+        if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.ChecklistItem.MaxReached", "Maximum 50 checklist items per task"));
+                Error.Validation("Task.Cancelled", "Cannot add checklist items to cancelled task"));
 
         var itemId = Guid.NewGuid();
         var order = _checklistItems.Count + 1;
         var item = new ChecklistItem(itemId, Id.Value, description.Trim(), order, DateTime.UtcNow);
         _checklistItems.Add(item);
 
-        RaiseDomainEvent(new ChecklistItemAddedDomainEvent(Id.Value, itemId, description.Trim()));
+        RaiseDomainEvent(new TaskChecklistItemAddedDomainEvent(Id.Value, itemId, description.Trim(), requestingUserId));
 
         return Result.Success();
     }
 
-    public Result ToggleChecklistItem(Guid itemId, Guid userId)
+    public Result ToggleChecklistItem(Guid itemId, Guid requestingUserId)
     {
-        var item = _checklistItems.FirstOrDefault(c => c.Id == itemId);
+        var item = _checklistItems.FirstOrDefault(i => i.Id == itemId);
         if (item is null)
             return Result.Failure(
-                Error.NotFound("Task.ChecklistItem.NotFound", "Checklist item not found"));
+                Error.NotFound("Task.Checklist.NotFound", "Checklist item not found"));
 
-        item.Toggle(userId);
+        if (Status == TaskStatusEnum.Cancelled)
+            return Result.Failure(
+                Error.Validation("Task.Cancelled", "Cannot modify checklist of cancelled task"));
 
-        RaiseDomainEvent(new ChecklistItemToggledDomainEvent(Id.Value, itemId, item.IsCompleted, userId));
+        item.Toggle(requestingUserId);
+
+        RaiseDomainEvent(new TaskChecklistItemToggledDomainEvent(Id.Value, itemId, item.IsCompleted, requestingUserId));
 
         return Result.Success();
     }
 
-    public Result DeleteChecklistItem(Guid itemId)
+    public Result DeleteChecklistItem(Guid itemId, Guid requestingUserId)
     {
-        var item = _checklistItems.FirstOrDefault(c => c.Id == itemId);
+        var item = _checklistItems.FirstOrDefault(i => i.Id == itemId);
         if (item is null)
             return Result.Failure(
-                Error.NotFound("Task.ChecklistItem.NotFound", "Checklist item not found"));
+                Error.NotFound("Task.Checklist.NotFound", "Checklist item not found"));
+
+        if (Status == TaskStatusEnum.Cancelled)
+            return Result.Failure(
+                Error.Validation("Task.Cancelled", "Cannot modify checklist of cancelled task"));
 
         _checklistItems.Remove(item);
 
-        RaiseDomainEvent(new ChecklistItemDeletedDomainEvent(Id.Value, itemId));
+        RaiseDomainEvent(new TaskChecklistItemDeletedDomainEvent(Id.Value, itemId, requestingUserId));
 
         return Result.Success();
     }
 
-    public Result SetReminder(DateTime reminderAt)
+    public Result SetReminder(DateTime reminderTime, Guid requestingUserId)
     {
-        if (reminderAt <= DateTime.UtcNow)
+        if (reminderTime <= DateTime.UtcNow)
             return Result.Failure(
                 Error.Validation("Task.Reminder.Past", "Reminder time must be in the future"));
 
-        if (DueDate.HasValue && reminderAt > DueDate.Value)
+        if (Status == TaskStatusEnum.Cancelled || Status == TaskStatusEnum.Done)
             return Result.Failure(
-                Error.Validation("Task.Reminder.AfterDueDate", "Reminder must be before due date"));
+                Error.Validation("Task.InvalidStatus", "Cannot set reminder for cancelled or completed tasks"));
 
-        ReminderAt = reminderAt;
+        if (DueDate.HasValue && reminderTime > DueDate.Value)
+            return Result.Failure(
+                Error.Validation("Task.Reminder.AfterDueDate", "Reminder time cannot be after due date"));
 
-        RaiseDomainEvent(new ReminderSetDomainEvent(Id.Value, reminderAt));
+        ReminderAt = reminderTime;
+
+        RaiseDomainEvent(new TaskReminderSetDomainEvent(Id.Value, reminderTime, requestingUserId));
 
         return Result.Success();
     }
 
-    public Result RemoveReminder()
-        {
-            ReminderAt = null;
+    public Result RemoveReminder(Guid requestingUserId)
+    {
+        if (!ReminderAt.HasValue)
+            return Result.Success(); // No reminder to remove
 
-            RaiseDomainEvent(new ReminderRemovedDomainEvent(Id.Value));
+        ReminderAt = null;
 
-            return Result.Success();
-        }
+        RaiseDomainEvent(new TaskReminderRemovedDomainEvent(Id.Value, requestingUserId));
 
-        public Result Unassign()
-        {
-            if (Status == TaskStatusEnum.Cancelled || Status == TaskStatusEnum.Done)
-                return Result.Failure(
-                    Error.Validation("Task.CannotUnassign", "Cannot unassign completed or cancelled task"));
+        return Result.Success();
+    }
 
-            if (AssigneeId is null)
-                return Result.Success(); // Already unassigned
 
-            var previousAssignee = AssigneeId;
-            AssigneeId = null;
 
-            RaiseDomainEvent(new TaskUnassignedDomainEvent(Id.Value, previousAssignee.Value));
 
-            return Result.Success();
-        }
 
-        public Result AddAttachment(Guid fileId)
-        {
+    public Result Unassign()
+    {
+        if (Status == TaskStatusEnum.Cancelled || Status == TaskStatusEnum.Done)
+            return Result.Failure(
+                Error.Validation("Task.CannotUnassign", "Cannot unassign completed or cancelled task"));
+
+        if (AssigneeId is null)
+            return Result.Success(); // Already unassigned
+
+        var previousAssignee = AssigneeId;
+        AssigneeId = null;
+
+        RaiseDomainEvent(new TaskUnassignedDomainEvent(Id.Value, previousAssignee.Value));
+
+        return Result.Success();
+    }
+
+    public Result AddAttachment(Guid fileId)
+    {
+
             if (Status == TaskStatusEnum.Cancelled)
                 return Result.Failure(
                     Error.Validation("Task.Cancelled", "Cannot add attachments to cancelled task"));

@@ -5,4 +5,7 @@ namespace Tasks.Application.Commands.ToggleChecklistItem;
 
 public sealed record ToggleChecklistItemCommand(
     Guid TaskId,
-    Guid ChecklistItemId) : ICommand<Result>;
+    Guid ChecklistItemId,
+    Guid RequestingUserId) : ICommand<Result>;
+
+

@@ -38,6 +38,7 @@ internal sealed class DuplicateTaskCommandHandler : ICommandHandler<DuplicateTas
         // Create a duplicate with a modified title
         var duplicateTitle = $"{originalTask.Title} (Copy)";
 
+
         var duplicateResult = TaskAggregate.Create(
             originalTask.OrganizationId,
             originalTask.TeamId,
@@ -53,7 +54,7 @@ internal sealed class DuplicateTaskCommandHandler : ICommandHandler<DuplicateTas
         // Copy checklist items
         foreach (var item in originalTask.ChecklistItems)
         {
-            duplicateResult.Value.AddChecklistItem(item.Description);
+            duplicateResult.Value.AddChecklistItem(item.Description, currentUserId);
         }
 
         await _taskRepository.AddAsync(duplicateResult.Value, cancellationToken);
@@ -62,3 +63,5 @@ internal sealed class DuplicateTaskCommandHandler : ICommandHandler<DuplicateTas
         return Result<Guid>.Success(duplicateResult.Value.Id.Value);
     }
 }
+
+

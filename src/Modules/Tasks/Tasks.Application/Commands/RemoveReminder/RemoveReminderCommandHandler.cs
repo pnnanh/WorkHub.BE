@@ -28,7 +28,7 @@ internal sealed class RemoveReminderCommandHandler : ICommandHandler<RemoveRemin
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var result = task.RemoveReminder();
+        var result = task.RemoveReminder(request.RequestingUserId);
         if (result.IsFailure)
             return result;
 

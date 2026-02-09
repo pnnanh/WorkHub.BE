@@ -1,6 +1,6 @@
 ﻿# WorkHub Backend - Project Structure & Architecture Documentation
 
-> **Version:** 3.0  
+> **Version:** 3.2.1  
 > **Last Updated:** February 2026  
 > **Target Framework:** .NET 10  
 > **Architecture:** Modular Monolith with Clean Architecture + GraphQL
@@ -79,6 +79,18 @@ WorkHub.BE/
 │   ├── EndToEndTests/                # End-to-end tests
 │   └── PerformanceTests/             # Load and performance testing (planned)
 ├── docs/                             # Documentation
+│   ├── architecture/                 # Architecture deep-dives
+│   │   ├── OVERVIEW.md               # High-level architecture overview
+│   │   ├── PROJECT_STRUCTURE.md      # This file - complete project structure
+│   │   ├── DECISIONS.md              # Architecture decisions (ADRs)
+│   │   └── PATTERNS.md               # Architectural patterns
+│   ├── guides/                       # Developer guides
+│   │   ├── DEVELOPMENT.md            # Coding standards & patterns
+│   │   ├── TESTING.md                # Testing strategy
+│   │   ├── DEPLOYMENT.md             # Deployment & rollback
+│   │   ├── PERFORMANCE.md            # Performance optimization
+│   │   ├── TROUBLESHOOTING.md        # Common issues & solutions
+│   │   └── AI_CODING.md              # AI-assisted development
 │   ├── modules/                      # Module-specific business logic docs
 │   │   ├── AUDITLOG_BUSINESS_LOGIC.md
 │   │   ├── AUTH_BUSINESS_LOGIC.md
@@ -91,26 +103,21 @@ WorkHub.BE/
 │   │   ├── TASKS_BUSINESS_LOGIC.md
 │   │   ├── TEAMS_BUSINESS_LOGIC.md
 │   │   └── USERS_BUSINESS_LOGIC.md
-│   ├── ADVANCED_FEATURES.md          # Advanced feature implementations
-│   ├── AI_AUTOCODING_GUIDE.md        # AI autocoding guide
-│   ├── AI_PROMPT_TEMPLATES.md        # AI prompt templates
+│   ├── reference/                    # Reference material
+│   │   ├── CONFIGURATION.md          # All configuration options
+│   │   ├── IMPLEMENTATION_STATUS.md  # API status & endpoint list
+│   │   ├── DATABASE.md               # Database schema & optimization
+│   │   ├── DATABASE_ER_DIAGRAM.md    # ER diagrams
+│   │   ├── GRAPHQL.md                # GraphQL implementation
+│   │   └── ADVANCED_FEATURES.md      # Outbox, caching, messaging
 │   ├── API_REFERENCE.md              # API endpoint documentation
-│   ├── architecture-decision-guide.md # Vertical Slice vs Layered guide
-│   ├── architecture_decisions.md     # Architecture decisions log
-│   ├── ARCHITECTURE_OVERVIEW.md      # High-level architecture overview
-│   ├── business_logic_project.md     # Business logic & gap analysis
 │   ├── CHANGELOG.md                  # Version changelog
-│   ├── CONFIGURATION_REFERENCE.md    # Configuration settings reference
-│   ├── DATABASE_ER_DIAGRAM.md        # ER diagram documentation
-│   ├── DATABASE_OPTIMIZATION_GUIDE.md # Database optimization
-│   ├── DEVELOPMENT_GUIDELINES.md     # Coding standards and best practices
+│   ├── CONTRIBUTING.md               # Contributor guidelines
+│   ├── DEVELOPER_GUIDE.md            # Complete dev onboarding guide
 │   ├── GETTING_STARTED.md            # Setup and running instructions
-│   ├── GRAPHQL_COMPLETION.md         # GraphQL implementation status
-│   ├── PROJECT_STRUCTURE.md          # This file - complete project structure
+│   ├── QUICK_START.md                # 5-minute setup
 │   ├── README.md                     # Documentation index
-│   ├── TESTING_STRATEGY.md           # Testing approach and guidelines
-│   ├── TROUBLESHOOTING.md            # Troubleshooting guide
-│   └── workhub-backend_analysis.md   # Backend analysis
+│   └── SECURITY.md                   # Security policy
 └── WorkHub.sln                       # Solution file
 ```
 
@@ -714,7 +721,7 @@ src/Modules/{ModuleName}/
 
 ### Module Layer Structure
 
-**Note:** WorkHub uses both **Vertical Slice Architecture** and **Layered Architecture** depending on module complexity. See [Architecture Decision Guide](architecture-decision-guide.md) for details.
+**Note:** WorkHub uses both **Vertical Slice Architecture** and **Layered Architecture** depending on module complexity. See [Architecture Decisions](DECISIONS.md) for details.
 
 #### Domain Layer (`*.Domain`)
 ```
@@ -1134,9 +1141,14 @@ Meetings.API/
 ├── Requests/
 │   ├── AddAgendaItemRequest.cs
 │   ├── AddAttendeeRequest.cs
+│   ├── AddMeetingNotesRequest.cs
+│   ├── AddMinutesActionItemDto.cs
+│   ├── AddMinutesRequest.cs
+│   ├── CancelMeetingRequest.cs
 │   ├── CreateMeetingRequest.cs
 │   ├── RescheduleMeetingRequest.cs
 │   ├── RespondToMeetingRequest.cs
+│   ├── UpdateAgendaItemRequest.cs
 │   └── UpdateMinutesRequest.cs
 └── MeetingsModule.cs
 ```
@@ -1145,20 +1157,20 @@ Meetings.API/
 ```
 Meetings.Application/
 ├── Commands/
-│   ├── CreateMeeting/
-│   ├── RescheduleMeeting/
-│   ├── CancelMeeting/
-│   ├── StartMeeting/
-│   ├── EndMeeting/
-│   ├── AddAttendee/
-│   ├── RemoveAttendee/
-│   ├── RespondToMeeting/
 │   ├── AddAgendaItem/
-│   ├── UpdateAgendaItem/
-│   ├── DeleteAgendaItem/
+│   ├── AddAttendee/
+│   ├── AddMeetingNotes/
 │   ├── AddMinutes/
-│   ├── UpdateMinutes/
-│   └── AddMeetingNotes/
+│   ├── CancelMeeting/
+│   ├── CreateMeeting/
+│   ├── DeleteAgendaItem/
+│   ├── EndMeeting/
+│   ├── RemoveAttendee/
+│   ├── RescheduleMeeting/
+│   ├── RespondToMeeting/
+│   ├── StartMeeting/
+│   ├── UpdateAgendaItem/
+│   └── UpdateMinutes/
 ├── Queries/
 │   ├── GetMeetingDetails/
 │   ├── ListMeetings/
@@ -2012,19 +2024,20 @@ tests/
 
 ## Related Documentation
 
-- [Architecture Decision Guide](architecture-decision-guide.md) - Vertical Slice vs Layered architecture decisions
-- [Architecture Decisions](architecture_decisions.md) - Architecture decision log (NEW)
-- [Architecture Overview](ARCHITECTURE_OVERVIEW.md) - High-level architecture overview
-- [Advanced Features](ADVANCED_FEATURES.md) - Advanced feature implementations (NEW)
-- [API Reference](API_REFERENCE.md) - REST API endpoint documentation
-- [GraphQL Completion](GRAPHQL_COMPLETION.md) - GraphQL implementation status (NEW)
-- [Development Guidelines](DEVELOPMENT_GUIDELINES.md) - Coding standards and best practices
-- [Configuration Reference](CONFIGURATION_REFERENCE.md) - Configuration settings reference
-- [Database Setup Guide](database-setup-guide.md) - Database setup instructions (NEW)
-- [Database Optimization Guide](DATABASE_OPTIMIZATION_GUIDE.md) - Database optimization (NEW)
-- [Testing Strategy](TESTING_STRATEGY.md) - Testing approach and guidelines
-- [Getting Started](GETTING_STARTED.md) - Setup and running instructions
-- [Troubleshooting](TROUBLESHOOTING.md) - Common issues and solutions (NEW)
+- [Architecture Overview](OVERVIEW.md) - High-level architecture overview
+- [Architecture Decisions](DECISIONS.md) - Architecture decision records (ADRs)
+- [Architecture Patterns](PATTERNS.md) - Architectural patterns used
+- [API Reference](../API_REFERENCE.md) - REST API endpoint documentation
+- [Implementation Status](../reference/IMPLEMENTATION_STATUS.md) - API status & endpoint list
+- [Advanced Features](../reference/ADVANCED_FEATURES.md) - Outbox, caching, messaging
+- [GraphQL](../reference/GRAPHQL.md) - GraphQL implementation
+- [Configuration](../reference/CONFIGURATION.md) - All configuration options
+- [Database](../reference/DATABASE.md) - Database schema & optimization
+- [Development Guide](../guides/DEVELOPMENT.md) - Coding standards and best practices
+- [Testing Guide](../guides/TESTING.md) - Testing approach and guidelines
+- [Deployment Guide](../guides/DEPLOYMENT.md) - Deployment & rollback
+- [Troubleshooting](../guides/TROUBLESHOOTING.md) - Common issues and solutions
+- [Getting Started](../GETTING_STARTED.md) - Setup and running instructions
 
 ---
 
@@ -2061,19 +2074,23 @@ tests/
 
 | File | Purpose |
 |------|---------|
-| `README.md` | Project overview and setup instructions |
-| `docs/PROJECT_STRUCTURE.md` | This file - complete project structure reference |
-| `docs/architecture-decision-guide.md` | Architecture pattern decision guide |
-| `docs/ARCHITECTURE_OVERVIEW.md` | High-level architecture documentation |
-| `docs/API_REFERENCE.md` | API endpoint documentation |
-| `docs/DEVELOPMENT_GUIDELINES.md` | Coding standards and best practices |
-| `docs/CONFIGURATION_REFERENCE.md` | Configuration settings reference |
-| `docs/TESTING_STRATEGY.md` | Testing approach and guidelines |
+| `docs/README.md` | Documentation index and navigation |
+| `docs/architecture/PROJECT_STRUCTURE.md` | This file - complete project structure reference |
+| `docs/architecture/OVERVIEW.md` | High-level architecture overview |
+| `docs/architecture/DECISIONS.md` | Architecture decision records (ADRs) |
+| `docs/architecture/PATTERNS.md` | Architectural patterns used |
+| `docs/API_REFERENCE.md` | REST API endpoint documentation |
+| `docs/reference/IMPLEMENTATION_STATUS.md` | API status & endpoint list |
+| `docs/reference/CONFIGURATION.md` | All configuration options |
+| `docs/guides/DEVELOPMENT.md` | Coding standards and best practices |
+| `docs/guides/TESTING.md` | Testing approach and guidelines |
 | `docs/GETTING_STARTED.md` | Setup and running instructions |
 
 ---
 
 ## Common Folder Names and Their Purpose
+
+
 
 ### Application Layer Folders
 
@@ -2344,4 +2361,4 @@ public class TaskCreatedDomainEventHandler
 
 ---
 
-*Document Version: 3.0 | Last Updated: February 2026*
+*Document Version: 3.2.1 | Last Updated: February 2026*

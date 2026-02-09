@@ -5,4 +5,5 @@ namespace Tasks.Application.Commands.AddChecklistItem;
 
 public sealed record AddChecklistItemCommand(
     Guid TaskId,
-    string Description) : ICommand<Result<Guid>>;
+    string Description,
+    Guid RequestingUserId) : ICommand<Result<Guid>>;

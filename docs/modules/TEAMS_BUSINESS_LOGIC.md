@@ -174,5 +174,5 @@ public enum TeamStatus { Active = 0, Archived = 1 }
 
 ---
 
-**Last Updated:** January 2026  
+**Last Updated:** February 2026  
 **Status:** Production Ready

@@ -1,6 +1,10 @@
 # Developer Guide
 
-**Complete guide for developers joining the WorkHub Backend project**
+**Complete onboarding guide for developers joining the WorkHub Backend project**
+
+> **?? New to the project?** Start here! This guide walks you through setup, architecture basics, and your first feature.
+> 
+> **?? Looking for coding standards?** See [Development Guidelines](./guides/DEVELOPMENT.md) for detailed coding standards and conventions.
 
 **Version:** 3.2.0  
 **Last Updated:** February 2026

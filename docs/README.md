@@ -35,22 +35,28 @@ docs/
 ?   ??? API_REFERENCE.md         # All endpoints
 ?   ??? GETTING_STARTED.md       # Detailed setup
 ?   ??? CHANGELOG.md             # Version history
+?   ??? CONTRIBUTING.md          # Contributor guidelines
+?   ??? SECURITY.md              # Security policy
 ?
-??? ??? architecture/
+??? ?? architecture/
 ?   ??? OVERVIEW.md              # Architecture deep-dive
-?   ??? PROJECT_STRUCTURE.md     # Complete folder structure  
+?   ??? PROJECT_STRUCTURE.md     # Complete folder structure
 ?   ??? DECISIONS.md             # Architecture decisions (ADRs)
+?   ??? PATTERNS.md              # Architectural patterns
 ?
 ??? ?? guides/
 ?   ??? DEVELOPMENT.md           # Coding standards & patterns
 ?   ??? TESTING.md               # Testing strategy
+?   ??? DEPLOYMENT.md            # Deployment & rollback
+?   ??? PERFORMANCE.md           # Performance optimization
 ?   ??? TROUBLESHOOTING.md       # Common issues & solutions
 ?   ??? AI_CODING.md             # AI-assisted development
 ?
 ??? ?? reference/
 ?   ??? CONFIGURATION.md         # All configuration options
-?   ??? IMPLEMENTATION_STATUS.md # What's done, what's missing
+?   ??? IMPLEMENTATION_STATUS.md # API status & endpoint list
 ?   ??? DATABASE.md              # Database schema & optimization
+?   ??? DATABASE_ER_DIAGRAM.md   # ER diagrams
 ?   ??? GRAPHQL.md               # GraphQL implementation
 ?   ??? ADVANCED_FEATURES.md     # Outbox, caching, messaging
 ?
@@ -85,7 +91,7 @@ docs/
 
 ### Path 4: AI-Assisted Development
 1. [Developer Guide](./DEVELOPER_GUIDE.md) - Understand the codebase
-2. [AI Coding Guide](./AI_AUTOCODING_GUIDE.md) - AI code generation rules
+2. [AI Coding Guide](./guides/AI_CODING.md) - AI code generation rules
 3. [Development Guide](./guides/DEVELOPMENT.md) - Patterns to follow
 
 ---
@@ -149,20 +155,20 @@ dotnet run --project src/WebApi
 |--------|-----------|--------|
 | Auth | 8 | ? Complete |
 | Users | 10 | ? Complete |
-| Organizations | 12 | ?? 1 missing |
+| Organizations | 15 | ? Complete |
 | Teams | 12 | ? Complete |
-| Tasks | 25 | ?? 8 missing |
-| Calendar | 12 | ?? 2 missing |
-| Meetings | 20 | ?? 6 missing |
-| Chat | 13 | ?? 6 missing |
+| Tasks | 26 | ? Complete |
+| Calendar | 13 | ? Complete |
+| Meetings | 20 | ? Complete |
+| Chat | 16 | ? Complete |
 | Notifications | 10 | ? Complete |
 | FileStorage | 11 | ? Complete |
 | AuditLog | 5 | ? Complete |
 
-**Total:** 138 endpoints (~85% complete)
+**Total:** 146 endpoints (100% complete)
 
 ?? **Full details:** [API Reference](./API_REFERENCE.md)  
-?? **Missing features:** [Implementation Status](./reference/IMPLEMENTATION_STATUS.md)
+?? **Implementation status:** [Implementation Status](./reference/IMPLEMENTATION_STATUS.md)
 
 ---
 
@@ -184,12 +190,12 @@ dotnet run --project src/WebApi
 | Metric | Value |
 |--------|-------|
 | **Modules** | 11 business modules |
-| **Endpoints** | 138 (REST + GraphQL) |
+| **Endpoints** | 146 (REST + GraphQL) |
 | **Architecture** | Clean Architecture + DDD |
 | **Patterns** | CQRS, Outbox, Repository, Mediator |
 | **Real-time** | SignalR (Chat, Notifications) |
 | **Testing** | Unit, Integration, E2E |
-| **Documentation** | 29 files (streamlined!) |
+| **Documentation** | 35 files |
 
 ---
 

@@ -2,6 +2,9 @@ using BuildingBlocks.Domain;
 
 namespace Tasks.Domain.Events;
 
-public sealed record ReminderSetDomainEvent(
+public sealed record TaskReminderSetDomainEvent(
     Guid TaskId,
-    DateTime ReminderAt) : DomainEvent;
+    DateTime ReminderAt,
+    Guid RequestingUserId) : DomainEvent;
+
+

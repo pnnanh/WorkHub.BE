@@ -41,10 +41,12 @@ namespace Tasks.API.Controllers;
 public sealed class TasksController : ControllerBase
 {
     private readonly ISender _sender;
+    private readonly ICurrentUserService _currentUserService;
 
-    public TasksController(ISender sender)
+    public TasksController(ISender sender, ICurrentUserService currentUserService)
     {
         _sender = sender;
+        _currentUserService = currentUserService;
     }
 
     [HttpPost]
@@ -194,7 +196,8 @@ public sealed class TasksController : ControllerBase
     [HttpPost("{id:guid}/checklist")]
     public async Task<IActionResult> AddChecklistItem(Guid id, [FromBody] AddChecklistItemRequest request, CancellationToken cancellationToken)
     {
-        var command = new AddChecklistItemCommand(id, request.Description);
+        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        var command = new AddChecklistItemCommand(id, request.Description, userId);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess
@@ -205,7 +208,8 @@ public sealed class TasksController : ControllerBase
     [HttpPut("{id:guid}/checklist/{itemId:guid}/toggle")]
     public async Task<IActionResult> ToggleChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
     {
-        var command = new ToggleChecklistItemCommand(id, itemId);
+        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        var command = new ToggleChecklistItemCommand(id, itemId, userId);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess
@@ -216,7 +220,8 @@ public sealed class TasksController : ControllerBase
     [HttpDelete("{id:guid}/checklist/{itemId:guid}")]
     public async Task<IActionResult> DeleteChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
     {
-        var command = new DeleteChecklistItemCommand(id, itemId);
+        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        var command = new DeleteChecklistItemCommand(id, itemId, userId);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess
@@ -227,7 +232,8 @@ public sealed class TasksController : ControllerBase
     [HttpPost("{id:guid}/reminder")]
     public async Task<IActionResult> SetReminder(Guid id, [FromBody] SetReminderRequest request, CancellationToken cancellationToken)
     {
-        var command = new SetReminderCommand(id, request.ReminderAt);
+        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        var command = new SetReminderCommand(id, request.ReminderAt, userId);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess
@@ -238,7 +244,8 @@ public sealed class TasksController : ControllerBase
     [HttpDelete("{id:guid}/reminder")]
     public async Task<IActionResult> RemoveReminder(Guid id, CancellationToken cancellationToken)
     {
-        var command = new RemoveReminderCommand(id);
+        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        var command = new RemoveReminderCommand(id, userId);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess

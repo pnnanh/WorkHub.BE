@@ -2,5 +2,8 @@ using BuildingBlocks.Domain;
 
 namespace Tasks.Domain.Events;
 
-public sealed record ReminderRemovedDomainEvent(
-    Guid TaskId) : DomainEvent;
+public sealed record TaskReminderRemovedDomainEvent(
+    Guid TaskId,
+    Guid RequestingUserId) : DomainEvent;
+
+

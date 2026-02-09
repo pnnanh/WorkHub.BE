@@ -2,6 +2,9 @@ using BuildingBlocks.Domain;
 
 namespace Tasks.Domain.Events;
 
-public sealed record ChecklistItemDeletedDomainEvent(
+public sealed record TaskChecklistItemDeletedDomainEvent(
     Guid TaskId,
-    Guid ChecklistItemId) : DomainEvent;
+    Guid ChecklistItemId,
+    Guid RequestingUserId) : DomainEvent;
+
+

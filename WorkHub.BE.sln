@@ -135,25 +135,14 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EndToEndTests", "tests\EndT
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{D51A0705-0668-485F-8267-1DED370E9905}"
 	ProjectSection(SolutionItems) = preProject
-		docs\ADVANCED_FEATURES.md = docs\ADVANCED_FEATURES.md
-		docs\ai_backend_autocoding_guide.md = docs\ai_backend_autocoding_guide.md
-		docs\ai_backend_prompt_templates.md = docs\ai_backend_prompt_templates.md
 		docs\API_REFERENCE.md = docs\API_REFERENCE.md
-		docs\architecture-decision-guide.md = docs\architecture-decision-guide.md
-		docs\architecture_decisions.md = docs\architecture_decisions.md
-		docs\ARCHITECTURE_OVERVIEW.md = docs\ARCHITECTURE_OVERVIEW.md
-		docs\business_logic_project.md = docs\business_logic_project.md
 		docs\CHANGELOG.md = docs\CHANGELOG.md
-		docs\company_management_project_architecture.md = docs\company_management_project_architecture.md
-		docs\CONFIGURATION_REFERENCE.md = docs\CONFIGURATION_REFERENCE.md
-		docs\database-setup-guide.md = docs\database-setup-guide.md
-		docs\DATABASE_OPTIMIZATION_GUIDE.md = docs\DATABASE_OPTIMIZATION_GUIDE.md
-		docs\DEVELOPMENT_GUIDELINES.md = docs\DEVELOPMENT_GUIDELINES.md
+		docs\CONTRIBUTING.md = docs\CONTRIBUTING.md
+		docs\DEVELOPER_GUIDE.md = docs\DEVELOPER_GUIDE.md
 		docs\GETTING_STARTED.md = docs\GETTING_STARTED.md
-		docs\GRAPHQL_COMPLETION.md = docs\GRAPHQL_COMPLETION.md
-		docs\PROJECT_STRUCTURE.md = docs\PROJECT_STRUCTURE.md
+		docs\QUICK_START.md = docs\QUICK_START.md
 		docs\README.md = docs\README.md
-		docs\TROUBLESHOOTING.md = docs\TROUBLESHOOTING.md
+		docs\SECURITY.md = docs\SECURITY.md
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{26F3DB70-D794-4F2F-8FEF-0EADDAE71FD6}"
@@ -186,10 +175,32 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkHub.OutboxWorker", "src\WorkHub.OutboxWorker\WorkHub.OutboxWorker.csproj", "{AED05AE0-EB51-FD7D-3ACA-07A3A0270107}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "architecture", "architecture", "{745E773B-5C3C-4156-8ED5-8ED34104CC1B}"
+	ProjectSection(SolutionItems) = preProject
+		docs\architecture\DECISIONS.md = docs\architecture\DECISIONS.md
+		docs\architecture\OVERVIEW.md = docs\architecture\OVERVIEW.md
+		docs\architecture\PATTERNS.md = docs\architecture\PATTERNS.md
+		docs\architecture\PROJECT_STRUCTURE.md = docs\architecture\PROJECT_STRUCTURE.md
+	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "guides", "guides", "{A462B2CA-B558-4525-ACC0-07327C331FFA}"
+	ProjectSection(SolutionItems) = preProject
+		docs\guides\AI_CODING.md = docs\guides\AI_CODING.md
+		docs\guides\DEPLOYMENT.md = docs\guides\DEPLOYMENT.md
+		docs\guides\DEVELOPMENT.md = docs\guides\DEVELOPMENT.md
+		docs\guides\PERFORMANCE.md = docs\guides\PERFORMANCE.md
+		docs\guides\TESTING.md = docs\guides\TESTING.md
+		docs\guides\TROUBLESHOOTING.md = docs\guides\TROUBLESHOOTING.md
+	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "reference", "reference", "{801B7E00-D2EA-4107-A752-143D122C7F47}"
+	ProjectSection(SolutionItems) = preProject
+		docs\reference\ADVANCED_FEATURES.md = docs\reference\ADVANCED_FEATURES.md
+		docs\reference\CONFIGURATION.md = docs\reference\CONFIGURATION.md
+		docs\reference\DATABASE.md = docs\reference\DATABASE.md
+		docs\reference\DATABASE_ER_DIAGRAM.md = docs\reference\DATABASE_ER_DIAGRAM.md
+		docs\reference\GRAPHQL.md = docs\reference\GRAPHQL.md
+		docs\reference\IMPLEMENTATION_STATUS.md = docs\reference\IMPLEMENTATION_STATUS.md
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
