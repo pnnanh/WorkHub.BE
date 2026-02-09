@@ -12,8 +12,8 @@ using Users.Application.Commands.UpdateUserPreferences;
 using Users.Application.Queries.GetCurrentUser;
 using Users.Application.Queries.GetUserPreferences;
 using Users.Application.Queries.GetUserProfile;
-using Users.Application.Queries.ListUsers;
 using Users.Application.Queries.SearchUsers;
+using WorkHub.Users.Application.Queries.ListUsers;
 
 namespace Users.API.Controllers;
 
@@ -41,11 +41,13 @@ public class UsersController : ControllerBase
         var query = new GetCurrentUserQuery();
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : Unauthorized(new { error = result.Error.Code, message = result.Error.Message });
+        if (result.IsSuccess)
+            return Ok(result.Value);
+
+        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
+            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
+
+        return Unauthorized(new { error = result.Error.Code, message = result.Error.Message });
     }
 
     /// <summary>
@@ -82,11 +84,13 @@ public class UsersController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { message = "Profile updated successfully" })
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        if (result.IsSuccess)
+            return Ok(new { message = "Profile updated successfully" });
+
+        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
+            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
+
+        return BadRequest(new { error = result.Error.Code, message = result.Error.Message });
     }
 
     /// <summary>
@@ -106,11 +110,13 @@ public class UsersController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { message = "User deactivated successfully" })
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        if (result.IsSuccess)
+            return Ok(new { message = "User deactivated successfully" });
+
+        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
+            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
+
+        return BadRequest(new { error = result.Error.Code, message = result.Error.Message });
     }
 
     /// <summary>
@@ -125,11 +131,13 @@ public class UsersController : ControllerBase
         var command = new ActivateUserCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { message = "User activated successfully" })
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        if (result.IsSuccess)
+            return Ok(new { message = "User activated successfully" });
+
+        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
+            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
+
+        return BadRequest(new { error = result.Error.Code, message = result.Error.Message });
     }
 
     /// <summary>
@@ -147,15 +155,17 @@ public class UsersController : ControllerBase
         var command = new SuspendUserCommand(id, request.Reason);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { message = "User suspended successfully" })
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        if (result.IsSuccess)
+            return Ok(new { message = "User suspended successfully" });
+
+        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
+            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
+
+        return BadRequest(new { error = result.Error.Code, message = result.Error.Message });
     }
 
     /// <summary>
-    /// List users with pagination and filtering
+    /// List users with pagination and optional filtering
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(PagedList<UserListItemDto>), StatusCodes.Status200OK)]
@@ -163,10 +173,16 @@ public class UsersController : ControllerBase
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? searchTerm = null,
-        [FromQuery] string? statusFilter = null,
+        [FromQuery] string? status = null,
         CancellationToken cancellationToken = default)
     {
-        var query = new ListUsersQuery(pageNumber, pageSize, searchTerm, statusFilter);
+        var query = new ListUsersQuery 
+        { 
+            PageNumber = pageNumber, 
+            PageSize = pageSize,
+            SearchTerm = searchTerm,
+            Status = status
+        };
         var result = await _sender.Send(query, cancellationToken);
 
         return Ok(result);

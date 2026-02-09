@@ -23,36 +23,36 @@ public sealed class TasksReadStore : ITasksReadStore
     }
 
     public async System.Threading.Tasks.Task<PagedList<TaskListItemDto>> GetTasksAsync(
-        Guid? organizationId,
-        Guid? teamId,
-        TaskStatusEnum? status,
-        TaskPriorityEnum? priority,
-        int pageNumber,
-        int pageSize,
+        TaskQueryFilter filter,
         CancellationToken cancellationToken = default)
     {
         var query = _context.Tasks
             .AsNoTracking() // ? Read-only optimization
             .AsQueryable();
 
-        if (organizationId.HasValue)
+        if (filter.OrganizationId.HasValue)
         {
-            query = query.Where(t => t.OrganizationId == organizationId.Value);
+            query = query.Where(t => t.OrganizationId == filter.OrganizationId.Value);
         }
 
-        if (teamId.HasValue)
+        if (filter.TeamId.HasValue)
         {
-            query = query.Where(t => t.TeamId == teamId.Value);
+            query = query.Where(t => t.TeamId == filter.TeamId.Value);
         }
 
-        if (status.HasValue)
+        if (filter.AssigneeId.HasValue)
         {
-            query = query.Where(t => t.Status == status.Value);
+            query = query.Where(t => t.AssigneeId == filter.AssigneeId.Value);
         }
 
-        if (priority.HasValue)
+        if (filter.Status.HasValue)
         {
-            query = query.Where(t => t.Priority == priority.Value);
+            query = query.Where(t => t.Status == filter.Status.Value);
+        }
+
+        if (filter.Priority.HasValue)
+        {
+            query = query.Where(t => t.Priority == filter.Priority.Value);
         }
 
         // ? Use projection instead of Include to avoid N+1
@@ -70,7 +70,7 @@ public sealed class TasksReadStore : ITasksReadStore
                 t.DueDate,
                 t.CreatedAt));
 
-        return await result.ToPagedListAsync(pageNumber, pageSize, cancellationToken);
+        return await result.ToPagedListAsync(filter.PageNumber, filter.PageSize, cancellationToken);
     }
 
     public async System.Threading.Tasks.Task<PagedList<TaskListItemDto>> GetUserTasksAsync(

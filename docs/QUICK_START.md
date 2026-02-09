@@ -2,7 +2,7 @@
 
 **?? Goal:** Get WorkHub running in 5 minutes!
 
-**Version:** 3.2.0  
+**Version:** 3.2.1  
 **Target:** Complete Beginners
 
 ---
@@ -95,11 +95,35 @@ Open in browser: `https://localhost:7117/swagger`
 
 **Expected:** Interactive API documentation
 
-### Test 3: GraphQL Playground
+### Test 3: GraphQL Playground ? NEW
 
 Open in browser: `https://localhost:7117/graphql`
 
 **Expected:** GraphQL IDE (Banana Cake Pop)
+
+### Test 4: Your First GraphQL Query ? NEW
+
+1. Go to GraphQL Playground: `https://localhost:7117/graphql`
+2. Login first to get token (use Swagger or curl)
+3. Add token to HTTP Headers in GraphQL Playground:
+   ```json
+   {
+     "Authorization": "Bearer YOUR_ACCESS_TOKEN"
+   }
+   ```
+4. Run this query:
+   ```graphql
+   query {
+     getMe {
+       id
+       email
+       firstName
+       lastName
+     }
+   }
+   ```
+
+**Expected:** Your user profile in JSON format
 
 ---
 
@@ -160,6 +184,100 @@ curl -X POST https://localhost:7117/api/v1/auth/login \
   "expiresAt": "2026-02-09T12:00:00Z"
 }
 ```
+
+---
+
+## ?? Quick GraphQL Test ? NEW
+
+### Your First GraphQL Mutation
+
+After you have an access token from login:
+
+**In GraphQL Playground:**
+```graphql
+mutation {
+  createTask(input: {
+    title: "My First GraphQL Task"
+    description: "Testing GraphQL API"
+    priority: HIGH
+    organizationId: "YOUR_ORG_ID"
+  }) {
+    success
+    taskId
+    errorMessage
+  }
+}
+```
+
+**Expected Response:**
+```json
+{
+  "data": {
+    "createTask": {
+      "success": true,
+      "taskId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "errorMessage": null
+    }
+  }
+}
+```
+
+### GraphQL Subscription (Real-Time)
+
+```graphql
+subscription {
+  onTaskUpdated(taskId: "YOUR_TASK_ID") {
+    taskId
+    title
+    status
+    updatedAt
+  }
+}
+```
+
+**What happens:** The subscription stays open and you'll receive updates whenever the task changes!
+
+---
+
+## ?? Quick SSE Test ? NEW
+
+### Test Server-Sent Events
+
+**Open Browser Console (F12):**
+```javascript
+// Connect to SSE stream
+const eventSource = new EventSource('https://localhost:7117/api/notifications/stream');
+
+// Listen for notifications
+eventSource.addEventListener('notification', (event) => {
+  const data = JSON.parse(event.data);
+  console.log('?? Notification received:', data);
+});
+
+// Listen for heartbeat
+eventSource.addEventListener('heartbeat', (event) => {
+  console.log('?? Heartbeat:', event.data);
+});
+
+console.log('? SSE connection established!');
+```
+
+**Trigger a Test Notification:**
+
+In another tab (using Swagger or curl):
+```bash
+curl -X POST https://localhost:7117/api/v1/notifications/send \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "userId": "YOUR_USER_ID",
+    "type": "Info",
+    "title": "Test SSE",
+    "message": "Testing Server-Sent Events!"
+  }'
+```
+
+**Expected:** You should see the notification appear in your browser console immediately! ??
 
 ---
 

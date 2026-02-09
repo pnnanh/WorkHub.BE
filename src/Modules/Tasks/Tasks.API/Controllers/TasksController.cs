@@ -266,6 +266,7 @@ public sealed class TasksController : ControllerBase
         var query = new ListTasksQuery(
             organizationId,
             teamId,
+            null, // assigneeId - not filtered in this endpoint
             status,
             priority,
             pageNumber > 0 ? pageNumber : 1,
@@ -292,12 +293,12 @@ public sealed class TasksController : ControllerBase
         var query = new ListTasksQuery(
             null,
             null,
+            userId,
             status,
             null,
             pageNumber > 0 ? pageNumber : 1,
             pageSize > 0 ? pageSize : 10);
         
-        // Note: For now using same query, in real app would filter by userId
         var result = await _sender.Send(query, cancellationToken);
 
         return result.IsSuccess
@@ -307,29 +308,20 @@ public sealed class TasksController : ControllerBase
 
     [HttpGet("search")]
     public async Task<IActionResult> SearchTasks(
-        [FromQuery] Guid organizationId,
-        [FromQuery] Guid? teamId,
-        [FromQuery] Guid? assigneeId,
-        [FromQuery] TaskStatusEnum? status,
-        [FromQuery] TaskPriorityEnum? priority,
-        [FromQuery] DateTime? dueDateFrom,
-        [FromQuery] DateTime? dueDateTo,
-        [FromQuery] string? searchTerm,
-        [FromQuery] int pageNumber,
-        [FromQuery] int pageSize,
+        [FromQuery] SearchTasksRequest request,
         CancellationToken cancellationToken)
     {
         var query = new SearchTasksQuery(
-            organizationId,
-            teamId,
-            assigneeId,
-            status,
-            priority,
-            dueDateFrom,
-            dueDateTo,
-            searchTerm,
-            pageNumber > 0 ? pageNumber : 1,
-            pageSize > 0 ? pageSize : 20);
+            request.OrganizationId,
+            request.TeamId,
+            request.AssigneeId,
+            request.Status,
+            request.Priority,
+            request.DueDateFrom,
+            request.DueDateTo,
+            request.SearchTerm,
+            request.PageNumber > 0 ? request.PageNumber : 1,
+            request.PageSize > 0 ? request.PageSize : 20);
 
         var result = await _sender.Send(query, cancellationToken);
 

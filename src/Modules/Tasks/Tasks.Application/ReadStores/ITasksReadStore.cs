@@ -1,9 +1,8 @@
 using BuildingBlocks.Pagination;
-using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
-using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 using Tasks.Application.Queries.GetTaskComments;
 using Tasks.Application.Queries.ListTasks;
 using Tasks.Application.Queries.SearchTasks;
+using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 
 namespace Tasks.Application.ReadStores;
 
@@ -13,12 +12,7 @@ namespace Tasks.Application.ReadStores;
 public interface ITasksReadStore
 {
     System.Threading.Tasks.Task<PagedList<TaskListItemDto>> GetTasksAsync(
-        Guid? organizationId,
-        Guid? teamId,
-        TaskStatusEnum? status,
-        TaskPriorityEnum? priority,
-        int pageNumber,
-        int pageSize,
+        TaskQueryFilter filter,
         CancellationToken cancellationToken = default);
 
     System.Threading.Tasks.Task<PagedList<TaskListItemDto>> GetUserTasksAsync(

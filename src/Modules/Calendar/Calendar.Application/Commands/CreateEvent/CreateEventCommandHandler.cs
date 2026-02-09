@@ -1,6 +1,7 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Result;
 using Calendar.Domain.Repositories;
+using Calendar.Domain.ValueObjects;
 using SharedKernel.Interfaces;
 using CalendarEventAggregate = Calendar.Domain.Aggregates.CalendarEvent;
 
@@ -28,7 +29,7 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
             ?? throw new InvalidOperationException("User must be authenticated");
 
         // Check for overlapping events
-        var timeRange = Calendar.Domain.ValueObjects.DateTimeRange.Create(request.StartTime, request.EndTime);
+        var timeRange = DateTimeRange.Create(request.StartTime, request.EndTime);
         if (timeRange.IsFailure)
             return Result<Guid>.Failure(timeRange.Error);
 
@@ -44,16 +45,18 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
                 Error.Validation("CalendarEvent.Overlap", "Event overlaps with an existing event"));
         }
 
-        var eventResult = CalendarEventAggregate.Create(
-            currentUserId,
-            request.Title,
-            request.Description,
-            request.StartTime,
-            request.EndTime,
-            request.EventType,
-            request.Location,
-            request.IsAllDay,
-            request.AttendeeIds);
+        var parameters = new CreateCalendarEventParams(
+            CreatorId: currentUserId,
+            Title: request.Title,
+            StartTime: request.StartTime,
+            EndTime: request.EndTime,
+            EventType: request.EventType,
+            Description: request.Description,
+            Location: request.Location,
+            IsAllDay: request.IsAllDay,
+            AttendeeIds: request.AttendeeIds);
+
+        var eventResult = CalendarEventAggregate.Create(parameters);
 
         if (eventResult.IsFailure)
             return Result<Guid>.Failure(eventResult.Error);

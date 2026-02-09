@@ -12,7 +12,6 @@ using FileStorage.Domain.Services;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using SharedKernel.Domain.Enums;
 
 namespace FileStorage.API.Controllers;
 
@@ -164,37 +163,37 @@ public sealed class FilesController : ControllerBase
                 : NotFound(result.Error);
         }
 
-        [HttpPut("{id:guid}")]
-            public async Task<IActionResult> UpdateFileMetadata(
-                Guid id,
-                [FromBody] UpdateFileMetadataRequest request,
-                CancellationToken cancellationToken)
-            {
-                var command = new UpdateFileMetadataCommand(id, request.NewFileName);
-                var result = await _sender.Send(command, cancellationToken);
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateFileMetadata(
+        Guid id,
+        [FromBody] UpdateFileMetadataRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateFileMetadataCommand(id, request.NewFileName, request.AccessControl);
+        var result = await _sender.Send(command, cancellationToken);
 
-                return result.IsSuccess
-                    ? NoContent()
-                    : BadRequest(result.Error);
-            }
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
 
-            [HttpPost("{id:guid}/share")]
-            public async Task<IActionResult> ShareFile(
-                Guid id,
-                [FromBody] ShareFileRequest request,
-                CancellationToken cancellationToken)
-            {
-                var command = new ShareFileCommand(
-                    id,
-                    request.UserIds,
-                    request.GeneratePublicLink,
-                    request.ExpiryMinutes);
-                var result = await _sender.Send(command, cancellationToken);
+    [HttpPost("{id:guid}/share")]
+    public async Task<IActionResult> ShareFile(
+        Guid id,
+        [FromBody] ShareFileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new ShareFileCommand(
+            id,
+            request.UserIds,
+            request.GeneratePublicLink,
+            request.ExpiryMinutes);
+        var result = await _sender.Send(command, cancellationToken);
 
-                return result.IsSuccess
-                    ? Ok(result.Value)
-                    : BadRequest(result.Error);
-            }
+        return result.IsSuccess
+            ? Ok(result.Value)
+            : BadRequest(result.Error);
+    }
 
             [HttpGet("recent")]
             public async Task<IActionResult> GetRecentFiles(
@@ -209,4 +208,4 @@ public sealed class FilesController : ControllerBase
                     ? Ok(result.Value)
                     : BadRequest(result.Error);
             }
-        }
+}

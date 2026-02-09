@@ -52,52 +52,43 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         MeetingUrl = meetingUrl;
     }
 
-    public static Result<Meeting> Create(
-        Guid organizerId,
-        string title,
-        string? description,
-        DateTime startTime,
-        DateTime endTime,
-        string? location,
-        string? meetingUrl,
-        List<Guid>? attendeeIds = null,
-        bool? requiredAttendees = null)
+    public static Result<Meeting> Create(CreateMeetingParams parameters)
     {
-        var titleResult = MeetingTitle.Create(title);
+        var titleResult = MeetingTitle.Create(parameters.Title);
         if (titleResult.IsFailure)
             return Result<Meeting>.Failure(titleResult.Error);
 
-        if (endTime <= startTime)
+        if (parameters.EndTime <= parameters.StartTime)
             return Result<Meeting>.Failure(
                 Error.Validation("Meeting.InvalidTimeRange", "End time must be after start time"));
 
-        if (startTime < DateTime.UtcNow.AddMinutes(-5))
+        if (parameters.StartTime < DateTime.UtcNow.AddMinutes(-5))
             return Result<Meeting>.Failure(
                 Error.Validation("Meeting.PastStartTime", "Start time cannot be in the past"));
 
         var id = MeetingId.New();
         var meeting = new Meeting(
             id,
-            organizerId,
+            parameters.OrganizerId,
             titleResult.Value,
-            description,
-            startTime,
-            endTime,
-            location,
-            meetingUrl);
+            parameters.Description,
+            parameters.StartTime,
+            parameters.EndTime,
+            parameters.Location,
+            parameters.MeetingUrl);
 
         // Add attendees
-        if (attendeeIds != null && attendeeIds.Any())
+        if (parameters.AttendeeIds != null && parameters.AttendeeIds.Any())
         {
-            foreach (var attendeeId in attendeeIds.Distinct())
+            foreach (var attendeeId in parameters.AttendeeIds.Distinct())
             {
-                if (attendeeId != organizerId) // Don't add organizer as attendee
+                if (attendeeId != parameters.OrganizerId) // Don't add organizer as attendee
                 {
                     var attendee = new MeetingAttendee(
                         Guid.NewGuid(),
                         id.Value,
                         attendeeId,
-                        requiredAttendees ?? true);
+                        parameters.RequiredAttendees);
                     meeting._attendees.Add(attendee);
                 }
             }
@@ -105,11 +96,11 @@ public sealed class Meeting : AggregateRoot<MeetingId>
 
         meeting.RaiseDomainEvent(new MeetingCreatedDomainEvent(
             id.Value,
-            organizerId,
+            parameters.OrganizerId,
             titleResult.Value.Value,
-            startTime,
-            endTime,
-            attendeeIds ?? new List<Guid>()));
+            parameters.StartTime,
+            parameters.EndTime,
+            parameters.AttendeeIds ?? new List<Guid>()));
 
         return Result<Meeting>.Success(meeting);
     }
@@ -203,24 +194,6 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         return Result.Success();
     }
 
-    public Result RemoveAttendee(Guid userId)
-    {
-        if (Status != MeetingStatus.Scheduled)
-            return Result.Failure(
-                Error.Validation("Meeting.CannotRemoveAttendee", "Cannot remove attendees from non-scheduled meetings"));
-
-        var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
-        if (attendee is null)
-            return Result.Failure(
-                Error.NotFound("Meeting.AttendeeNotFound", "Attendee not found"));
-
-        _attendees.Remove(attendee);
-
-        RaiseDomainEvent(new AttendeeRemovedDomainEvent(Id.Value, userId));
-
-        return Result.Success();
-    }
-
     public Result Start()
     {
         if (Status != MeetingStatus.Scheduled)
@@ -251,25 +224,6 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         ActualEndTime = DateTime.UtcNow;
 
         RaiseDomainEvent(new MeetingEndedDomainEvent(Id.Value, ActualEndTime.Value));
-
-        return Result.Success();
-    }
-
-    public Result Cancel()
-    {
-        if (Status == MeetingStatus.Completed)
-            return Result.Failure(
-                Error.Validation("Meeting.AlreadyCompleted", "Cannot cancel completed meeting"));
-
-        if (Status == MeetingStatus.Cancelled)
-            return Result.Failure(
-                Error.Validation("Meeting.AlreadyCancelled", "Meeting is already cancelled"));
-
-        Status = MeetingStatus.Cancelled;
-
-        RaiseDomainEvent(new MeetingCancelledDomainEvent(
-            Id.Value,
-            _attendees.Select(a => a.UserId).ToList()));
 
         return Result.Success();
     }
@@ -366,23 +320,6 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         }
 
         RaiseDomainEvent(new MinutesAddedDomainEvent(Id.Value, content, actionItems?.Count ?? 0));
-
-        return Result.Success();
-    }
-
-    public Result UpdateMinutes(string content)
-    {
-        if (Status != MeetingStatus.Completed)
-            return Result.Failure(
-                Error.Validation("Meeting.NotCompleted", "Can only update minutes of completed meetings"));
-
-        if (DateTime.UtcNow > ActualEndTime?.AddHours(24))
-            return Result.Failure(
-                Error.Validation("Meeting.MinutesUpdateExpired", "Cannot update minutes more than 24 hours after meeting"));
-
-        Minutes = content;
-
-        RaiseDomainEvent(new MinutesUpdatedDomainEvent(Id.Value, content));
 
         return Result.Success();
     }

@@ -7,6 +7,7 @@ using Chat.Application.Commands.EditMessage;
 using Chat.Application.Commands.LeaveRoom;
 using Chat.Application.Commands.MarkAsRead;
 using Chat.Application.Commands.ReactToMessage;
+using Chat.Application.Commands.RemoveReaction;
 using Chat.Application.Commands.RemoveRoomMember;
 using Chat.Application.Commands.SendMessage;
 using Chat.Application.Commands.TransferRoomCreator;
@@ -90,6 +91,17 @@ public sealed class ChatController : ControllerBase
     public async Task<IActionResult> ReactToMessage(Guid id, [FromBody] ReactToMessageRequest request, CancellationToken cancellationToken)
     {
         var command = new ReactToMessageCommand(id, request.Reaction);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
+    }
+
+    [HttpDelete("messages/{id:guid}/react")]
+    public async Task<IActionResult> RemoveReaction(Guid id, CancellationToken cancellationToken)
+    {
+        var command = new RemoveReactionCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.IsSuccess
