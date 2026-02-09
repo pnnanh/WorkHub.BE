@@ -37,9 +37,19 @@ internal sealed class UpdateFileMetadataCommandHandler : ICommandHandler<UpdateF
         if (fileMetadata.UploadedBy != currentUserId)
             return Result.Failure(Error.Forbidden("File.NotOwner", "Only the file owner can update metadata"));
 
-        var result = fileMetadata.UpdateFileName(request.NewFileName);
-        if (result.IsFailure)
-            return result;
+        if (!string.IsNullOrWhiteSpace(request.NewFileName))
+        {
+            var fileNameResult = fileMetadata.UpdateFileName(request.NewFileName);
+            if (fileNameResult.IsFailure)
+                return fileNameResult;
+        }
+
+        if (request.AccessControl.HasValue)
+        {
+            var accessControlResult = fileMetadata.UpdateAccessControl(request.AccessControl.Value);
+            if (accessControlResult.IsFailure)
+                return accessControlResult;
+        }
 
         await _fileMetadataRepository.UpdateAsync(fileMetadata, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

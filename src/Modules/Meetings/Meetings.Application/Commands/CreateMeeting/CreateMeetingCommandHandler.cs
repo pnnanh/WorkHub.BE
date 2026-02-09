@@ -1,6 +1,7 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Result;
 using Meetings.Domain.Repositories;
+using Meetings.Domain.ValueObjects;
 using SharedKernel.Interfaces;
 using MeetingAggregate = Meetings.Domain.Aggregates.Meeting;
 
@@ -27,16 +28,18 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
         var currentUserId = _currentUserService.UserId
             ?? throw new InvalidOperationException("User must be authenticated");
 
-        var meetingResult = MeetingAggregate.Create(
-            currentUserId,
-            request.Title,
-            request.Description,
-            request.StartTime,
-            request.EndTime,
-            request.Location,
-            request.MeetingUrl,
-            request.AttendeeIds,
-            request.RequiredAttendees);
+        var parameters = new CreateMeetingParams(
+            OrganizerId: currentUserId,
+            Title: request.Title,
+            StartTime: request.StartTime,
+            EndTime: request.EndTime,
+            Description: request.Description,
+            Location: request.Location,
+            MeetingUrl: request.MeetingUrl,
+            AttendeeIds: request.AttendeeIds,
+            RequiredAttendees: request.RequiredAttendees);
+
+        var meetingResult = MeetingAggregate.Create(parameters);
 
         if (meetingResult.IsFailure)
             return Result<Guid>.Failure(meetingResult.Error);

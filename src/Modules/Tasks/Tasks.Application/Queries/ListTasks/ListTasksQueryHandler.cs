@@ -19,14 +19,16 @@ internal sealed class ListTasksQueryHandler
         ListTasksQuery request,
         CancellationToken cancellationToken)
     {
-        var tasks = await _readStore.GetTasksAsync(
-            request.OrganizationId,
-            request.TeamId,
-            request.Status,
-            request.Priority,
-            request.PageNumber,
-            request.PageSize,
-            cancellationToken);
+        var filter = new TaskQueryFilter(
+            OrganizationId: request.OrganizationId,
+            TeamId: request.TeamId,
+            AssigneeId: request.AssigneeId,
+            Status: request.Status,
+            Priority: request.Priority,
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize);
+
+        var tasks = await _readStore.GetTasksAsync(filter, cancellationToken);
 
         return Result<PagedList<TaskListItemDto>>.Success(tasks);
     }

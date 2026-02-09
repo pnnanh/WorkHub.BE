@@ -153,6 +153,8 @@ src/WebApi/
 ├── GraphQL/                               # GraphQL API (NEW)
 │   ├── DataLoaders/                       # Batch data loading
 │   │   ├── MeetingsDataLoader.cs          # Batch load meetings
+│   │   ├── OrganizationsDataLoader.cs     # Batch load organizations
+│   │   ├── TasksDataLoader.cs             # Batch load tasks
 │   │   ├── TeamsDataLoader.cs             # Batch load teams
 │   │   └── UsersDataLoader.cs             # Batch load users
 │   ├── Mutations/
@@ -164,6 +166,7 @@ src/WebApi/
 │   │   └── Subscription.cs                # Real-time subscriptions
 │   └── Types/                             # GraphQL types
 │       ├── MeetingType.cs                 # Meeting GraphQL type
+│       ├── OrganizationType.cs            # Organization GraphQL type
 │       ├── TaskType.cs                    # Task GraphQL type
 │       ├── TeamType.cs                    # Team GraphQL type
 │       └── UserType.cs                    # User GraphQL type
@@ -216,15 +219,18 @@ src/WebApi/
 **GraphQL (NEW):**
 - **DataLoaders/UsersDataLoader.cs**: Batch loads users to prevent N+1 queries
 - **DataLoaders/TeamsDataLoader.cs**: Batch loads teams to prevent N+1 queries
+- **DataLoaders/TasksDataLoader.cs**: Batch loads tasks to prevent N+1 queries
 - **DataLoaders/MeetingsDataLoader.cs**: Batch loads meetings to prevent N+1 queries
+- **DataLoaders/OrganizationsDataLoader.cs**: Batch loads organizations to prevent N+1 queries
 - **Mutations/Mutation.cs**: GraphQL mutations for Tasks, Users, Teams, Meetings
 - **Queries/Query.cs**: GraphQL queries for Tasks, Users, Teams, Meetings
-- **Subscriptions/Subscription.cs**: Real-time subscriptions for Tasks, Meetings, Notifications
+- **Subscriptions/Subscription.cs**: Real-time subscriptions for Tasks, Meetings, Notifications, Chat, User Presence
 - **Subscriptions/GraphQLEventPublisher.cs**: Publishes events to GraphQL subscriptions (implements IRealtimeEventPublisher)
 - **Types/TaskType.cs**: GraphQL type for Task using TaskListItemDto (Clean Architecture compliant)
 - **Types/UserType.cs**: GraphQL type for User using UserProfileDto
 - **Types/TeamType.cs**: GraphQL type for Team using TeamDetailsDto
 - **Types/MeetingType.cs**: GraphQL type for Meeting with attendees, agenda, action items
+- **Types/OrganizationType.cs**: GraphQL type for Organization with members and statistics
 
 **HealthChecks:**
 - **CacheHealthCheck.cs**: Checks Redis cache connectivity and responsiveness
@@ -486,17 +492,31 @@ type Subscription {
 
 | File | Purpose |
 |------|---------|
-| `Query.cs` | Root query type with all read operations |
-| `Mutation.cs` | Root mutation type with all write operations |
-| `Subscription.cs` | Real-time subscription definitions |
+| `Query.cs` | Root query type with all read operations (Tasks, Users, Teams, Meetings) |
+| `Mutation.cs` | Root mutation type with all write operations (Create, Update) |
+| `Subscription.cs` | Real-time subscription definitions (9 subscriptions) |
 | `GraphQLEventPublisher.cs` | Implements IRealtimeEventPublisher for Presentation |
 | `TaskType.cs` | GraphQL type using TaskListItemDto |
 | `UserType.cs` | GraphQL type using UserProfileDto |
 | `TeamType.cs` | GraphQL type using TeamDetailsDto |
 | `MeetingType.cs` | GraphQL type with nested types (Attendee, Agenda, ActionItem) |
+| `OrganizationType.cs` | GraphQL type with members and statistics |
 | `UsersDataLoader.cs` | Batch loads users (prevents N+1) |
 | `TeamsDataLoader.cs` | Batch loads teams (prevents N+1) |
+| `TasksDataLoader.cs` | Batch loads tasks (prevents N+1) |
 | `MeetingsDataLoader.cs` | Batch loads meetings (prevents N+1) |
+| `OrganizationsDataLoader.cs` | Batch loads organizations (prevents N+1) |
+
+**Implemented GraphQL Operations:**
+
+| Category | Queries | Mutations | Subscriptions |
+|----------|---------|-----------|---------------|
+| **Tasks** | getTasks, getMyTasks, searchTasks | createTask | onTaskUpdated, onTaskCreated, onTaskStatusChanged |
+| **Users** | getUser, getMe | updateProfile | - |
+| **Teams** | getTeam | createTeam | - |
+| **Meetings** | getMeeting, getUpcomingMeetings | createMeeting | onMeetingReminder, onMeetingStatusChanged, onMeetingCreated |
+| **Notifications** | - | - | onNotificationReceived |
+| **Chat** | - | - | onChatMessage, onUserPresenceChanged |
 
 ---
 
@@ -623,6 +643,8 @@ src/Infrastructure/
 │   ├── DistributedRateLimitOptions.cs     # Rate limit configuration
 │   └── RateLimitResult.cs                 # Rate limit check result
 ├── Realtime/                              # Real-time infrastructure (NEW)
+│   ├── IConnectionTracker.cs              # Interface for tracking user connections
+│   ├── INotificationPushService.cs        # Interface for pushing notifications
 │   ├── NotificationData.cs                # Notification data DTO
 │   ├── RedisConnectionTracker.cs          # Tracks connected users via Redis
 │   └── RedisNotificationPushService.cs    # Redis Pub/Sub notification push
@@ -857,8 +879,8 @@ src/Modules/{ModuleName}/
 | **Tasks** | Task management | Tasks, comments, checklists, reminders, status, attachments | Vertical Slice | 17 commands + 8 queries |
 | **Meetings** | Meeting scheduling | Meetings, attendees, agenda, minutes, responses, reschedule | Vertical Slice | 12 commands + 6 queries |
 | **Calendar** | Calendar events | Events, availability, conflicts, smart suggestions, leave tracking | Vertical Slice | 7 commands + 6 queries |
-| **Chat** | Real-time messaging | Rooms, messages, reactions, member management (SignalR) | Vertical Slice | 12 commands + 4 queries |
-| **Notifications** | Push notifications | Alerts, read status, preferences, 15 event handlers (SignalR) | Vertical Slice | 6 commands + 4 queries |
+| **Chat** | Real-time messaging | Rooms, messages, reactions, member management, **user presence** (SignalR) | Vertical Slice | 13 commands + 4 queries |
+| **Notifications** | Push notifications | Alerts, read status, preferences, **SSE streaming**, 15 event handlers (SignalR) | Vertical Slice | 6 commands + 4 queries |
 | **FileStorage** | File management | Upload, download, metadata, access control, sharing | Layered | 4 commands + 5 queries |
 | **AuditLog** | Audit trail | Activity logging, compliance, search, export | Layered | 1 command + 4 queries |
 
@@ -981,7 +1003,8 @@ Tasks.API/
 ```
 Chat.API/
 ├── Controllers/
-│   └── ChatController.cs
+│   ├── ChatController.cs
+│   └── UserPresenceController.cs          # User online status endpoints (NEW)
 ├── Requests/
 │   ├── AddRoomMemberRequest.cs
 │   ├── ChangeMemberRoleRequest.cs
@@ -1231,7 +1254,8 @@ Meetings.Infrastructure/
 ```
 Notifications.API/
 ├── Controllers/
-│   └── NotificationsController.cs
+│   ├── NotificationsController.cs
+│   └── NotificationStreamController.cs    # SSE notification stream (NEW)
 ├── Requests/
 │   ├── SendNotificationRequest.cs
 │   └── UpdateNotificationSettingsRequest.cs

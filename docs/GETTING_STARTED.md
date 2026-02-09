@@ -12,14 +12,54 @@ Before you begin, ensure you have the following installed:
 |------|---------|---------|
 | **.NET SDK** | 10.0 or later | Application runtime |
 | **SQL Server** | 2019+ or LocalDB | Primary database |
-| **Redis** | 6.0+ | Caching and session storage |
+| **Redis** | 6.0+ | **REQUIRED** - Caching, SSE, Presence, SignalR backplane |
 | **Visual Studio 2022** | 17.8+ | Recommended IDE |
 | **Git** | Latest | Version control |
+
+### ?? Redis is Required (Not Optional)
+
+Redis is **essential** for:
+- ? **SSE Notifications** - Real-time notification streaming
+- ? **User Presence** - Online/offline status tracking
+- ? **SignalR Backplane** - Multi-instance support
+- ? **Distributed Caching** - Performance optimization
+- ? **Rate Limiting** - API throttling
+
+**Installation Options:**
+
+**Windows (Docker - Recommended):**
+```bash
+docker run -d --name workhub-redis -p 6379:6379 redis:latest
+```
+
+**Windows (Chocolatey):**
+```bash
+choco install redis-64
+```
+
+**Linux/macOS:**
+```bash
+# Ubuntu/Debian
+sudo apt-get install redis-server
+
+# macOS
+brew install redis
+
+# Start Redis
+redis-server
+```
+
+**Verify Redis:**
+```bash
+redis-cli ping
+# Should return: PONG
+```
 
 ### Optional Tools
 - **Docker Desktop** - For containerized development
 - **Azure Data Studio** - Database management
 - **Postman/Insomnia** - API testing
+- **GraphQL Playground Extension** - GraphQL testing (built-in at `/graphql`)
 
 ---
 
@@ -377,6 +417,91 @@ dotnet ef database update --project src/Modules/Auth/Auth.Infrastructure --start
 - Check `outbox.OutboxMessages` table for unprocessed messages
 - Verify OutboxBackgroundService is registered and started
 
+#### GraphQL Playground Not Loading
+- Verify you're using HTTPS (`https://localhost:7117/graphql`)
+- Check if GraphQL services are registered in `Program.cs`
+- Clear browser cache and try again
+
+#### SSE Connection Fails
+- Ensure Redis is running (`redis-cli ping`)
+- Check if user is authenticated (valid JWT token)
+- Verify SSE middleware is registered
+- Check browser console for errors
+
 ---
 
-*Last Updated: February 2026 | Version 3.2.0*
+## ?? Testing GraphQL API
+
+### 1. Access GraphQL Playground
+
+Navigate to: `https://localhost:7117/graphql`
+
+### 2. Authenticate
+
+Login via REST, then add token to HTTP Headers in GraphQL Playground:
+```json
+{
+  "Authorization": "Bearer YOUR_ACCESS_TOKEN"
+}
+```
+
+### 3. Example Queries
+
+**Get Current User:**
+```graphql
+query {
+  getMe {
+    id
+    email
+    firstName
+    lastName
+  }
+}
+```
+
+**Create Task:**
+```graphql
+mutation {
+  createTask(input: {
+    title: "Test Task"
+    priority: HIGH
+    organizationId: "org-id"
+  }) {
+    success
+    taskId
+  }
+}
+```
+
+**Subscribe to Updates:**
+```graphql
+subscription {
+  onTaskUpdated(taskId: "task-id") {
+    title
+    status
+  }
+}
+```
+
+---
+
+## ?? Testing Real-Time Features
+
+### SSE Notifications
+
+**Browser Console:**
+```javascript
+const es = new EventSource('https://localhost:7117/api/notifications/stream');
+es.addEventListener('notification', e => console.log(JSON.parse(e.data)));
+```
+
+### User Presence
+
+```http
+GET /api/users/presence/{userId}
+Authorization: Bearer YOUR_TOKEN
+```
+
+---
+
+*Last Updated: February 2026 | Version 3.2.1*

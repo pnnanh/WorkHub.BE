@@ -2,7 +2,7 @@ using MediatR;
 using Meetings.API.Requests;
 using Meetings.Application.Commands.AddAgendaItem;
 using Meetings.Application.Commands.AddAttendee;
-using Meetings.Application.Commands.AddMeetingNotes;
+
 using Meetings.Application.Commands.AddMinutes;
 using Meetings.Application.Commands.CancelMeeting;
 using Meetings.Application.Commands.CreateMeeting;
@@ -13,6 +13,7 @@ using Meetings.Application.Commands.RescheduleMeeting;
 using Meetings.Application.Commands.RespondToMeeting;
 using Meetings.Application.Commands.StartMeeting;
 using Meetings.Application.Commands.UpdateAgendaItem;
+using Meetings.Application.Commands.UpdateMeeting;
 using Meetings.Application.Commands.UpdateMinutes;
 using Meetings.Application.Queries.GetMeetingAgenda;
 using Meetings.Application.Queries.GetMeetingAttendees;
@@ -213,25 +214,18 @@ public sealed class MeetingsController : ControllerBase
 
     [HttpGet("search")]
     public async Task<IActionResult> SearchMeetings(
-        [FromQuery] Guid organizationId,
-        [FromQuery] Guid? teamId,
-        [FromQuery] MeetingStatus? status,
-        [FromQuery] DateTime? startDateFrom,
-        [FromQuery] DateTime? startDateTo,
-        [FromQuery] string? searchTerm,
-        [FromQuery] int pageNumber,
-        [FromQuery] int pageSize,
+        [FromQuery] SearchMeetingsRequest request,
         CancellationToken cancellationToken)
     {
         var query = new SearchMeetingsQuery(
-            organizationId,
-            teamId,
-            status,
-            startDateFrom,
-            startDateTo,
-            searchTerm,
-            pageNumber > 0 ? pageNumber : 1,
-            pageSize > 0 ? pageSize : 20);
+            request.OrganizationId,
+            request.TeamId,
+            request.Status,
+            request.StartDateFrom,
+            request.StartDateTo,
+            request.SearchTerm,
+            request.PageNumber > 0 ? request.PageNumber : 1,
+            request.PageSize > 0 ? request.PageSize : 20);
 
         var result = await _sender.Send(query, cancellationToken);
 
@@ -255,21 +249,7 @@ public sealed class MeetingsController : ControllerBase
             : BadRequest(result.Error);
     }
 
-    [HttpPost("{id:guid}/notes")]
-        public async Task<IActionResult> AddMeetingNotes(
-            Guid id,
-            [FromBody] AddMeetingNotesRequest request,
-            CancellationToken cancellationToken)
-        {
-            var command = new AddMeetingNotesCommand(id, request.Notes);
-            var result = await _sender.Send(command, cancellationToken);
-
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
-        }
-
-        [HttpDelete("{id:guid}/attendees/{userId:guid}")]
+    [HttpDelete("{id:guid}/attendees/{userId:guid}")]
         public async Task<IActionResult> RemoveAttendee(
             Guid id,
             Guid userId,
@@ -318,4 +298,23 @@ public sealed class MeetingsController : ControllerBase
                 ? Ok(result.Value)
                 : BadRequest(result.Error);
         }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateMeeting(Guid id, [FromBody] UpdateMeetingRequest request, CancellationToken cancellationToken)
+    {
+        var command = new UpdateMeetingCommand(
+            id,
+            request.Title,
+            request.Description,
+            request.StartTime,
+            request.EndTime,
+            request.Location,
+            request.MeetingUrl);
+
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.Error);
     }
+}

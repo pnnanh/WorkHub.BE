@@ -15,11 +15,11 @@
 | 5 | **Tasks** | `tasks` | Task | 26 | ✅ Complete |
 | 6 | **Calendar** | `calendar` | CalendarEvent | 13 | ✅ Complete |
 | 7 | **Meetings** | `meetings` | Meeting | 20 | ✅ Complete |
-| 8 | **Chat** | `chat` | ChatRoom, Message | 16 | ✅ Complete |
-| 9 | **Notifications** | `notifications` | Notification | 10 | ✅ Complete |
+| 8 | **Chat** | `chat` | ChatRoom, Message | 18 | ✅ Complete |
+| 9 | **Notifications** | `notifications` | Notification | 11 | ✅ Complete |
 | 10 | **FileStorage** | `filestorage` | FileMetadata | 11 | ✅ Complete |
 | 11 | **AuditLog** | `auditlog` | AuditLogEntry | 5 | ✅ Complete |
-| | **TOTAL** | | | **146** | |
+| | **TOTAL** | | | **149** | **✅ 100%** |
 
 ---
 
@@ -204,8 +204,14 @@
 | 12 | GET | `/rooms/{id}/messages` | Get history | ✅ |
 | 13 | GET | `/rooms/{id}/search` | Search messages | ✅ |
 | 14 | POST | `/messages/{id}/react` | Add reaction | ✅ |
-| 15 | POST | `/rooms/{id}/leave` | Leave room | ✅ |
-| 16 | PUT | `/rooms/{id}/read` | Mark as read | ✅ |
+| 15 | DELETE | `/messages/{id}/react` | Remove reaction | ✅ |
+| 16 | POST | `/rooms/{id}/leave` | Leave room | ✅ |
+| 17 | PUT | `/rooms/{id}/read` | Mark as read | ✅ |
+
+**User Presence** (`/api/users/presence`)
+| # | Method | Endpoint | Description | Auth |
+|---|--------|----------|-------------|------|
+| 18 | GET | `/{userId}` | Get user online status | ✅ |
 
 ---
 
@@ -224,6 +230,11 @@
 | 8 | PUT | `/settings` | Update preferences | ✅ |
 | 9 | GET | `/settings/{userId}` | Get notification settings | ✅ |
 | 10 | GET | `/statistics` | Get statistics | ✅ |
+
+**Notification Stream** (`/api/notifications`)
+| # | Method | Endpoint | Description | Auth |
+|---|--------|----------|-------------|------|
+| 11 | GET | `/stream` | SSE notification stream | ✅ |
 
 ---
 

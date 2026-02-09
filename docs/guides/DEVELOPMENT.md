@@ -679,4 +679,304 @@ Fixes #456
 
 ---
 
-*Last Updated: 2025*
+## ?? GraphQL Development Guidelines
+
+### GraphQL Type Definitions
+
+GraphQL types MUST use DTOs from Application layer, never domain entities:
+
+```csharp
+// ? GOOD: Use DTO
+public class TaskType : ObjectType<TaskListItemDto>
+{
+    protected override void Configure(IObjectTypeDescriptor<TaskListItemDto> descriptor)
+    {
+        descriptor.Description("Represents a task in the system");
+        
+        descriptor
+            .Field(t => t.Id)
+            .Type<NonNullType<IdType>>();
+            
+        descriptor
+            .Field(t => t.Title)
+            .Type<NonNullType<StringType>>();
+            
+        // Resolve related entities via DataLoader
+        descriptor
+            .Field("assignee")
+            .ResolveWith<TaskResolvers>(r => r.GetAssignee(default!, default!, default!))
+            .Description("The user assigned to this task");
+    }
+}
+
+// ? BAD: Use domain entity
+public class TaskType : ObjectType<TaskEntity> // Never expose domain entities!
+```
+
+### DataLoader Implementation
+
+Always use DataLoaders to prevent N+1 queries:
+
+```csharp
+public class UsersDataLoader : BatchDataLoader<Guid, UserProfileDto>
+{
+    private readonly IMediator _mediator;
+
+    public UsersDataLoader(
+        IMediator mediator,
+        IBatchScheduler batchScheduler,
+        DataLoaderOptions? options = null)
+        : base(batchScheduler, options)
+    {
+        _mediator = mediator;
+    }
+
+    protected override async Task<IReadOnlyDictionary<Guid, UserProfileDto>> LoadBatchAsync(
+        IReadOnlyList<Guid> keys,
+        CancellationToken cancellationToken)
+    {
+        // Single query to load all requested users
+        var query = new GetUsersByIdsQuery(keys.ToList());
+        var users = await _mediator.Send(query, cancellationToken);
+        
+        return users.ToDictionary(u => u.Id, u => u);
+    }
+}
+```
+
+**Best Practices:**
+- ? One DataLoader per entity type
+- ? Always use MediatR queries inside DataLoaders
+- ? Return dictionary for O(1) lookups
+- ? Register DataLoaders in DI container
+
+### GraphQL Mutations
+
+Mutations should delegate to MediatR commands:
+
+```csharp
+[ExtendObjectType("Mutation")]
+public class TaskMutations
+{
+    public async Task<TaskMutationResult> CreateTask(
+        CreateTaskInput input,
+        [Service] IMediator mediator,
+        CancellationToken ct)
+    {
+        var command = new CreateTaskCommand(
+            input.Title,
+            input.Description,
+            input.Priority,
+            input.OrganizationId);
+
+        var result = await mediator.Send(command, ct);
+
+        return new TaskMutationResult
+        {
+            Success = result.IsSuccess,
+            TaskId = result.Value,
+            ErrorMessage = result.IsFailure ? result.Error.Message : null
+        };
+    }
+}
+```
+
+### GraphQL Subscriptions
+
+Use pub/sub for real-time updates:
+
+```csharp
+[ExtendObjectType("Subscription")]
+public class TaskSubscriptions
+{
+    [Subscribe]
+    [Topic("task_updated_{taskId}")]
+    public TaskUpdatedEvent OnTaskUpdated(
+        [EventMessage] TaskUpdatedEvent message,
+        Guid taskId)
+    {
+        return message;
+    }
+}
+
+// Publish from domain event handler
+public class TaskUpdatedDomainEventHandler : INotificationHandler<TaskUpdatedDomainEvent>
+{
+    private readonly ITopicEventSender _eventSender;
+
+    public async Task Handle(TaskUpdatedDomainEvent notification, CancellationToken ct)
+    {
+        await _eventSender.SendAsync(
+            $"task_updated_{notification.TaskId}",
+            new TaskUpdatedEvent
+            {
+                TaskId = notification.TaskId,
+                Title = notification.Title,
+                Status = notification.Status,
+                UpdatedAt = DateTime.UtcNow
+            },
+            ct);
+    }
+}
+```
+
+---
+
+## ?? SSE Implementation Guidelines
+
+### SSE Controller Pattern
+
+```csharp
+[ApiController]
+[Route("api/notifications")]
+[Authorize]
+public class NotificationStreamController : ControllerBase
+{
+    private readonly INotificationPushService _pushService;
+    private readonly ICurrentUserService _currentUser;
+
+    [HttpGet("stream")]
+    public async Task StreamNotifications(CancellationToken ct)
+    {
+        // Configure SSE headers
+        Response.Headers["Content-Type"] = "text/event-stream";
+        Response.Headers["Cache-Control"] = "no-cache";
+        Response.Headers["Connection"] = "keep-alive";
+        Response.Headers["X-Accel-Buffering"] = "no"; // Disable nginx buffering
+
+        var userId = _currentUser.UserId;
+        var channel = Channel.CreateUnbounded<NotificationData>();
+
+        // Subscribe to Redis Pub/Sub
+        await _pushService.SubscribeAsync(userId, channel.Writer, ct);
+
+        try
+        {
+            // Send heartbeat every 30 seconds
+            using var heartbeatTimer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+
+            await foreach (var notification in channel.Reader.ReadAllAsync(ct))
+            {
+                // Send notification
+                await Response.WriteAsync($"event: notification\n", ct);
+                await Response.WriteAsync($"data: {JsonSerializer.Serialize(notification)}\n\n", ct);
+                await Response.Body.FlushAsync(ct);
+
+                // Send heartbeat if needed
+                if (heartbeatTimer.TryTick())
+                {
+                    await Response.WriteAsync($"event: heartbeat\n", ct);
+                    await Response.WriteAsync($"data: {DateTime.UtcNow:O}\n\n", ct);
+                    await Response.Body.FlushAsync(ct);
+                }
+            }
+        }
+        finally
+        {
+            await _pushService.UnsubscribeAsync(userId, ct);
+        }
+    }
+}
+```
+
+**Best Practices:**
+- ? Use `Channel<T>` for backpressure handling
+- ? Send heartbeat events (30s intervals)
+- ? Clean up subscriptions in `finally` block
+- ? Use `FlushAsync` after each write
+- ? Respect `CancellationToken`
+
+### Redis Pub/Sub Service
+
+```csharp
+public class RedisNotificationPushService : INotificationPushService
+{
+    private readonly IConnectionMultiplexer _redis;
+
+    public async Task SubscribeAsync(
+        Guid userId,
+        ChannelWriter<NotificationData> writer,
+        CancellationToken ct)
+    {
+        var subscriber = _redis.GetSubscriber();
+        var channel = $"notification:{userId}";
+
+        await subscriber.SubscribeAsync(channel, async (_, message) =>
+        {
+            var notification = JsonSerializer.Deserialize<NotificationData>(message!);
+            if (notification != null)
+            {
+                await writer.WriteAsync(notification, ct);
+            }
+        });
+    }
+
+    public async Task PublishAsync(Guid userId, NotificationData notification, CancellationToken ct)
+    {
+        var subscriber = _redis.GetSubscriber();
+        var channel = $"notification:{userId}";
+        var message = JsonSerializer.Serialize(notification);
+
+        await subscriber.PublishAsync(channel, message);
+    }
+}
+```
+
+---
+
+## ?? User Presence Implementation
+
+### Connection Tracking Service
+
+```csharp
+public class RedisConnectionTracker : IConnectionTracker
+{
+    private readonly IConnectionMultiplexer _redis;
+    private readonly TimeSpan _connectionTtl = TimeSpan.FromMinutes(5);
+
+    public async Task TrackConnectionAsync(Guid userId, string connectionId, CancellationToken ct)
+    {
+        var db = _redis.GetDatabase();
+        var key = $"user:{userId}:connections";
+
+        // Add connection to set with TTL
+        await db.SetAddAsync(key, connectionId);
+        await db.KeyExpireAsync(key, _connectionTtl);
+    }
+
+    public async Task RemoveConnectionAsync(Guid userId, string connectionId, CancellationToken ct)
+    {
+        var db = _redis.GetDatabase();
+        var key = $"user:{userId}:connections";
+
+        await db.SetRemoveAsync(key, connectionId);
+    }
+
+    public async Task<bool> IsUserOnlineAsync(Guid userId, CancellationToken ct)
+    {
+        var db = _redis.GetDatabase();
+        var key = $"user:{userId}:connections";
+
+        var count = await db.SetLengthAsync(key);
+        return count > 0;
+    }
+
+    public async Task<long> GetConnectionCountAsync(Guid userId, CancellationToken ct)
+    {
+        var db = _redis.GetDatabase();
+        var key = $"user:{userId}:connections";
+
+        return await db.SetLengthAsync(key);
+    }
+}
+```
+
+**Best Practices:**
+- ? Use Redis Sets for connection tracking
+- ? Set TTL on connection keys (5 minutes)
+- ? Clean up connections on disconnect
+- ? Publish presence changes to subscribers
+
+---
+
+*Last Updated: February 2026 | Version 3.2.1*

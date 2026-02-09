@@ -6,7 +6,7 @@
 > 
 > **?? Looking for coding standards?** See [Development Guidelines](./guides/DEVELOPMENT.md) for detailed coding standards and conventions.
 
-**Version:** 3.2.0  
+**Version:** 3.2.1  
 **Last Updated:** February 2026
 
 ---
@@ -508,4 +508,184 @@ public void Complete()
 
 ---
 
-*Last Updated: February 2026 | Version 3.2.0*
+## ?? Working with GraphQL
+
+### GraphQL Playground
+
+Access the interactive GraphQL IDE at:
+```
+https://localhost:7117/graphql
+```
+
+**Features:**
+- ? Interactive schema explorer
+- ?? Syntax highlighting & auto-completion
+- ?? Query execution with real-time results
+- ?? Built-in documentation
+- ?? Authentication support
+
+### Your First GraphQL Query
+
+```graphql
+query {
+  getMe {
+    id
+    email
+    firstName
+    lastName
+    avatar
+  }
+}
+```
+
+### Creating Data with Mutations
+
+```graphql
+mutation {
+  createTask(input: {
+    title: "Implement GraphQL API"
+    priority: HIGH
+    organizationId: "org-id"
+  }) {
+    success
+    taskId
+    errorMessage
+  }
+}
+```
+
+### Real-Time Updates with Subscriptions
+
+```graphql
+subscription {
+  onTaskUpdated(taskId: "task-id") {
+    taskId
+    title
+    status
+    updatedAt
+  }
+}
+```
+
+### DataLoader Pattern (N+1 Prevention)
+
+When querying related data, DataLoaders automatically batch requests:
+
+```graphql
+query {
+  getTasks {
+    items {
+      title
+      assignee {        # ? Batched via UsersDataLoader
+        name
+        email
+      }
+      team {           # ? Batched via TeamsDataLoader
+        name
+      }
+    }
+  }
+}
+```
+
+**How it works:**
+1. Load tasks (1 query)
+2. GraphQL resolves assignee for 10 tasks
+3. DataLoader batches them into 1 query
+4. Same for teams
+
+### GraphQL Best Practices
+
+? **DO:**
+- Use DataLoaders for related entities
+- Keep mutations focused and atomic
+- Use subscriptions for real-time updates
+- Paginate large result sets
+
+? **DON'T:**
+- Expose domain entities (use DTOs)
+- Bypass MediatR (use CQRS)
+- Ignore authentication
+
+---
+
+## ?? Real-Time Features
+
+### Server-Sent Events (SSE)
+
+**Endpoint:** `GET /api/notifications/stream`
+
+**Frontend:**
+```javascript
+const eventSource = new EventSource(
+  '/api/notifications/stream'
+);
+
+eventSource.addEventListener('notification', (event) => {
+  const notification = JSON.parse(event.data);
+  console.log('New notification:', notification);
+});
+
+eventSource.addEventListener('heartbeat', (event) => {
+  console.log('Connection alive:', event.data);
+});
+```
+
+**When to Use:**
+- ? Push notifications
+- ? Real-time dashboard updates
+- ? Live activity feeds
+- ? Bi-directional chat (use SignalR)
+
+### User Presence Tracking
+
+**Check Online Status:**
+```http
+GET /api/users/presence/{userId}
+Authorization: Bearer {token}
+
+Response:
+{
+  "userId": "...",
+  "isOnline": true,
+  "connectionCount": 2
+}
+```
+
+**GraphQL Subscription:**
+```graphql
+subscription {
+  onUserPresenceChanged {
+    userId
+    isOnline
+    lastSeen
+  }
+}
+```
+
+### Redis Setup
+
+```json
+{
+  "Redis": {
+    "ConnectionString": "localhost:6379"
+  },
+  "Realtime": {
+    "NotificationStream": {
+      "HeartbeatIntervalSeconds": 30
+    },
+    "Presence": {
+      "ConnectionTtlMinutes": 5
+    }
+  }
+}
+```
+
+**Docker:**
+```bash
+docker run -d --name workhub-redis -p 6379:6379 redis:latest
+```
+
+---
+
+*Last Updated: February 2026 | Version 3.2.1*

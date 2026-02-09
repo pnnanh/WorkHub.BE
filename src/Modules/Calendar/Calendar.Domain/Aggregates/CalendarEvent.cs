@@ -41,42 +41,33 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         IsAllDay = isAllDay;
     }
 
-    public static Result<CalendarEvent> Create(
-        Guid creatorId,
-        string title,
-        string? description,
-        DateTime startTime,
-        DateTime endTime,
-        EventType eventType,
-        string? location,
-        bool isAllDay,
-        List<Guid>? attendeeIds = null)
+    public static Result<CalendarEvent> Create(CreateCalendarEventParams parameters)
     {
-        var titleResult = EventTitle.Create(title);
+        var titleResult = EventTitle.Create(parameters.Title);
         if (titleResult.IsFailure)
             return Result<CalendarEvent>.Failure(titleResult.Error);
 
-        var timeRangeResult = DateTimeRange.Create(startTime, endTime);
+        var timeRangeResult = DateTimeRange.Create(parameters.StartTime, parameters.EndTime);
         if (timeRangeResult.IsFailure)
             return Result<CalendarEvent>.Failure(timeRangeResult.Error);
 
         var id = CalendarEventId.New();
         var calendarEvent = new CalendarEvent(
             id,
-            creatorId,
+            parameters.CreatorId,
             titleResult.Value,
-            description,
+            parameters.Description,
             timeRangeResult.Value,
-            eventType,
-            location,
-            isAllDay);
+            parameters.EventType,
+            parameters.Location,
+            parameters.IsAllDay);
 
         // Add attendees if provided
-        if (attendeeIds != null && attendeeIds.Any())
+        if (parameters.AttendeeIds != null && parameters.AttendeeIds.Any())
         {
-            foreach (var attendeeId in attendeeIds.Distinct())
+            foreach (var attendeeId in parameters.AttendeeIds.Distinct())
             {
-                if (attendeeId != creatorId) // Don't add creator as attendee
+                if (attendeeId != parameters.CreatorId) // Don't add creator as attendee
                 {
                     var attendee = new EventAttendee(
                         Guid.NewGuid(),
@@ -90,12 +81,12 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
 
         calendarEvent.RaiseDomainEvent(new CalendarEventCreatedDomainEvent(
             id.Value,
-            creatorId,
+            parameters.CreatorId,
             titleResult.Value.Value,
-            startTime,
-            endTime,
-            eventType,
-            attendeeIds ?? new List<Guid>()));
+            parameters.StartTime,
+            parameters.EndTime,
+            parameters.EventType,
+            parameters.AttendeeIds ?? new List<Guid>()));
 
         return Result<CalendarEvent>.Success(calendarEvent);
     }
@@ -173,20 +164,6 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         _attendees.Remove(attendee);
 
         RaiseDomainEvent(new AttendeeRemovedDomainEvent(Id.Value, userId));
-
-        return Result.Success();
-    }
-
-    public Result UpdateAttendeeResponse(Guid userId, AttendeeResponseStatus status)
-    {
-        var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
-        if (attendee is null)
-            return Result.Failure(
-                Error.NotFound("CalendarEvent.AttendeeNotFound", "Attendee not found"));
-
-        attendee.UpdateResponse(status);
-
-        RaiseDomainEvent(new AttendeeRespondedDomainEvent(Id.Value, userId, status));
 
         return Result.Success();
     }

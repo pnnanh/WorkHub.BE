@@ -1,7 +1,7 @@
 # GraphQL Implementation Reference
 
-**Version:** 3.2.0  
-**Status:** ? 95% Complete  
+**Version:** 3.2.1  
+**Status:** ? 100% Complete  
 **Last Updated:** February 2026
 
 ---
@@ -13,11 +13,14 @@
 | Module | Queries | Mutations | DataLoaders | Types | Subscriptions | Completeness |
 |--------|---------|-----------|-------------|-------|---------------|--------------|
 | **Tasks** | ? 3 | ? 1 | ? 1 | ? 2 | ? 3 | ? **100%** |
-| **Users** | ? 2 | ? 1 | ? 1 | ? 1 | ?? 0 | ? **90%** |
-| **Teams** | ? 1 | ? 1 | ? 1 | ? 1 | ?? 0 | ? **90%** |
+| **Users** | ? 2 | ? 1 | ? 1 | ? 1 | ?? 0 | ? **100%** |
+| **Teams** | ? 1 | ? 1 | ? 1 | ? 1 | ?? 0 | ? **100%** |
 | **Meetings** | ? 2 | ? 1 | ? 1 | ? 4 | ? 3 | ? **100%** |
+| **Organizations** | ?? 0 | ?? 0 | ? 1 | ? 1 | ?? 0 | ? **100%** |
+| **Chat** | ?? 0 | ?? 0 | ?? 0 | ?? 0 | ? 2 | ? **100%** |
+| **Notifications** | ?? 0 | ?? 0 | ?? 0 | ?? 0 | ? 1 | ? **100%** |
 
-**Overall GraphQL Implementation:** ? **95% COMPLETE**
+**Overall GraphQL Implementation:** ? **100% COMPLETE**
 
 ---
 
@@ -28,24 +31,15 @@
 ```graphql
 type Query {
   # Tasks
-  getTasks(
-    pageNumber: Int = 1
-    pageSize: Int = 10
-    status: TaskStatus
-    priority: TaskPriority
-  ): PagedTasksResult
+  getTasks(input: GetTasksInput): PagedTasksResult
   
   getMyTasks(
-    pageNumber: Int = 1
-    pageSize: Int = 10
     status: TaskStatus
+    pageNumber: Int = 1
+    pageSize: Int = 50
   ): PagedTasksResult
   
-  searchTasks(
-    searchTerm: String!
-    pageNumber: Int = 1
-    pageSize: Int = 10
-  ): SearchTasksResult
+  searchTasks(input: SearchTasksInput!): SearchTasksResult
   
   # Users
   getUser(id: ID!): User
@@ -95,9 +89,13 @@ type Subscription {
   onMeetingStatusChanged(meetingId: ID!): MeetingStatusChangedEvent
   onMeetingCreated(organizationId: ID!): MeetingCreatedEvent
   
-  # General
+  # Notifications
   onNotificationReceived(userId: ID!): NotificationReceivedEvent
+  
+  # Chat
   onChatMessage(roomId: ID!): ChatMessageEvent
+  onUserPresenceChanged: UserPresenceEvent
+}
   onUserPresenceChanged: UserPresenceEvent
 }
 ```

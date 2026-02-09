@@ -2,7 +2,7 @@
 
 This document provides a comprehensive reference for all API endpoints in the WorkHub Backend.
 
-**Version:** 3.2.0  
+**Version:** 3.2.1  
 **Last Updated:** February 2026
 
 ---
@@ -566,8 +566,18 @@ Base path: `/api/v1/chat`
 | GET | `/rooms/{id}/messages` | Get history | Yes |
 | GET | `/rooms/{id}/search` | Search messages | Yes |
 | POST | `/messages/{id}/react` | Add reaction | Yes |
+| DELETE | `/messages/{id}/react` | Remove reaction | Yes |
 | POST | `/rooms/{id}/leave` | Leave room | Yes |
 | PUT | `/rooms/{id}/read` | Mark as read | Yes |
+
+### User Presence (NEW)
+
+Base path: `/api/users/presence`
+
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| **GET** | **`/{userId}`** | **Get user online status** | **Yes** |
+| **POST** | **`/bulk`** | **Get multiple users status** | **Yes** |
 
 ### Send Message
 ```http
@@ -579,6 +589,31 @@ Content-Type: application/json
   "content": "Hello team!",
   "mentions": ["3fa85f64-5717-4562-b3fc-2c963f66afa6"]
 }
+```
+
+### Get User Presence
+```http
+GET /api/users/presence/{userId}
+Authorization: Bearer {accessToken}
+```
+
+**Response:**
+```json
+{
+  "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "isOnline": true,
+  "connectionCount": 2,
+  "lastChecked": "2025-03-15T12:30:00Z"
+}
+```
+
+### Bulk Presence Check
+```http
+POST /api/users/presence/bulk
+Authorization: Bearer {accessToken}
+Content-Type: application/json
+
+["3fa85f64-5717-4562-b3fc-2c963f66afa6", "3fa85f64-5717-4562-b3fc-2c963f66afa7"]
 ```
 
 ---
@@ -601,12 +636,37 @@ Base path: `/api/v1/notifications`
 | PUT | `/settings` | Update preferences | Yes |
 | GET | `/settings/{userId}` | Get notification settings | Yes |
 | GET | `/statistics` | Get statistics | Yes |
+| **GET** | **/stream** | **SSE notification stream (NEW)** | **Yes** |
 
 ### List Notifications
 ```http
 GET /api/v1/notifications?pageNumber=1&pageSize=20&unreadOnly=true
 Authorization: Bearer {accessToken}
 ```
+
+### Real-Time Notification Stream (Server-Sent Events)
+```http
+GET /api/notifications/stream
+Authorization: Bearer {accessToken}
+```
+
+**Response (SSE Stream):**
+```
+event: notification
+data: {"id":"3fa85f64-...","type":"TaskAssigned","title":"New Task Assigned",...}
+
+event: notification
+data: {"id":"3fa85f64-...","type":"MeetingReminder","title":"Meeting in 15 min",...}
+
+event: heartbeat
+data: {"timestamp":"2025-03-15T12:30:00Z"}
+```
+
+**Features:**
+- Real-time notification delivery via Server-Sent Events (SSE)
+- Automatic reconnection on connection loss
+- Heartbeat events every 30 seconds
+- Connection tracked via Redis
 
 ---
 
@@ -674,6 +734,8 @@ Authorization: Bearer {accessToken}
   - `MessageEdited` - Message was edited
   - `MessageDeleted` - Message was deleted
   - `UserTyping` - User is typing
+  - `UserJoined` - User joined room
+  - `UserLeft` - User left room
 
 ### Notifications Hub
 - **URL:** `/hubs/notifications`
@@ -692,6 +754,344 @@ connection.on("ReceiveMessage", (message) => {
 });
 
 await connection.start();
+```
+
+---
+
+## ?? GraphQL API (NEW)
+
+WorkHub provides a comprehensive GraphQL API alongside REST APIs for flexible data querying.
+
+### Endpoint
+- **URL:** `/graphql`
+- **Playground:** `/graphql/playground` (Development only)
+- **Schema:** `/graphql/schema` (GraphQL schema SDL)
+
+### Authentication
+```http
+POST /graphql
+Authorization: Bearer {accessToken}
+Content-Type: application/json
+
+{
+  "query": "query { getMe { id email firstName lastName } }"
+}
+```
+
+### Queries
+
+#### Tasks
+```graphql
+query GetTasks($input: GetTasksInput) {
+  getTasks(input: $input) {
+    items {
+      id
+      title
+      status
+      priority
+      assigneeId
+      dueDate
+    }
+    totalCount
+    pageNumber
+    pageSize
+  }
+}
+
+query GetMyTasks($status: TaskStatus, $pageNumber: Int, $pageSize: Int) {
+  getMyTasks(status: $status, pageNumber: $pageNumber, pageSize: $pageSize) {
+    items {
+      id
+      title
+      status
+    }
+    totalCount
+  }
+}
+
+query SearchTasks($input: SearchTasksInput!) {
+  searchTasks(input: $input) {
+    tasks {
+      id
+      title
+      description
+    }
+    totalCount
+  }
+}
+```
+
+#### Users
+```graphql
+query GetUser($id: ID!) {
+  getUser(id: $id) {
+    id
+    email
+    firstName
+    lastName
+    status
+    avatar
+  }
+}
+
+query GetMe {
+  getMe {
+    id
+    email
+    firstName
+    lastName
+  }
+}
+```
+
+#### Teams
+```graphql
+query GetTeam($id: ID!) {
+  getTeam(id: $id) {
+    id
+    name
+    description
+    leadId
+    memberCount
+  }
+}
+```
+
+#### Meetings
+```graphql
+query GetMeeting($id: ID!) {
+  getMeeting(id: $id) {
+    id
+    title
+    startTime
+    endTime
+    location
+    status
+    attendees {
+      userId
+      responseStatus
+    }
+  }
+}
+
+query GetUpcomingMeetings($organizationId: ID!, $days: Int) {
+  getUpcomingMeetings(organizationId: $organizationId, days: $days) {
+    id
+    title
+    startTime
+    attendeeCount
+  }
+}
+```
+
+### Mutations
+
+#### Tasks
+```graphql
+mutation CreateTask($input: CreateTaskInput!) {
+  createTask(input: $input) {
+    success
+    taskId
+    errorMessage
+  }
+}
+```
+
+#### Users
+```graphql
+mutation UpdateProfile($input: UpdateProfileInput!) {
+  updateProfile(input: $input) {
+    success
+    userId
+    errorMessage
+  }
+}
+```
+
+#### Teams
+```graphql
+mutation CreateTeam($input: CreateTeamInput!) {
+  createTeam(input: $input) {
+    success
+    teamId
+    errorMessage
+  }
+}
+```
+
+#### Meetings
+```graphql
+mutation CreateMeeting($input: CreateMeetingInput!) {
+  createMeeting(input: $input) {
+    success
+    meetingId
+    errorMessage
+  }
+}
+```
+
+### Subscriptions (Real-Time)
+
+```graphql
+subscription OnTaskUpdated($taskId: ID!) {
+  onTaskUpdated(taskId: $taskId) {
+    taskId
+    title
+    status
+    priority
+    updatedAt
+    updatedBy
+  }
+}
+
+subscription OnTaskCreated($organizationId: ID!) {
+  onTaskCreated(organizationId: $organizationId) {
+    taskId
+    organizationId
+    title
+    createdAt
+    createdBy
+  }
+}
+
+subscription OnTaskStatusChanged($taskId: ID!) {
+  onTaskStatusChanged(taskId: $taskId) {
+    taskId
+    oldStatus
+    newStatus
+    changedAt
+    changedBy
+  }
+}
+
+subscription OnNotificationReceived($userId: ID!) {
+  onNotificationReceived(userId: $userId) {
+    notificationId
+    type
+    title
+    message
+    createdAt
+  }
+}
+
+subscription OnChatMessage($roomId: ID!) {
+  onChatMessage(roomId: $roomId) {
+    messageId
+    roomId
+    senderId
+    content
+    sentAt
+  }
+}
+
+subscription OnUserPresenceChanged {
+  onUserPresenceChanged {
+    userId
+    isOnline
+    lastSeen
+  }
+}
+
+subscription OnMeetingReminder($userId: ID!) {
+  onMeetingReminder(userId: $userId) {
+    meetingId
+    title
+    startTime
+    minutesUntilStart
+  }
+}
+
+subscription OnMeetingStatusChanged($meetingId: ID!) {
+  onMeetingStatusChanged(meetingId: $meetingId) {
+    meetingId
+    oldStatus
+    newStatus
+    changedAt
+  }
+}
+
+subscription OnMeetingCreated($organizationId: ID!) {
+  onMeetingCreated(organizationId: $organizationId) {
+    meetingId
+    title
+    startTime
+    createdBy
+  }
+}
+```
+
+### DataLoaders (N+1 Prevention)
+
+WorkHub GraphQL uses DataLoaders to efficiently batch and cache database queries:
+
+- **UsersDataLoader** - Batch loads users by ID
+- **TeamsDataLoader** - Batch loads teams by ID
+- **TasksDataLoader** - Batch loads tasks by ID
+- **MeetingsDataLoader** - Batch loads meetings by ID
+- **OrganizationsDataLoader** - Batch loads organizations by ID
+
+### Example GraphQL Client Usage
+
+**JavaScript (Apollo Client):**
+```javascript
+import { ApolloClient, InMemoryCache, gql } from '@apollo/client';
+
+const client = new ApolloClient({
+  uri: 'https://localhost:7117/graphql',
+  headers: {
+    Authorization: `Bearer ${accessToken}`
+  },
+  cache: new InMemoryCache()
+});
+
+// Query
+const { data } = await client.query({
+  query: gql`
+    query {
+      getMe {
+        id
+        email
+        firstName
+      }
+    }
+  `
+});
+
+// Mutation
+const { data: mutationData } = await client.mutate({
+  mutation: gql`
+    mutation CreateTask($input: CreateTaskInput!) {
+      createTask(input: $input) {
+        success
+        taskId
+      }
+    }
+  `,
+  variables: {
+    input: {
+      organizationId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      title: "New Task",
+      priority: "HIGH"
+    }
+  }
+});
+
+// Subscription
+client.subscribe({
+  query: gql`
+    subscription OnTaskUpdated($taskId: ID!) {
+      onTaskUpdated(taskId: $taskId) {
+        taskId
+        title
+        status
+      }
+    }
+  `,
+  variables: { taskId: "3fa85f64-..." }
+}).subscribe({
+  next: (data) => console.log('Task updated:', data),
+  error: (error) => console.error('Subscription error:', error)
+});
 ```
 
 ---

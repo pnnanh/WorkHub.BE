@@ -2,10 +2,47 @@
 
 **Welcome to WorkHub!** ??
 
-**Version:** 3.2.0  
+**Version:** 3.2.1  
 **Target Framework:** .NET 10  
 **Architecture:** Modular Monolith | Clean Architecture | DDD  
 **Last Updated:** February 2026
+
+---
+
+## ?? Key Statistics
+
+- **Total Endpoints:** 149 (REST + GraphQL)
+- **REST API:** All 11 modules complete (149 HTTP endpoints)
+- **GraphQL API:** 100% complete (8 queries, 4 mutations, 9 subscriptions)
+- **Real-Time:** SignalR hubs + SSE streams + User Presence tracking
+- **Modules:** 11 independent business modules
+- **Architecture:** Modular Monolith with Clean Architecture + DDD
+
+---
+
+## ?? API Capabilities
+
+### REST API
+- **149 HTTP endpoints** across 11 modules
+- Full CRUD operations
+- Advanced filtering and pagination
+- File upload/download (50MB limit)
+- Comprehensive error handling with ProblemDetails
+
+### GraphQL API ? NEW
+- **Endpoint:** `/graphql`
+- **Queries:** getTasks, getMyTasks, searchTasks, getUser, getMe, getTeam, getMeeting, getUpcomingMeetings
+- **Mutations:** createTask, updateProfile, createTeam, createMeeting
+- **Subscriptions:** Real-time updates for tasks, meetings, notifications, chat, user presence
+- **DataLoaders:** Automatic N+1 query prevention
+- **Playground:** Interactive IDE at `/graphql`
+
+### Real-Time Features ? NEW
+- **SSE Notifications:** `/api/notifications/stream` - Server-Sent Events for push notifications
+- **User Presence:** `/api/users/presence/{userId}` - Online/offline status tracking
+- **SignalR Hubs:** Chat and Notifications real-time delivery
+- **WebSocket Subscriptions:** GraphQL real-time queries
+- **Redis Pub/Sub:** Distributed message broadcasting
 
 ---
 

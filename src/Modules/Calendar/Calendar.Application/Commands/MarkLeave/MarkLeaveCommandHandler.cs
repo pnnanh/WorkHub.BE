@@ -1,6 +1,7 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Result;
 using Calendar.Domain.Repositories;
+using Calendar.Domain.ValueObjects;
 using SharedKernel.Interfaces;
 using CalendarEventAggregate = Calendar.Domain.Aggregates.CalendarEvent;
 
@@ -31,16 +32,18 @@ internal sealed class MarkLeaveCommandHandler : ICommandHandler<MarkLeaveCommand
         var startOfDay = request.StartDate.Date;
         var endOfDay = request.EndDate.Date.AddDays(1).AddSeconds(-1);
 
-        var eventResult = CalendarEventAggregate.Create(
-            currentUserId,
-            $"{request.LeaveType} Leave",
-            $"Leave from {request.StartDate:yyyy-MM-dd} to {request.EndDate:yyyy-MM-dd}",
-            startOfDay,
-            endOfDay,
-            SharedKernel.Domain.Enums.EventType.Leave,
-            null,
-            true,
-            null);
+        var parameters = new CreateCalendarEventParams(
+            CreatorId: currentUserId,
+            Title: $"{request.LeaveType} Leave",
+            StartTime: startOfDay,
+            EndTime: endOfDay,
+            EventType: SharedKernel.Domain.Enums.EventType.Leave,
+            Description: $"Leave from {request.StartDate:yyyy-MM-dd} to {request.EndDate:yyyy-MM-dd}",
+            Location: null,
+            IsAllDay: true,
+            AttendeeIds: null);
+
+        var eventResult = CalendarEventAggregate.Create(parameters);
 
         if (eventResult.IsFailure)
             return Result<Guid>.Failure(eventResult.Error);
