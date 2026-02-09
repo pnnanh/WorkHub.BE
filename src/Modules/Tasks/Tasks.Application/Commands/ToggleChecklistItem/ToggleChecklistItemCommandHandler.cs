@@ -31,10 +31,7 @@ internal sealed class ToggleChecklistItemCommandHandler : ICommandHandler<Toggle
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
-
-        var result = task.ToggleChecklistItem(request.ChecklistItemId, currentUserId);
+        var result = task.ToggleChecklistItem(request.ChecklistItemId, request.RequestingUserId);
         if (result.IsFailure)
             return result;
 

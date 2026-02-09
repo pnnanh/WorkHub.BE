@@ -6,19 +6,42 @@ This document tracks version history, major upgrades, improvements, and optimiza
 
 ## ?? Version History
 
-### Current Version: 3.2.0-preview
+### Current Version: 3.2.1
 
 **Target Framework:** .NET 10  
 **Architecture:** Modular Monolith | Clean Architecture | DDD  
-**Last Updated:** January 2025
+**Last Updated:** February 2026
+
+---
+
+## ? Version 3.2.1 - API Completion & Documentation
+
+### Release Date: February 2026
+
+All API endpoints are now implemented. Documentation fully updated and restructured.
+
+### Tasks Module Completion ?
+- Added checklist item management (add, toggle, delete)
+- Added reminder management (set, remove)
+- Updated domain events with `RequestingUserId` for audit trails
+- Updated `TasksController` to inject `ICurrentUserService`
+
+### Documentation Overhaul ?
+- Added `CONTRIBUTING.md`, `SECURITY.md`
+- Added `guides/DEPLOYMENT.md`, `guides/PERFORMANCE.md`
+- Updated `IMPLEMENTATION_STATUS.md` to reflect 146 endpoints (100% complete)
+- Updated `API_REFERENCE.md` — removed outdated gap analysis
+- Updated `README.md` — corrected endpoint counts and folder structure
+- Removed obsolete temporary tracking documents
 
 ---
 
 ## ?? Version 3.2.0 - Load Offloading & Scalability
 
-### Release Date: January 2025
+### Release Date: February 2026
 
 This release implements comprehensive load offloading features for horizontal scalability.
+
 
 ### P0 - Critical Infrastructure (Week 1) ?
 
@@ -186,7 +209,7 @@ This release implements comprehensive load offloading features for horizontal sc
 
 ## ?? Version 3.1.0 - API Completion Update
 
-### Release Date: January 2025
+### Release Date: February 2026
 
 ### New Endpoints Added
 

@@ -2,7 +2,12 @@ using BuildingBlocks.Domain;
 
 namespace Tasks.Domain.Events;
 
-public sealed record ChecklistItemAddedDomainEvent(
+public sealed record TaskChecklistItemAddedDomainEvent(
     Guid TaskId,
     Guid ChecklistItemId,
-    string Description) : DomainEvent;
+    string Description,
+    Guid RequestingUserId) : DomainEvent;
+
+
+
+

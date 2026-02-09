@@ -537,8 +537,8 @@ SourceContext = "OutboxProcessor" and @Level = "Error"
 If you can't resolve an issue:
 
 1. **Check existing documentation:**
-   - [Architecture Overview](./ARCHITECTURE_OVERVIEW.md)
-   - [Development Guidelines](./DEVELOPMENT_GUIDELINES.md)
+- [Architecture Overview](../architecture/OVERVIEW.md)
+- [Development Guide](DEVELOPMENT.md)
 
 2. **Search codebase for similar patterns**
 

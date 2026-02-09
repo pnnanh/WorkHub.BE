@@ -28,7 +28,7 @@ internal sealed class AddChecklistItemCommandHandler : ICommandHandler<AddCheckl
         if (task is null)
             return Result<Guid>.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var result = task.AddChecklistItem(request.Description);
+        var result = task.AddChecklistItem(request.Description, request.RequestingUserId);
         if (result.IsFailure)
             return Result<Guid>.Failure(result.Error);
 

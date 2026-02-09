@@ -5,4 +5,7 @@ namespace Tasks.Application.Commands.DeleteChecklistItem;
 
 public sealed record DeleteChecklistItemCommand(
     Guid TaskId,
-    Guid ChecklistItemId) : ICommand<Result>;
+    Guid ChecklistItemId,
+    Guid RequestingUserId) : ICommand<Result>;
+
+

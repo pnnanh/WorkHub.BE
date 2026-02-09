@@ -4,4 +4,7 @@ using BuildingBlocks.Result;
 namespace Tasks.Application.Commands.RemoveReminder;
 
 public sealed record RemoveReminderCommand(
-    Guid TaskId) : ICommand<Result>;
+    Guid TaskId,
+    Guid RequestingUserId) : ICommand<Result>;
+
+

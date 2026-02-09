@@ -28,7 +28,7 @@ internal sealed class DeleteChecklistItemCommandHandler : ICommandHandler<Delete
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var result = task.DeleteChecklistItem(request.ChecklistItemId);
+        var result = task.DeleteChecklistItem(request.ChecklistItemId, request.RequestingUserId);
         if (result.IsFailure)
             return result;
 

@@ -272,5 +272,5 @@ public bool HasOverlapWith(DateTimeRange otherRange)
 
 ---
 
-**Last Updated:** January 2026  
+**Last Updated:** February 2026  
 **Status:** Production Ready

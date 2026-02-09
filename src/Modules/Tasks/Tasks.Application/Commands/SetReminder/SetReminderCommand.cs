@@ -5,4 +5,7 @@ namespace Tasks.Application.Commands.SetReminder;
 
 public sealed record SetReminderCommand(
     Guid TaskId,
-    DateTime ReminderAt) : ICommand<Result>;
+    DateTime ReminderAt,
+    Guid RequestingUserId) : ICommand<Result>;
+
+

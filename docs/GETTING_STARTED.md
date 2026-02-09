@@ -260,7 +260,7 @@ Content-Type: application/json
 4. **Add Controller Endpoint** in `Module.API/Controllers/`
 5. **Add Request DTO** in `Module.API/Requests/` if needed
 
-See [Development Guidelines](./DEVELOPMENT_GUIDELINES.md) for detailed patterns.
+See [Development Guide](./guides/DEVELOPMENT.md) for detailed patterns.
 
 ### Debugging Tips
 
@@ -285,9 +285,9 @@ See [Development Guidelines](./DEVELOPMENT_GUIDELINES.md) for detailed patterns.
 
 ## ?? Next Steps
 
-1. [Architecture Overview](./ARCHITECTURE_OVERVIEW.md) - Understand the system design
-2. [Project Structure](./PROJECT_STRUCTURE.md) - Learn the codebase organization
-3. [Development Guidelines](./DEVELOPMENT_GUIDELINES.md) - Follow coding standards
+1. [Architecture Overview](./architecture/OVERVIEW.md) - Understand the system design
+2. [Project Structure](./architecture/PROJECT_STRUCTURE.md) - Learn the codebase organization
+3. [Development Guide](./guides/DEVELOPMENT.md) - Follow coding standards
 4. [API Reference](./API_REFERENCE.md) - Explore available endpoints
 
 ---
