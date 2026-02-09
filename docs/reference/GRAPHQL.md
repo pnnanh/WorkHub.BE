@@ -1,0 +1,441 @@
+# GraphQL Implementation Reference
+
+**Version:** 3.2.0  
+**Status:** ? 95% Complete  
+**Last Updated:** February 2026
+
+---
+
+## ?? Implementation Status
+
+### Module Completeness Matrix
+
+| Module | Queries | Mutations | DataLoaders | Types | Subscriptions | Completeness |
+|--------|---------|-----------|-------------|-------|---------------|--------------|
+| **Tasks** | ? 3 | ? 1 | ? 1 | ? 2 | ? 3 | ? **100%** |
+| **Users** | ? 2 | ? 1 | ? 1 | ? 1 | ?? 0 | ? **90%** |
+| **Teams** | ? 1 | ? 1 | ? 1 | ? 1 | ?? 0 | ? **90%** |
+| **Meetings** | ? 2 | ? 1 | ? 1 | ? 4 | ? 3 | ? **100%** |
+
+**Overall GraphQL Implementation:** ? **95% COMPLETE**
+
+---
+
+## ?? GraphQL API Surface
+
+### Queries
+
+```graphql
+type Query {
+  # Tasks
+  getTasks(
+    pageNumber: Int = 1
+    pageSize: Int = 10
+    status: TaskStatus
+    priority: TaskPriority
+  ): PagedTasksResult
+  
+  getMyTasks(
+    pageNumber: Int = 1
+    pageSize: Int = 10
+    status: TaskStatus
+  ): PagedTasksResult
+  
+  searchTasks(
+    searchTerm: String!
+    pageNumber: Int = 1
+    pageSize: Int = 10
+  ): SearchTasksResult
+  
+  # Users
+  getUser(id: ID!): User
+  getMe: User
+  
+  # Teams
+  getTeam(id: ID!): Team
+  
+  # Meetings
+  getMeeting(id: ID!): Meeting
+  getUpcomingMeetings(
+    organizationId: ID!
+    days: Int = 7
+  ): [UpcomingMeeting]
+}
+```
+
+### Mutations
+
+```graphql
+type Mutation {
+  # Tasks
+  createTask(input: CreateTaskInput!): TaskMutationResult
+  
+  # Users
+  updateProfile(input: UpdateProfileInput!): UserMutationResult
+  
+  # Teams
+  createTeam(input: CreateTeamInput!): TeamMutationResult
+  
+  # Meetings
+  createMeeting(input: CreateMeetingInput!): MeetingMutationResult
+}
+```
+
+### Subscriptions (Real-time)
+
+```graphql
+type Subscription {
+  # Tasks
+  onTaskUpdated(taskId: ID!): TaskUpdatedEvent
+  onTaskCreated(organizationId: ID!): TaskCreatedEvent
+  onTaskStatusChanged(taskId: ID!): TaskStatusChangedEvent
+  
+  # Meetings
+  onMeetingReminder(userId: ID!): MeetingReminderEvent
+  onMeetingStatusChanged(meetingId: ID!): MeetingStatusChangedEvent
+  onMeetingCreated(organizationId: ID!): MeetingCreatedEvent
+  
+  # General
+  onNotificationReceived(userId: ID!): NotificationReceivedEvent
+  onChatMessage(roomId: ID!): ChatMessageEvent
+  onUserPresenceChanged: UserPresenceEvent
+}
+```
+
+---
+
+## ??? Architecture
+
+### GraphQL Flow
+
+```
+???????????????????????????????????????????????????????????????
+?                    CLIENT (Frontend)                         ?
+?  ????????????  ?????????????  ???????????????????????????   ?
+?  ?  Query   ?  ? Mutation  ?  ?  Subscription (WebSocket)?   ?
+?  ?  (Read)  ?  ? (Write)   ?  ?  (Real-time updates)    ?   ?
+?  ????????????  ?????????????  ???????????????????????????   ?
+????????????????????????????????????????????????????????????????
+        ?              ?                      ?
+        ?              ?                      ?
+???????????????????????????????????????????????????????????????
+?                /graphql ENDPOINT                             ?
+?  ??????????????????????????????????????????????????????????  ?
+?  ?          HotChocolate GraphQL Server                   ?  ?
+?  ?  ??????????  ????????????  ?????????????????????????  ?  ?
+?  ?  ?Query.cs?  ?Mutation.cs?  ?  Subscription.cs     ?  ?  ?
+?  ?  ??????????  ????????????  ?????????????????????????  ?  ?
+?  ?????????????????????????????????????????????????????????  ?
+?         ?            ?                   ?                  ?
+?  ????????????????????????????????????????????????????????   ?
+?  ?                   MediatR                             ?   ?
+?  ?   Query ? QueryHandler   Command ? CommandHandler    ?   ?
+?  ?????????????????????????????????????????????????????????   ?
+?                                                              ?
+?  ?????????????????????????????????????????????????????????   ?
+?  ?                 DataLoaders                            ?   ?
+?  ?  UsersDataLoader TeamsDataLoader MeetingsDataLoader   ?   ?
+?  ?  (Batch loading - Prevents N+1 queries)               ?   ?
+?  ?????????????????????????????????????????????????????????   ?
+????????????????????????????????????????????????????????????????
+```
+
+### Key Design Principles
+
+1. **DTOs Only** - GraphQL types use Application Layer DTOs (never domain entities)
+2. **CQRS via Mediator** - All operations go through MediatR
+3. **DataLoaders** - Batch loading prevents N+1 queries
+4. **Clean Architecture** - No direct database access from GraphQL layer
+5. **Type Safety** - Strongly typed schema with HotChocolate
+
+---
+
+## ?? Usage Examples
+
+### Query Examples
+
+#### Get Tasks (with Pagination)
+
+```graphql
+query {
+  getTasks(pageNumber: 1, pageSize: 10, status: IN_PROGRESS) {
+    items {
+      id
+      title
+      description
+      status
+      priority
+      dueDate
+      assignee {         # ? UsersDataLoader prevents N+1
+        id
+        name
+        email
+        avatar
+      }
+      team {            # ? TeamsDataLoader prevents N+1
+        id
+        name
+        leadName
+      }
+    }
+    pageNumber
+    pageSize
+    totalCount
+    totalPages
+  }
+}
+```
+
+#### Get Current User
+
+```graphql
+query {
+  getMe {
+    id
+    email
+    firstName
+    lastName
+    phoneNumber
+    avatar
+    bio
+    status
+  }
+}
+```
+
+#### Get Upcoming Meetings
+
+```graphql
+query {
+  getUpcomingMeetings(organizationId: "org-123", days: 7) {
+    id
+    title
+    startTime
+    endTime
+    location
+    meetingUrl
+    attendees {
+      user {
+        name
+        email
+      }
+      responseStatus
+    }
+  }
+}
+```
+
+### Mutation Examples
+
+#### Create Task
+
+```graphql
+mutation {
+  createTask(input: {
+    title: "Implement GraphQL subscriptions"
+    description: "Add real-time updates"
+    priority: HIGH
+    dueDate: "2026-02-15"
+    teamId: "team-123"
+    assigneeId: "user-456"
+  }) {
+    success
+    taskId
+    errorMessage
+  }
+}
+```
+
+#### Update Profile
+
+```graphql
+mutation {
+  updateProfile(input: {
+    firstName: "John"
+    lastName: "Doe"
+    phoneNumber: "+84 123 456 789"
+    bio: "Senior Software Engineer"
+  }) {
+    success
+    userId
+    errorMessage
+  }
+}
+```
+
+#### Create Meeting
+
+```graphql
+mutation {
+  createMeeting(input: {
+    title: "Sprint Planning"
+    description: "Plan sprint 15"
+    startTime: "2026-02-10T09:00:00Z"
+    endTime: "2026-02-10T10:00:00Z"
+    location: "Meeting Room A"
+    meetingUrl: "https://meet.example.com/sprint-planning"
+    attendeeIds: ["user-1", "user-2", "user-3"]
+    requiredAttendees: true
+  }) {
+    success
+    meetingId
+    errorMessage
+  }
+}
+```
+
+### Subscription Examples
+
+#### Subscribe to Task Updates
+
+```graphql
+subscription {
+  onTaskUpdated(taskId: "task-123") {
+    taskId
+    title
+    status
+    updatedBy {
+      name
+    }
+    updatedAt
+  }
+}
+```
+
+#### Subscribe to Meeting Reminders
+
+```graphql
+subscription {
+  onMeetingReminder(userId: "user-123") {
+    meetingId
+    title
+    startTime
+    reminderType
+  }
+}
+```
+
+#### Subscribe to Chat Messages
+
+```graphql
+subscription {
+  onChatMessage(roomId: "room-456") {
+    messageId
+    content
+    sender {
+      name
+      avatar
+    }
+    sentAt
+  }
+}
+```
+
+---
+
+## ??? Implementation Files
+
+### GraphQL Layer (`src/WebApi/GraphQL/`)
+
+```
+GraphQL/
+??? Queries/
+?   ??? Query.cs                    # Root query type
+??? Mutations/
+?   ??? Mutation.cs                 # Root mutation type
+??? Subscriptions/
+?   ??? Subscription.cs             # Real-time subscriptions
+?   ??? GraphQLEventPublisher.cs    # Event publishing
+??? Types/
+?   ??? TaskType.cs                 # Task GraphQL type
+?   ??? UserType.cs                 # User GraphQL type
+?   ??? TeamType.cs                 # Team GraphQL type
+?   ??? MeetingType.cs              # Meeting GraphQL type
+??? DataLoaders/
+    ??? UsersDataLoader.cs          # Batch load users
+    ??? TeamsDataLoader.cs          # Batch load teams
+    ??? MeetingsDataLoader.cs       # Batch load meetings
+```
+
+### Configuration (`src/WebApi/Program.cs`)
+
+```csharp
+builder.Services
+    .AddGraphQLServer()
+    .AddQueryType<Query>()
+    .AddMutationType<Mutation>()
+    .AddSubscriptionType<Subscription>()
+    .AddType<TaskType>()
+    .AddType<UserType>()
+    .AddType<TeamType>()
+    .AddType<MeetingType>()
+    .AddDataLoader<UsersDataLoader>()
+    .AddDataLoader<TeamsDataLoader>()
+    .AddDataLoader<MeetingsDataLoader>()
+    .AddInMemorySubscriptions()
+    .AddAuthorization();
+```
+
+---
+
+## ? Compliance Checklist
+
+- [x] **DTOs Only** - No domain entities exposed
+- [x] **CQRS** - All operations via MediatR
+- [x] **DataLoaders** - N+1 prevention
+- [x] **Authorization** - JWT token validation
+- [x] **Error Handling** - Result pattern
+- [x] **Real-time** - WebSocket subscriptions
+- [x] **Type Safety** - Strongly typed schema
+- [x] **Build Success** - ? Compiles without errors
+
+---
+
+## ?? Getting Started
+
+### Access GraphQL Playground
+
+1. Run the application:
+   ```bash
+   dotnet run --project src/WebApi
+   ```
+
+2. Open GraphQL IDE (Banana Cake Pop):
+   ```
+   https://localhost:7117/graphql
+   ```
+
+3. Authenticate (if needed):
+   ```graphql
+   # Login via REST API first
+   POST /api/v1/auth/login
+   
+   # Use access token in GraphQL headers
+   {
+     "Authorization": "Bearer eyJhbGc..."
+   }
+   ```
+
+### Test Your First Query
+
+```graphql
+query {
+  getMe {
+    firstName
+    lastName
+    email
+  }
+}
+```
+
+---
+
+## ?? Further Reading
+
+- [HotChocolate Documentation](https://chillicream.com/docs/hotchocolate)
+- [GraphQL Specification](https://spec.graphql.org/)
+- [DataLoader Pattern](https://github.com/graphql/dataloader)
+
+---
+
+*Last Updated: February 2026 | Version 3.2.0*

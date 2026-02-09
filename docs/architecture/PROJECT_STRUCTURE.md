@@ -92,22 +92,20 @@ WorkHub.BE/
 │   │   ├── TEAMS_BUSINESS_LOGIC.md
 │   │   └── USERS_BUSINESS_LOGIC.md
 │   ├── ADVANCED_FEATURES.md          # Advanced feature implementations
-│   ├── ai_backend_autocoding_guide.md # AI autocoding guide
-│   ├── ai_backend_prompt_templates.md # AI prompt templates
+│   ├── AI_AUTOCODING_GUIDE.md        # AI autocoding guide
+│   ├── AI_PROMPT_TEMPLATES.md        # AI prompt templates
 │   ├── API_REFERENCE.md              # API endpoint documentation
 │   ├── architecture-decision-guide.md # Vertical Slice vs Layered guide
 │   ├── architecture_decisions.md     # Architecture decisions log
 │   ├── ARCHITECTURE_OVERVIEW.md      # High-level architecture overview
-│   ├── business_logic_project.md     # Business logic documentation
+│   ├── business_logic_project.md     # Business logic & gap analysis
 │   ├── CHANGELOG.md                  # Version changelog
-│   ├── company_management_project_architecture.md # Project spec
 │   ├── CONFIGURATION_REFERENCE.md    # Configuration settings reference
-│   ├── database-setup-guide.md       # Database setup guide
 │   ├── DATABASE_ER_DIAGRAM.md        # ER diagram documentation
 │   ├── DATABASE_OPTIMIZATION_GUIDE.md # Database optimization
 │   ├── DEVELOPMENT_GUIDELINES.md     # Coding standards and best practices
 │   ├── GETTING_STARTED.md            # Setup and running instructions
-│   ├── GRAPHQL_COMPLETION.md         # GraphQL implementation status (NEW)
+│   ├── GRAPHQL_COMPLETION.md         # GraphQL implementation status
 │   ├── PROJECT_STRUCTURE.md          # This file - complete project structure
 │   ├── README.md                     # Documentation index
 │   ├── TESTING_STRATEGY.md           # Testing approach and guidelines
