@@ -292,28 +292,91 @@ See [Development Guidelines](./DEVELOPMENT_GUIDELINES.md) for detailed patterns.
 
 ---
 
-## ? Troubleshooting
+## ?? Troubleshooting
 
 ### Common Issues
 
-#### Database Connection Errors
-- Verify SQL Server is running
-- Check connection string in `appsettings.json`
-- Ensure database exists and migrations are applied
+#### SQL Server Not Installed/Running
+
+If you encounter "Cannot connect to SQL Server" errors:
+
+**Option 1: Install SQL Server LocalDB (Recommended for Development)**
+
+```powershell
+# Check if LocalDB is installed
+sqllocaldb info
+
+# If not installed, download SQL Server Express with LocalDB
+# URL: https://go.microsoft.com/fwlink/?linkid=866658
+
+# Or install via Chocolatey
+choco install sql-server-express
+
+# Or via winget
+winget install Microsoft.SQLServer.2022.Express
+
+# Create and start LocalDB instance
+sqllocaldb create MSSQLLocalDB
+sqllocaldb start MSSQLLocalDB
+```
+
+**Option 2: Install Full SQL Server Express**
+
+1. Download from: https://www.microsoft.com/en-us/sql-server/sql-server-downloads
+2. Choose **SQL Server 2022 Express Edition**
+3. During installation:
+   - ? Install Database Engine Services
+   - ? Use Windows Authentication (or set SQL Server authentication)
+   - ? Remember the instance name (usually: `localhost` or `localhost\SQLEXPRESS`)
+
+4. Update connection string:
+   ```json
+   {
+     "ConnectionStrings": {
+       "DefaultConnection": "Server=localhost\\SQLEXPRESS;Database=WorkHub;Integrated Security=true;TrustServerCertificate=True"
+     }
+   }
+   ```
+
+For detailed database troubleshooting, see [Troubleshooting Guide](./TROUBLESHOOTING.md).
+
+#### Database Migration Errors
+
+```bash
+# Reset database (development only)
+dotnet ef database drop --project src/WebApi
+
+# Apply migrations again
+dotnet ef database update --project src/Modules/Auth/Auth.Infrastructure --startup-project src/WebApi
+# ... (repeat for all modules)
+```
 
 #### Redis Connection Errors
-- Verify Redis is running on the configured port
-- Check Redis connection string
+- Verify Redis is running:
+  ```bash
+  redis-cli ping
+  # Should return: PONG
+  ```
+- Check Redis connection string in `appsettings.Development.json`
+- Install Redis:
+  - Windows: `choco install redis-64` or use Docker
+  - Linux/Mac: `sudo apt-get install redis-server` or `brew install redis`
 
 #### JWT Token Issues
 - Ensure secret key is at least 32 characters
 - Check token expiration settings
-- Verify issuer and audience match
+- Verify issuer and audience match between client and server
 
 #### Swagger Not Loading
 - Check if the application started successfully
 - Verify you're using HTTPS (`https://localhost:7117/swagger`)
+- Check browser console for errors
+
+#### Outbox Worker Not Processing Events
+- Ensure `WorkHub.OutboxWorker` is running
+- Check `outbox.OutboxMessages` table for unprocessed messages
+- Verify OutboxBackgroundService is registered and started
 
 ---
 
-*Last Updated: 2025*
+*Last Updated: February 2026 | Version 3.2.0*
