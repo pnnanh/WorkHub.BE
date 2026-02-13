@@ -8,6 +8,11 @@ public sealed class RabbitMqOptions
     public const string SectionName = "RabbitMQ";
 
     /// <summary>
+    /// Whether RabbitMQ messaging is enabled
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
     /// RabbitMQ host name
     /// </summary>
     public string HostName { get; set; } = "localhost";

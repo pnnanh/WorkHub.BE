@@ -71,6 +71,7 @@ builder.Services.AddControllers(options =>
     options.Filters.Add<ValidationFilter>();
     options.Filters.Add<PaginationHeaderFilter>();
 });
+
 builder.Services.AddEndpointsApiExplorer();
 
 // Configure Swagger with custom schema ID
@@ -221,10 +222,6 @@ if (!string.IsNullOrEmpty(redisConnection))
         return StackExchange.Redis.ConnectionMultiplexer.Connect(configuration);
     });
 
-    // Add Distributed Rate Limiting with Redis
-    builder.Services.AddDistributedRateLimiting(builder.Configuration);
-
-
     // Add SignalR with Redis Backplane for horizontal scaling
     builder.Services.AddSignalR()
         .AddStackExchangeRedis(redisConnection, options =>
@@ -244,6 +241,9 @@ else
 // Configure rate limiting options
 builder.Services.Configure<Infrastructure.RateLimiting.DistributedRateLimitOptions>(
     builder.Configuration.GetSection("RateLimiting"));
+
+// Add Distributed Rate Limiting (with NoOp fallback when Redis unavailable)
+builder.Services.AddDistributedRateLimiting(builder.Configuration);
 
 // Optional Redis-backed session store
 var sessionSection = builder.Configuration.GetSection("Session");
@@ -360,7 +360,11 @@ var app = builder.Build();
 // Configure the HTTP request pipeline
 
 // Response Compression - add early for all responses
-app.UseResponseCompression();
+// TEMPORARILY DISABLED for debugging - frontend might not handle compressed responses
+if (app.Environment.IsProduction())
+{
+    app.UseResponseCompression();
+}
 
 // Security Headers - add early in pipeline
 app.UseMiddleware<SecurityHeadersMiddleware>();

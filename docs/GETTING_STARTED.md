@@ -56,6 +56,8 @@ redis-cli ping
 ```
 
 ### Optional Tools
+- **Redis** - Caching and real-time features (recommended but has in-memory fallback)
+- **RabbitMQ** - Message queuing (optional, can be disabled in configuration)
 - **Docker Desktop** - For containerized development
 - **Azure Data Studio** - Database management
 - **Postman/Insomnia** - API testing

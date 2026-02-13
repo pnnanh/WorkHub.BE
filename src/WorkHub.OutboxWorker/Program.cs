@@ -109,8 +109,8 @@ try
     builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 
     // RabbitMQ messaging infrastructure and consumers
-    var rabbitMqSection = builder.Configuration.GetSection("RabbitMQ");
-    if (rabbitMqSection.Exists() && !string.IsNullOrEmpty(rabbitMqSection["HostName"]))
+    var rabbitMqOptions = builder.Configuration.GetSection("RabbitMQ").Get<Infrastructure.Messaging.RabbitMqOptions>();
+    if (rabbitMqOptions?.Enabled == true)
     {
         builder.Services.AddRabbitMqMessaging(builder.Configuration);
         builder.Services.AddRabbitMqConsumers();
@@ -118,7 +118,7 @@ try
     }
     else
     {
-        Log.Warning("RabbitMQ not configured - message consumers disabled");
+        Log.Warning("RabbitMQ is disabled - message consumers will not be started");
     }
 
     // Hosted services (Background Services)
