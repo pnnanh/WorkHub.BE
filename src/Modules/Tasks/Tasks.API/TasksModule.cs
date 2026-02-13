@@ -17,9 +17,7 @@ public static class TasksModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // PLAN A: Register OutboxInterceptor as singleton (shared across all DbContexts)
-        services.AddSingleton<OutboxInterceptor>();
-
+        
         // Add DbContext with OutboxInterceptor
         services.AddDbContext<TasksDbContext>((sp, options) =>
         {

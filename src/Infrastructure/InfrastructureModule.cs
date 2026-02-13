@@ -15,6 +15,7 @@ using Infrastructure.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
 using SharedKernel.Interfaces;
 using StackExchange.Redis;
@@ -99,6 +100,7 @@ public static class InfrastructureModule
 
     /// <summary>
     /// Add distributed rate limiting using Redis
+    /// If Redis is not available, registers a no-op rate limiter that allows all requests
     /// </summary>
     public static IServiceCollection AddDistributedRateLimiting(
         this IServiceCollection services, 
@@ -116,17 +118,27 @@ public static class InfrastructureModule
                 var redisConnection = configuration.GetConnectionString("Redis");
                 if (!string.IsNullOrEmpty(redisConnection))
                 {
-                    redis = ConnectionMultiplexer.Connect(redisConnection);
+                    try
+                    {
+                        redis = ConnectionMultiplexer.Connect(redisConnection);
+                    }
+                    catch (Exception ex)
+                    {
+                        var logger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<NoOpRateLimiter>>();
+                        logger.LogWarning(ex, "Failed to connect to Redis for rate limiting. Using no-op rate limiter.");
+                        return new NoOpRateLimiter();
+                    }
                 }
                 else
                 {
-                    throw new InvalidOperationException(
-                        "Redis connection string is required for distributed rate limiting");
+                    var logger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<NoOpRateLimiter>>();
+                    logger.LogWarning("Redis connection string is not configured. Using no-op rate limiter (all requests allowed).");
+                    return new NoOpRateLimiter();
                 }
             }
 
-            var logger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RedisRateLimiter>>();
-            return new RedisRateLimiter(redis, logger);
+            var redisLogger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RedisRateLimiter>>();
+            return new RedisRateLimiter(redis, redisLogger);
         });
 
         return services;
@@ -144,6 +156,12 @@ public static class InfrastructureModule
 
         var options = configuration.GetSection(RabbitMqOptions.SectionName).Get<RabbitMqOptions>()
             ?? new RabbitMqOptions();
+
+        // Skip RabbitMQ registration if disabled
+        if (!options.Enabled)
+        {
+            return services;
+        }
 
         // Create RabbitMQ connection factory
         var factory = new ConnectionFactory();
@@ -166,10 +184,38 @@ public static class InfrastructureModule
         factory.NetworkRecoveryInterval = TimeSpan.FromSeconds(10);
         factory.TopologyRecoveryEnabled = true;
 
-        // Register connection as singleton
+        // Register connection as singleton with lazy initialization and retry logic
         services.AddSingleton<IConnection>(sp =>
         {
-            return factory.CreateConnectionAsync().GetAwaiter().GetResult();
+            var logger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<IConnection>>();
+            
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    logger.LogInformation("Attempting to connect to RabbitMQ (attempt {Attempt}/3)...", attempt);
+                    var connection = factory.CreateConnectionAsync().GetAwaiter().GetResult();
+                    logger.LogInformation("Successfully connected to RabbitMQ at {HostName}:{Port}", 
+                        factory.HostName, factory.Port);
+                    return connection;
+                }
+                catch (Exception ex) when (attempt < 3)
+                {
+                    logger.LogWarning(ex, "Failed to connect to RabbitMQ (attempt {Attempt}/3). Retrying in 2 seconds...", attempt);
+                    Thread.Sleep(2000);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Failed to connect to RabbitMQ after 3 attempts. " +
+                        "RabbitMQ messaging will not be available. " +
+                        "Please ensure RabbitMQ is running or disable RabbitMQ in configuration.");
+                    throw new InvalidOperationException(
+                        $"Unable to connect to RabbitMQ at {factory.HostName}:{factory.Port}. " +
+                        "Please ensure RabbitMQ is running or set 'RabbitMQ:Enabled' to false in configuration.", ex);
+                }
+            }
+            
+            throw new InvalidOperationException("Failed to establish RabbitMQ connection.");
         });
 
         // Register message bus

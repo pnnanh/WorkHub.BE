@@ -50,9 +50,15 @@ public class RequestResponseLoggingMiddleware
 
             stopwatch.Stop();
 
+            // CRITICAL: Reset response stream position before logging
+            responseBody.Position = 0;
+
             // Log response
             await LogResponseAsync(context, requestId, stopwatch.ElapsedMilliseconds, responseBody);
 
+            // CRITICAL: Reset position again before copying back
+            responseBody.Position = 0;
+            
             // Copy response back to original stream
             await responseBody.CopyToAsync(originalBodyStream);
         }
@@ -112,6 +118,9 @@ public class RequestResponseLoggingMiddleware
             {
                 logMessage.AppendLine($"Body: {TruncateIfNeeded(body, _options.MaxBodyLength)}");
             }
+            
+            // CRITICAL FIX: Reset position before copying back to original stream
+            responseBody.Position = 0;
         }
 
         // Log level based on status code
