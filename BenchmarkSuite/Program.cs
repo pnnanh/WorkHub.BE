@@ -1,6 +1,7 @@
 using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Exporters;
 using BenchmarkDotNet.Exporters.Csv;
+using BenchmarkDotNet.Loggers;
 using BenchmarkDotNet.Running;
 
 namespace BenchmarkSuite1
@@ -11,6 +12,7 @@ namespace BenchmarkSuite1
         {
             public BenchmarkConfig()
             {
+                AddLogger(ConsoleLogger.Default);
                 AddExporter(MarkdownExporter.GitHub);
                 AddExporter(CsvExporter.Default);
             }
