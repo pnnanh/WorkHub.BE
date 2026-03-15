@@ -24,7 +24,14 @@ public static class TasksModule
             var interceptor = sp.GetRequiredService<OutboxInterceptor>();
             options.UseSqlServer(
                 configuration.GetConnectionString("DefaultConnection"),
-                b => b.MigrationsHistoryTable("__EFMigrationsHistory", "tasks"))
+                sqlOptions =>
+                {
+                    sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "tasks");
+                    sqlOptions.EnableRetryOnFailure(
+                        maxRetryCount: 3,
+                        maxRetryDelay: TimeSpan.FromSeconds(5),
+                        errorNumbersToAdd: null);
+                })
             .AddInterceptors(interceptor); // PLAN A: Automatic outbox message creation
         });
 

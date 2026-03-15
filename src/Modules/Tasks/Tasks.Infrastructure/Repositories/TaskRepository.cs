@@ -20,7 +20,7 @@ public sealed class TaskRepository : ITaskRepository
         CancellationToken cancellationToken = default)
     {
         return await _context.Tasks
-            .Include("_comments")
+            .Include(t => t.Comments)
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
     }
 

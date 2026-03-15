@@ -3,6 +3,7 @@ using BuildingBlocks.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace BuildingBlocks.Persistence;
@@ -45,7 +46,7 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
         return await base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
-    private static List<OutboxMessage> ConvertDomainEventsToOutboxMessages(DbContext dbContext)
+    private List<OutboxMessage> ConvertDomainEventsToOutboxMessages(DbContext dbContext)
     {
         var aggregates = dbContext.ChangeTracker
             .Entries()
@@ -86,18 +87,32 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
 
     private async Task PersistOutboxMessagesAsync(DbContext moduleDbContext, List<OutboxMessage> messages, CancellationToken cancellationToken)
     {
-        await using var outboxContext = await _outboxDbContextFactory.CreateDbContextAsync(cancellationToken);
-
-        // Share the current transaction if present; otherwise, rely on SaveChanges transaction.
         var currentTx = moduleDbContext.Database.CurrentTransaction;
+
         if (currentTx is not null)
         {
-            // Use the same underlying transaction
+            // Shared-transaction path: outbox write joins the module's transaction.
+            // UseTransaction disables EF's retry strategy on the outbox context, so transient-failure
+            // retry is deferred to the module DbContext's own EnableRetryOnFailure execution strategy.
+            await using var outboxContext = await _outboxDbContextFactory.CreateDbContextAsync(cancellationToken);
             outboxContext.Database.UseTransaction(currentTx.GetDbTransaction());
+            await outboxContext.Set<OutboxMessage>().AddRangeAsync(messages, cancellationToken);
+            await outboxContext.SaveChangesAsync(cancellationToken);
         }
-
-        await outboxContext.Set<OutboxMessage>().AddRangeAsync(messages, cancellationToken);
-        await outboxContext.SaveChangesAsync(cancellationToken);
+        else
+        {
+            // No shared transaction: explicitly engage the outbox context's execution strategy
+            // (configured with EnableRetryOnFailure on the factory) so transient SQL failures
+            // are retried up to the configured maxRetryCount before bubbling up.
+            await using var outboxContext = await _outboxDbContextFactory.CreateDbContextAsync(cancellationToken);
+            var strategy = outboxContext.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(async () =>
+            {
+                outboxContext.ChangeTracker.Clear();
+                await outboxContext.Set<OutboxMessage>().AddRangeAsync(messages, cancellationToken);
+                await outboxContext.SaveChangesAsync(cancellationToken);
+            });
+        }
     }
 
     private static Guid GetAggregateId(IAggregateRoot aggregate)
@@ -120,6 +135,22 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
 
     private static Guid? GetCorrelationId()
     {
+        // Read correlation ID from the current Activity — populated by UseCorrelationId() middleware
+        // and propagated via W3C traceparent / baggage headers across services.
+        var activity = Activity.Current;
+        if (activity is not null)
+        {
+            // Prefer an explicit baggage item set by the correlation-ID middleware
+            var baggage = activity.GetBaggageItem("correlation-id");
+            if (Guid.TryParse(baggage, out var baggageGuid))
+                return baggageGuid;
+
+            // Fall back to the W3C trace ID converted to Guid (remove dashes/padding)
+            if (Guid.TryParse(activity.TraceId.ToString().Replace("-", "").PadRight(32, '0')[..32], out var traceGuid))
+                return traceGuid;
+        }
+
+        // Last resort: generate a new correlation ID for background / non-HTTP contexts
         return Guid.NewGuid();
     }
 }

@@ -1,4 +1,5 @@
 using Auth.Domain.Aggregates;
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
 
@@ -16,6 +17,7 @@ public class AuthDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("auth");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AuthDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

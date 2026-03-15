@@ -18,6 +18,7 @@ public interface IMetricsService
 
 public sealed class MetricsService : IMetricsService
 {
+    private readonly WorkHubInstrumentation _instrumentation;
     private readonly ConcurrentDictionary<string, EndpointMetrics> _endpointMetrics = new();
     private long _cacheHits;
     private long _cacheMisses;
@@ -25,6 +26,11 @@ public sealed class MetricsService : IMetricsService
     private long _emailsSent;
     private long _emailsFailed;
     private readonly Stopwatch _uptime = Stopwatch.StartNew();
+
+    public MetricsService(WorkHubInstrumentation instrumentation)
+    {
+        _instrumentation = instrumentation;
+    }
 
     public void RecordRequest(string endpoint, int statusCode, long durationMs)
     {
@@ -39,25 +45,32 @@ public sealed class MetricsService : IMetricsService
         else if (statusCode >= 500)
             Interlocked.Increment(ref metrics.ServerErrorCount);
 
-        // Update average duration (simple moving average)
-        var currentAvg = Interlocked.Read(ref metrics.AverageDurationMs);
-        var count = Interlocked.Read(ref metrics.RequestCount);
-        var newAvg = ((currentAvg * (count - 1)) + durationMs) / count;
-        Interlocked.Exchange(ref metrics.AverageDurationMs, (long)newAvg);
+        // Accumulate total duration atomically; average is computed at read time in GetSummary()
+        Interlocked.Add(ref metrics.TotalDurationMs, durationMs);
 
         // Track min/max
         UpdateMin(ref metrics.MinDurationMs, durationMs);
         UpdateMax(ref metrics.MaxDurationMs, durationMs);
+
+        // OTel instruments
+        _instrumentation.HttpRequestTotal.Add(1,
+            new KeyValuePair<string, object?>("endpoint", endpoint),
+            new KeyValuePair<string, object?>("http.response.status_code", statusCode));
+        _instrumentation.HttpRequestDurationMs.Record(durationMs,
+            new KeyValuePair<string, object?>("endpoint", endpoint),
+            new KeyValuePair<string, object?>("http.response.status_code", statusCode));
     }
 
     public void RecordCacheHit(string key)
     {
         Interlocked.Increment(ref _cacheHits);
+        _instrumentation.CacheHitTotal.Add(1);
     }
 
     public void RecordCacheMiss(string key)
     {
         Interlocked.Increment(ref _cacheMisses);
+        _instrumentation.CacheMissTotal.Add(1);
     }
 
     public void RecordBackgroundJobDuration(string jobName, long durationMs)
@@ -66,20 +79,26 @@ public sealed class MetricsService : IMetricsService
         
         Interlocked.Increment(ref metrics.ExecutionCount);
         
-        var currentAvg = Interlocked.Read(ref metrics.AverageDurationMs);
-        var count = Interlocked.Read(ref metrics.ExecutionCount);
-        var newAvg = ((currentAvg * (count - 1)) + durationMs) / count;
-        Interlocked.Exchange(ref metrics.AverageDurationMs, (long)newAvg);
+        // Accumulate total duration atomically; average is computed at read time
+        Interlocked.Add(ref metrics.TotalDurationMs, durationMs);
 
         metrics.LastExecutedAt = DateTime.UtcNow;
+        _instrumentation.BackgroundJobDurationMs.Record(durationMs,
+            new KeyValuePair<string, object?>("job.name", jobName));
     }
 
     public void RecordEmailSent(bool success)
     {
         if (success)
+        {
             Interlocked.Increment(ref _emailsSent);
+            _instrumentation.EmailSentTotal.Add(1);
+        }
         else
+        {
             Interlocked.Increment(ref _emailsFailed);
+            _instrumentation.EmailFailedTotal.Add(1);
+        }
     }
 
     public MetricsSummary GetSummary()
@@ -107,7 +126,9 @@ public sealed class MetricsService : IMetricsService
                     SuccessCount = kvp.Value.SuccessCount,
                     ClientErrorCount = kvp.Value.ClientErrorCount,
                     ServerErrorCount = kvp.Value.ServerErrorCount,
-                    AverageDurationMs = kvp.Value.AverageDurationMs,
+                    AverageDurationMs = kvp.Value.RequestCount > 0
+                        ? kvp.Value.TotalDurationMs / kvp.Value.RequestCount
+                        : 0,
                     MinDurationMs = kvp.Value.MinDurationMs,
                     MaxDurationMs = kvp.Value.MaxDurationMs
                 }),
@@ -116,7 +137,9 @@ public sealed class MetricsService : IMetricsService
                 kvp => new JobMetricsDto
                 {
                     ExecutionCount = kvp.Value.ExecutionCount,
-                    AverageDurationMs = kvp.Value.AverageDurationMs,
+                    AverageDurationMs = kvp.Value.ExecutionCount > 0
+                        ? kvp.Value.TotalDurationMs / kvp.Value.ExecutionCount
+                        : 0,
                     LastExecutedAt = kvp.Value.LastExecutedAt
                 })
         };
@@ -165,7 +188,7 @@ public sealed class EndpointMetrics
     public long SuccessCount;
     public long ClientErrorCount;
     public long ServerErrorCount;
-    public long AverageDurationMs;
+    public long TotalDurationMs;   // Replaces AverageDurationMs — average computed at read time
     public long MinDurationMs;
     public long MaxDurationMs;
 }
@@ -173,7 +196,7 @@ public sealed class EndpointMetrics
 public sealed class JobMetrics
 {
     public long ExecutionCount;
-    public long AverageDurationMs;
+    public long TotalDurationMs;   // Replaces AverageDurationMs — average computed at read time
     public DateTime? LastExecutedAt;
 }
 

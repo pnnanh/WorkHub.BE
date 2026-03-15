@@ -20,7 +20,14 @@ public static class MeetingsModule
         services.AddDbContext<MeetingsDbContext>(options =>
             options.UseSqlServer(
                 configuration.GetConnectionString("DefaultConnection"),
-                b => b.MigrationsHistoryTable("__EFMigrationsHistory", "meetings")));
+                sqlOptions =>
+                {
+                    sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "meetings");
+                    sqlOptions.EnableRetryOnFailure(
+                        maxRetryCount: 3,
+                        maxRetryDelay: TimeSpan.FromSeconds(5),
+                        errorNumbersToAdd: null);
+                }));
 
         // Add UnitOfWork
         services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>

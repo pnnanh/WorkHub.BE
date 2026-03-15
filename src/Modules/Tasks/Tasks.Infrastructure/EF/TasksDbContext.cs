@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Entities;
@@ -19,6 +20,7 @@ public sealed class TasksDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("tasks");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TasksDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

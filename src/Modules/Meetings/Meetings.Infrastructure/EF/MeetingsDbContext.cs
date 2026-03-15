@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using Meetings.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
@@ -20,6 +21,7 @@ public sealed class MeetingsDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("meetings");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(MeetingsDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

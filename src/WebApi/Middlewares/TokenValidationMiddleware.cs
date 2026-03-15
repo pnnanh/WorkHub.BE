@@ -1,6 +1,5 @@
 using Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
-using System.IdentityModel.Tokens.Jwt;
 
 namespace WebApi.Middlewares;
 
@@ -50,7 +49,7 @@ public sealed class TokenValidationMiddleware
         var userIdClaim = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (Guid.TryParse(userIdClaim, out var userId))
         {
-            var tokenIssuedAt = GetTokenIssuedAt(token);
+            var tokenIssuedAt = GetTokenIssuedAt(context.User);
             if (tokenIssuedAt.HasValue && await tokenBlacklist.AreUserTokensBlacklistedAsync(userId, tokenIssuedAt.Value))
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -66,17 +65,17 @@ public sealed class TokenValidationMiddleware
         await _next(context);
     }
 
-    private static DateTime? GetTokenIssuedAt(string token)
+    /// <summary>
+    /// Reads the <c>iat</c> (issued-at) claim directly from the already-decoded
+    /// <see cref="System.Security.Claims.ClaimsPrincipal"/> — no JWT re-parsing required.
+    /// </summary>
+    private static DateTime? GetTokenIssuedAt(System.Security.Claims.ClaimsPrincipal user)
     {
-        try
+        var iatClaim = user.FindFirst("iat")?.Value;
+        if (long.TryParse(iatClaim, out var iat))
         {
-            var handler = new JwtSecurityTokenHandler();
-            var jwtToken = handler.ReadJwtToken(token);
-            return jwtToken.IssuedAt;
+            return DateTimeOffset.FromUnixTimeSeconds(iat).UtcDateTime;
         }
-        catch
-        {
-            return null;
-        }
+        return null;
     }
 }

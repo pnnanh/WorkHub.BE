@@ -1,7 +1,6 @@
 using BuildingBlocks.Idempotency;
 using BuildingBlocks.Messaging;
 using BuildingBlocks.Outbox;
-using Infrastructure.Analytics;
 using Infrastructure.Caching;
 using Infrastructure.Email;
 using Infrastructure.Messaging;
@@ -90,10 +89,49 @@ public static class InfrastructureModule
         services.AddSingleton<ITokenBlacklistService, TokenBlacklistService>();
 
         // Register observability services
+        services.AddSingleton<WorkHubInstrumentation>();
         services.AddSingleton<IMetricsService, MetricsService>();
 
-        // Register advanced features
-        services.AddScoped<IAnalyticsService, AnalyticsService>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers shared caching and email infrastructure for the OutboxWorker.
+    /// Mirrors the relevant subset of <see cref="AddInfrastructureServices"/> without
+    /// WebApi-specific services (HttpContext, Realtime, security, etc.).
+    /// </summary>
+    public static IServiceCollection AddWorkerInfrastructureServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var redisConnection = configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrEmpty(redisConnection))
+        {
+            services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = redisConnection;
+                options.InstanceName = "WorkHub:";
+            });
+
+            services.AddSingleton<IConnectionMultiplexer>(_ =>
+            {
+                var opts = ConfigurationOptions.Parse(redisConnection);
+                opts.ReconnectRetryPolicy = new ExponentialRetry(
+                    deltaBackOffMilliseconds: 5_000,
+                    maxDeltaBackOffMilliseconds: 60_000);
+                return ConnectionMultiplexer.Connect(opts);
+            });
+
+            services.AddSingleton<ICacheService, RedisCacheService>();
+        }
+        else
+        {
+            services.AddDistributedMemoryCache();
+        }
+
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.AddSingleton<IEmailTemplateService, EmailTemplateService>();
+        services.AddScoped<IEmailService, SmtpEmailService>();
 
         return services;
     }

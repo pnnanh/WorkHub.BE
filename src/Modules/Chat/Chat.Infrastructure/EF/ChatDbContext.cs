@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using Chat.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
@@ -21,6 +22,7 @@ public sealed class ChatDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("chat");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ChatDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

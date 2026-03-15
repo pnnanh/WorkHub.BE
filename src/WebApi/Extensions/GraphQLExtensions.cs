@@ -1,0 +1,53 @@
+namespace WebApi.Extensions;
+
+public static class GraphQLExtensions
+{
+    public static IServiceCollection AddWorkHubGraphQL(
+        this IServiceCollection services,
+        IHostEnvironment environment)
+    {
+        services
+            .AddGraphQLServer()
+            .AddQueryType<WebApi.GraphQL.Queries.Query>()
+            .AddMutationType<WebApi.GraphQL.Mutations.Mutation>()
+            .AddSubscriptionType<WebApi.GraphQL.Subscriptions.Subscription>()
+            // Task Types
+            .AddType<WebApi.GraphQL.Types.TaskType>()
+            .AddType<WebApi.GraphQL.Types.TaskSearchResultType>()
+            // User Types
+            .AddType<WebApi.GraphQL.Types.UserType>()
+            // Team Types
+            .AddType<WebApi.GraphQL.Types.TeamType>()
+            // Organization Types
+            .AddType<WebApi.GraphQL.Types.OrganizationType>()
+            // Meeting Types
+            .AddType<WebApi.GraphQL.Types.MeetingType>()
+            .AddType<WebApi.GraphQL.Types.MeetingAttendeeType>()
+            .AddType<WebApi.GraphQL.Types.AgendaItemType>()
+            .AddType<WebApi.GraphQL.Types.ActionItemType>()
+            // DataLoaders
+            .AddDataLoader<WebApi.GraphQL.DataLoaders.UsersDataLoader>()
+            .AddDataLoader<WebApi.GraphQL.DataLoaders.TeamsDataLoader>()
+            .AddDataLoader<WebApi.GraphQL.DataLoaders.MeetingsDataLoader>()
+            .AddDataLoader<WebApi.GraphQL.DataLoaders.TasksDataLoader>()
+            .AddDataLoader<WebApi.GraphQL.DataLoaders.OrganizationsDataLoader>()
+            // Features
+            .AddFiltering()
+            .AddSorting()
+            .AddProjections()
+            .AddInMemorySubscriptions()
+            .ModifyRequestOptions(opt =>
+            {
+                opt.IncludeExceptionDetails = environment.IsDevelopment();
+                opt.ExecutionTimeout = TimeSpan.FromSeconds(30);
+            });
+
+        services.AddScoped<WebApi.GraphQL.Subscriptions.IGraphQLEventPublisher,
+            WebApi.GraphQL.Subscriptions.GraphQLEventPublisher>();
+
+        services.AddScoped<BuildingBlocks.Application.Events.IRealtimeEventPublisher>(sp =>
+            sp.GetRequiredService<WebApi.GraphQL.Subscriptions.GraphQLEventPublisher>());
+
+        return services;
+    }
+}

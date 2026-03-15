@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Organization.Domain.Entities;
 using SharedKernel.Interfaces;
@@ -18,6 +19,7 @@ public sealed class OrganizationDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("organization");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(OrganizationDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

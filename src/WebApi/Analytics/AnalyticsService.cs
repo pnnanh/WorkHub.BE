@@ -1,15 +1,15 @@
-using Microsoft.Extensions.Logging;
-using SharedKernel.Interfaces;
-using Tasks.Application.ReadStores;
 using Meetings.Application.ReadStores;
+using Microsoft.Extensions.Logging;
 using Notifications.Domain.Repositories;
+using Tasks.Application.ReadStores;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 
-namespace Infrastructure.Analytics;
+namespace WebApi.Analytics;
 
 /// <summary>
-/// Analytics service for dashboard insights and reporting
+/// Analytics service for dashboard insights and reporting.
+/// Lives in WebApi because it aggregates data from multiple module Application layers.
 /// </summary>
 public interface IAnalyticsService
 {
@@ -42,7 +42,7 @@ public sealed class AnalyticsService : IAnalyticsService
         try
         {
             _logger.LogInformation("Fetching dashboard stats for user {UserId}", userId);
-            
+
             var stats = new DashboardStats
             {
                 ActiveTasksCount = await GetActiveTasksCountAsync(userId, cancellationToken),
@@ -68,9 +68,9 @@ public sealed class AnalyticsService : IAnalyticsService
     {
         try
         {
-            _logger.LogInformation("Fetching task analytics for user {UserId} from {StartDate} to {EndDate}", 
+            _logger.LogInformation("Fetching task analytics for user {UserId} from {StartDate} to {EndDate}",
                 userId, dateRange.StartDate, dateRange.EndDate);
-            
+
             var analytics = new TaskAnalytics
             {
                 TasksByStatus = await GetTasksByStatusAsync(userId, cancellationToken),
@@ -92,9 +92,9 @@ public sealed class AnalyticsService : IAnalyticsService
     {
         try
         {
-            _logger.LogInformation("Fetching team productivity for team {TeamId} from {StartDate} to {EndDate}", 
+            _logger.LogInformation("Fetching team productivity for team {TeamId} from {StartDate} to {EndDate}",
                 teamId, dateRange.StartDate, dateRange.EndDate);
-            
+
             var productivity = new TeamProductivity
             {
                 TasksCompletedPerMember = await GetTasksCompletedPerMemberAsync(teamId, cancellationToken),
@@ -111,7 +111,7 @@ public sealed class AnalyticsService : IAnalyticsService
         }
     }
 
-    // Private helper methods with real implementations
+    // Private helper methods
 
     private async Task<int> GetActiveTasksCountAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -121,7 +121,7 @@ public sealed class AnalyticsService : IAnalyticsService
                 userId,
                 TaskStatusEnum.InProgress,
                 pageNumber: 1,
-                pageSize: 1000, // Get all for counting
+                pageSize: 1000,
                 cancellationToken);
 
             return tasks.TotalCount;
@@ -144,12 +144,8 @@ public sealed class AnalyticsService : IAnalyticsService
                 pageSize: 1000,
                 cancellationToken);
 
-            // Filter for this week
-            var startOfWeek = DateTime.UtcNow.AddDays(-(int)DateTime.UtcNow.DayOfWeek).Date;
-            // Note: This is a simplified implementation. In production, you'd want a dedicated query method
-            // that filters at the database level for better performance.
-            
-            return tasks.TotalCount; // Simplified - returns all completed
+            // Note: simplified — in production, filter at the database level by completion date.
+            return tasks.TotalCount;
         }
         catch (Exception ex)
         {
@@ -162,9 +158,8 @@ public sealed class AnalyticsService : IAnalyticsService
     {
         try
         {
-            // Get meetings for next 7 days
             var meetings = await _meetingReadStore.GetUpcomingMeetingsAsync(
-                Guid.Empty, // Organization ID - would need to be passed in
+                Guid.Empty,
                 userId,
                 daysAhead: 7,
                 cancellationToken);
@@ -196,8 +191,7 @@ public sealed class AnalyticsService : IAnalyticsService
         try
         {
             var result = new Dictionary<string, int>();
-            
-            // Get tasks for each status
+
             foreach (TaskStatusEnum status in Enum.GetValues(typeof(TaskStatusEnum)))
             {
                 var tasks = await _tasksReadStore.GetUserTasksAsync(
@@ -224,19 +218,18 @@ public sealed class AnalyticsService : IAnalyticsService
         try
         {
             var result = new Dictionary<string, int>();
-            
-            // Get tasks for each priority
+
+            // Note: simplified placeholder distribution — production should filter at DB level.
             foreach (TaskPriorityEnum priority in Enum.GetValues(typeof(TaskPriorityEnum)))
             {
                 var tasks = await _tasksReadStore.GetUserTasksAsync(
                     userId,
-                    null, // Any status
+                    null,
                     pageNumber: 1,
                     pageSize: 1000,
                     cancellationToken);
 
-                // Note: This is simplified. In production, you'd filter by priority at the database level
-                result[priority.ToString()] = tasks.TotalCount / 4; // Placeholder distribution
+                result[priority.ToString()] = tasks.TotalCount / 4;
             }
 
             return result;
@@ -261,7 +254,7 @@ public sealed class AnalyticsService : IAnalyticsService
 
             var allTasks = await _tasksReadStore.GetUserTasksAsync(
                 userId,
-                null, // All statuses
+                null,
                 pageNumber: 1,
                 pageSize: 1000,
                 cancellationToken);
@@ -280,38 +273,29 @@ public sealed class AnalyticsService : IAnalyticsService
 
     private Task<double> CalculateAverageCompletionTimeAsync(Guid userId, CancellationToken cancellationToken)
     {
-        // Note: This would require tracking task completion dates in the database
-        // For now, return a placeholder
         _logger.LogWarning("Average completion time calculation not yet implemented for user {UserId}", userId);
-        _ = cancellationToken; // Suppress unused parameter warning
+        _ = cancellationToken;
         return Task.FromResult(3.5);
     }
 
     private Task<Dictionary<string, int>> GetTasksCompletedPerMemberAsync(Guid teamId, CancellationToken cancellationToken)
     {
-        // Note: This would require team-specific queries
-        // For now, return a placeholder
         _logger.LogWarning("Tasks completed per member calculation not yet implemented for team {TeamId}", teamId);
-        _ = cancellationToken; // Suppress unused parameter warning
-        return Task.FromResult(new Dictionary<string, int>
-        {
-            { "Placeholder", 0 }
-        });
+        _ = cancellationToken;
+        return Task.FromResult(new Dictionary<string, int> { { "Placeholder", 0 } });
     }
 
     private Task<double> CalculateMeetingAttendanceRateAsync(Guid teamId, CancellationToken cancellationToken)
     {
-        // Note: This would require attendance tracking
         _logger.LogWarning("Meeting attendance rate calculation not yet implemented for team {TeamId}", teamId);
-        _ = cancellationToken; // Suppress unused parameter warning
+        _ = cancellationToken;
         return Task.FromResult(85.0);
     }
 
     private Task<double> CalculateAverageResponseTimeAsync(Guid teamId, CancellationToken cancellationToken)
     {
-        // Note: This would require tracking task assignment timestamps
         _logger.LogWarning("Average response time calculation not yet implemented for team {TeamId}", teamId);
-        _ = cancellationToken; // Suppress unused parameter warning
+        _ = cancellationToken;
         return Task.FromResult(4.5);
     }
 }
