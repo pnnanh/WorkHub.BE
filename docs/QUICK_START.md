@@ -284,16 +284,16 @@ curl -X POST https://localhost:7117/api/v1/notifications/send \
 ## ?? Next Steps
 
 **For Complete Beginners:**
-- ?? [Developer Guide](./DEVELOPER_GUIDE.md) - Learn the basics
-- ?? [Architecture Overview](./architecture/OVERVIEW.md) - Understand the system
+- 📖 [Developer Guide](./DEVELOPER_GUIDE.md) - Learn the basics
+- 🏗️ [Architecture Overview](./architecture/OVERVIEW.md) - Understand the system
 
 **For Frontend Developers:**
-- ?? [API Reference](./API_REFERENCE.md) - All endpoints
-- ?? [GraphQL Guide](./reference/GRAPHQL.md) - GraphQL API
+- 📚 [API Reference](./API_REFERENCE.md) - All endpoints
+- 🔎 [GraphQL Guide](./reference/GRAPHQL.md) - GraphQL API
 
 **For Backend Developers:**
-- ?? [Development Guide](./guides/DEVELOPMENT.md) - Coding standards
-- ??? [Project Structure](./architecture/PROJECT_STRUCTURE.md) - Code organization
+- 🛠️ [Development Guide](./guides/DEVELOPMENT.md) - Coding standards
+- 🧩 [Project Structure](./architecture/PROJECT_STRUCTURE.md) - Code organization
 
 ---
 

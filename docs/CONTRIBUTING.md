@@ -347,10 +347,10 @@ See [SECURITY.md](./SECURITY.md) for responsible disclosure.
 
 ### Documentation
 
-- [Quick Start Guide](./docs/QUICK_START.md)
-- [Developer Guide](./docs/DEVELOPER_GUIDE.md)
-- [Architecture Overview](./docs/architecture/OVERVIEW.md)
-- [API Reference](./docs/API_REFERENCE.md)
+- [Quick Start Guide](./QUICK_START.md)
+- [Developer Guide](./DEVELOPER_GUIDE.md)
+- [Architecture Overview](./architecture/OVERVIEW.md)
+- [API Reference](./API_REFERENCE.md)
 
 ### Communication
 
