@@ -104,49 +104,44 @@ Module.Infrastructure/   ? Database, Repositories
 
 ## ?? Development Workflow
 
-### Step 1: Get the Code
+### Step 0: Environment setup (read first)
 
-```bash
-# Clone repository
-git clone https://github.com/pnnanh/WorkHub.git
-cd WorkHub/WorkHub.BE
+To avoid duplicated setup instructions:
 
-# Restore packages
-dotnet restore
+- Setup guide: `QUICK_START.md`
 
-# Apply migrations (first time only)
-dotnet ef database update --project src/Modules/Auth/Auth.Infrastructure --startup-project src/WebApi
-# ... repeat for other modules (see QUICK_START.md)
-```
-
-### Step 2: Run the Application
+### Step 1: Start services
 
 ```bash
 # Terminal 1: Run API
 dotnet run --project src/WebApi
 
-# Terminal 2: Run Background Worker (optional)
+# Terminal 2: Run Background Worker (recommended)
 dotnet run --project src/WorkHub.OutboxWorker
 ```
 
-### Step 3: Make Changes
+### Step 2: Make changes
 
 ```bash
 # Create a new branch
 git checkout -b feature/your-feature-name
 
-# Make your changes
 # ... edit code ...
 
 # Build and test
 dotnet build
 dotnet test
+```
 
-# Commit
+### Step 3: Commit and push
+
+```bash
 git add .
-git commit -m "feat: add new feature"
+git commit -m "feat(scope): short description"
 git push origin feature/your-feature-name
 ```
+
+> For branch and commit naming conventions, see `guides/DEVELOPMENT.md` and `guides/WORKFLOW.md`.
 
 ---
 
@@ -689,3 +684,4 @@ docker run -d --name workhub-redis -p 6379:6379 redis:latest
 ---
 
 *Last Updated: February 2026 | Version 3.2.1*
+

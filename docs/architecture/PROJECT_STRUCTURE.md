@@ -114,8 +114,7 @@ WorkHub.BE/
 │   ├── CHANGELOG.md                  # Version changelog
 │   ├── CONTRIBUTING.md               # Contributor guidelines
 │   ├── DEVELOPER_GUIDE.md            # Complete dev onboarding guide
-│   ├── GETTING_STARTED.md            # Setup and running instructions
-│   ├── QUICK_START.md                # 5-minute setup
+│   ├── QUICK_START.md                # Setup and running instructions
 │   ├── README.md                     # Documentation index
 │   └── SECURITY.md                   # Security policy
 └── WorkHub.sln                       # Solution file
@@ -1120,7 +1119,7 @@ AuditLog.Application/
 │   └── LogActionCommandValidator.cs
 ├── DTOs/
 │   └── AuditLogDto.cs             # Shared DTO across all queries
-├── Events/
+└── Events/
 │   └── DomainEventAuditHandler.cs # Subscribes to all domain events
 └── AuditLogApplicationMarker.cs
 ```
@@ -1129,7 +1128,7 @@ AuditLog.Application/
 ```
 AuditLog.Domain/
 ├── Aggregates/
-│   ├── AuditLogEntry.cs               # Audit log entry aggregate
+│   └── AuditLogEntry.cs               # Audit log entry aggregate
 │   └── AuditLogId.cs                  # Strongly-typed ID
 └── Repositories/
     └── IAuditLogRepository.cs
@@ -1139,7 +1138,7 @@ AuditLog.Domain/
 ```
 AuditLog.Infrastructure/
 ├── Configurations/
-│   └── AuditLogConfiguration.cs
+│   └── AuditLogConfiguration.cs   # EF configuration
 ├── EF/
 │   ├── AuditLogDbContext.cs
 │   └── AuditLogDbContextFactory.cs
@@ -1198,11 +1197,9 @@ Meetings.Application/
 │   ├── GetMeetingDetails/
 │   ├── ListMeetings/
 │   ├── SearchMeetings/
-│   ├── GetUpcomingMeetings/
-│   ├── GetMeetingAgenda/
-│   └── GetMeetingAttendees/
-├── ReadStores/
-│   └── IMeetingReadStore.cs
+│   ├── GetUpcomingMeetings()
+│   ├── GetMeetingAgenda()
+│   └── GetMeetingAttendees()
 └── MeetingsApplicationMarker.cs
 ```
 
@@ -1223,7 +1220,7 @@ Meetings.Domain/
 ├── Repositories/
 │   └── IMeetingRepository.cs
 └── ValueObjects/
-    └── MeetingTitle.cs                # Value object with validation
+    ├── MeetingTitle.cs                # Value object with validation
 ```
 
 **Infrastructure Layer:**
@@ -1368,12 +1365,8 @@ Auth.Domain/
 │   ├── UserLoggedInDomainEvent.cs
 │   ├── UserLoggedOutDomainEvent.cs
 │   └── UserRegisteredDomainEvent.cs
-├── Repositories/
-│   └── IRefreshTokenRepository.cs
-└── ValueObjects/
-    ├── PasswordHash.cs
-    ├── ResetToken.cs
-    └── VerificationToken.cs
+└── Repositories/
+    └── IRefreshTokenRepository.cs
 ```
 
 **Infrastructure Layer:**
@@ -1693,18 +1686,9 @@ Calendar.Domain/
 ├── Entities/
 │   └── EventAttendee.cs               # Attendee entity with response status
 ├── Events/
-│   ├── AttendeeAddedDomainEvent.cs
-│   ├── AttendeeRemovedDomainEvent.cs
-│   ├── AttendeeRespondedDomainEvent.cs
-│   ├── CalendarEventCreatedDomainEvent.cs
-│   ├── CalendarEventDeletedDomainEvent.cs
-│   ├── CalendarEventUpdatedDomainEvent.cs
-│   └── LeaveMarkedDomainEvent.cs
-├── Repositories/
-│   └── ICalendarEventRepository.cs
-└── ValueObjects/
-    ├── DateTimeRange.cs               # Value object for start/end time
-    └── EventTitle.cs                  # Value object with validation
+│   └── NotificationDomainEvents.cs    # Notification domain events
+└── Repositories/
+    └── ICalendarEventRepository.cs
 ```
 
 **Infrastructure Layer:**
@@ -1801,10 +1785,8 @@ FileStorage.Infrastructure/
 ├── Migrations/
 │   ├── 20260125154708_InitialMigration.cs
 │   └── FileStorageDbContextModelSnapshot.cs
-├── Repositories/
-│   └── FileMetadataRepository.cs
-└── Services/
-    └── LocalFileStorageService.cs     # Local file system implementation
+└── Repositories/
+    └── FileMetadataRepository.cs
 ```
 
 **Key Features:**
@@ -1816,47 +1798,11 @@ FileStorage.Infrastructure/
 - Recent files tracking
 - File type validation and size limits
 
-**Why Layered:** Simple CRUD operations with shared DTOs, minimal business logic, utility purpose.
+**Why Layered:** Simple CRUD operations with minimal business logic, utility purpose.
 
 ---
 
-## Module Infrastructure Comparison
-
-This section provides a comprehensive comparison of infrastructure components across all modules.
-
-### Database Contexts and Migrations
-
-| Module | DbContext | Entities Configured | Migrations | Read Store |
-|--------|-----------|-------------------|------------|------------|
-| **Auth** | `AuthDbContext` | User, RefreshToken, VerificationToken | Yes | No |
-| **Users** | `UsersDbContext` | User | Yes | `UsersReadStore` |
-| **Organization** | `OrganizationDbContext` | Organization, OrganizationMember | Yes | `OrganizationReadStore` |
-| **Teams** | `TeamsDbContext` | Team, TeamMember | Yes | `TeamsReadStore` |
-| **Tasks** | `TasksDbContext` | Task, TaskComment, ChecklistItem | Yes | `TasksReadStore` |
-| **Meetings** | `MeetingsDbContext` | Meeting, Attendee, AgendaItem, Minutes | Yes | `MeetingReadStore` |
-| **Calendar** | `CalendarDbContext` | CalendarEvent, EventAttendee | Yes | No |
-| **Chat** | `ChatDbContext` | ChatRoom, ChatMessage, RoomMember | Yes | No |
-| **Notifications** | `NotificationsDbContext` | Notification, NotificationSettings | Yes | No |
-| **FileStorage** | `FileStorageDbContext` | FileMetadata | Yes | No |
-| **AuditLog** | `AuditLogDbContext` | AuditLogEntry | Yes | No |
-
-### Module Complexity Metrics
-
-| Module | Commands | Queries | Domain Events | Aggregates | Entities | Value Objects | Architecture |
-|--------|----------|---------|---------------|------------|----------|---------------|--------------|
-| **Auth** | 8 | 0 | 5+ | 1 (User) | 2 | 1 | Vertical Slice |
-| **Users** | 5 | 5 | 5 | 1 (User) | 0 | 0 | Vertical Slice |
-| **Organization** | 10 | 5 | 9 | 1 (Organization) | 1 | 1 | Vertical Slice |
-| **Teams** | 7 | 5 | 7 | 1 (Team) | 1 | 1 | Vertical Slice |
-| **Tasks** | 17 | 8 | 16 | 1 (Task) | 2 | 1 | Vertical Slice |
-| **Meetings** | 14 | 6 | 12+ | 1 (Meeting) | 3+ | 0 | Vertical Slice |
-| **Calendar** | 7 | 6 | 7 | 1 (CalendarEvent) | 1 | 2 | Vertical Slice |
-| **Chat** | 12 | 4 | 10+ | 1 (ChatRoom) | 2 | 0 | Vertical Slice |
-| **Notifications** | 6 | 4 | 15 event handlers | 1 (Notification) | 1 | 0 | Vertical Slice |
-| **FileStorage** | 4 | 5 | Few | 1 (FileMetadata) | 0 | 0 | Layered |
-| **AuditLog** | 1 | 4 | 1 handler | 1 (AuditLogEntry) | 0 | 0 | Layered |
-
-### Module Dependencies and Integration Points
+## Module Dependencies and Integration Points
 
 | Module | Depends On | Raises Events For | Consumes Events From |
 |--------|------------|-------------------|----------------------|
@@ -1888,30 +1834,6 @@ This section provides a comprehensive comparison of infrastructure components ac
 | **AuditLog** | - | Old log cleanup (via CleanupBackgroundService) |
 | **Auth** | - | Expired token cleanup (via CleanupBackgroundService) |
 | **All Modules** | Outbox processing | - |
-
----
-
-## Module File Count Summary
-
-This table shows the **actual file count** for each module layer based on the current source code.
-
-| Module | Domain Files | Application Files | Infrastructure Files | API Files | Total |
-|--------|--------------|-------------------|---------------------|-----------|-------|
-| **Auth** | 12 | 27 | 8 | 2 | **49** |
-| **Users** | 8 | 32 | 8 | 4 | **52** |
-| **Organization** | 12 | 32 | 8 | 3 | **55** |
-| **Teams** | 10 | 36 | 8 | 2 | **56** |
-| **Tasks** | 18 | 67 | 9 | 11 | **105** |
-| **Meetings** | 9 | 43 | 10 | 3 | **65** |
-| **Calendar** | 10 | 42 | 6 | 6 | **64** |
-| **Chat** | 7 | 48 | 8 | 11 | **74** |
-| **Notifications** | 4 | 37 | 6 | 4 | **51** |
-| **FileStorage** | 5 | 21 | 6 | 4 | **36** |
-| **AuditLog** | 3 | 13 | 6 | 3 | **25** |
-
-**Total Source Files:** ~632 files across all modules
-
-**Note:** File counts include source files only (excluding generated files, obj/, bin/ folders, *.Designer.cs files).
 
 ---
 
@@ -2005,7 +1927,7 @@ tests/
 
 ---
 
-## Module Dependencies
+## Module Dependencies and Integration Points
 
 ```
                         ┌─────────────────┐
@@ -2061,328 +1983,4 @@ tests/
 - [Testing Guide](../guides/TESTING.md) - Testing approach and guidelines
 - [Deployment Guide](../guides/DEPLOYMENT.md) - Deployment & rollback
 - [Troubleshooting](../guides/TROUBLESHOOTING.md) - Common issues and solutions
-- [Getting Started](../GETTING_STARTED.md) - Setup and running instructions
 
----
-
-## File Types and Extensions Guide
-
-### Source Code Files
-
-| Extension | Purpose | Example |
-|-----------|---------|---------|
-| `.cs` | C# source code | `TasksController.cs`, `Task.cs`, `TaskRepository.cs` |
-| `.csproj` | C# project file (SDK-style) | `Tasks.Domain.csproj` |
-| `.sln` | Visual Studio solution file | `WorkHub.BE.sln` |
-
-### Configuration Files
-
-| File | Purpose | Location |
-|------|---------|----------|
-| `appsettings.json` | Application configuration (production) | `src/WebApi/`, module API projects |
-| `appsettings.Development.json` | Development environment overrides | `src/WebApi/`, module API projects |
-| `appsettings.Production.json` | Production environment overrides | `src/WorkHub.OutboxWorker/` |
-| `.gitignore` | Git ignored files/folders | Root |
-| `.gitattributes` | Git line ending configuration | Root |
-| `.editorconfig` | Code style rules (planned) | Root |
-
-### Migration Files
-
-| Pattern | Purpose | Example |
-|---------|---------|---------|
-| `{Timestamp}_{Name}.cs` | EF Core migration code | `20260125160749_InitialMigration.cs` |
-| `{Timestamp}_{Name}.Designer.cs` | Migration metadata | `20260125160749_InitialMigration.Designer.cs` |
-| `{Module}DbContextModelSnapshot.cs` | Current database schema snapshot | `TasksDbContextModelSnapshot.cs` |
-
-### Documentation Files
-
-| File | Purpose |
-|------|---------|
-| `docs/README.md` | Documentation index and navigation |
-| `docs/architecture/PROJECT_STRUCTURE.md` | This file - complete project structure reference |
-| `docs/architecture/OVERVIEW.md` | High-level architecture overview |
-| `docs/architecture/DECISIONS.md` | Architecture decision records (ADRs) |
-| `docs/architecture/PATTERNS.md` | Architectural patterns used |
-| `docs/API_REFERENCE.md` | REST API endpoint documentation |
-| `docs/reference/IMPLEMENTATION_STATUS.md` | API status & endpoint list |
-| `docs/reference/CONFIGURATION.md` | All configuration options |
-| `docs/guides/DEVELOPMENT.md` | Coding standards and best practices |
-| `docs/guides/TESTING.md` | Testing approach and guidelines |
-| `docs/GETTING_STARTED.md` | Setup and running instructions |
-
----
-
-## Common Folder Names and Their Purpose
-
-
-
-### Application Layer Folders
-
-| Folder | Purpose | Used In |
-|--------|---------|---------|
-| `Commands/` | Write operations (creates, updates, deletes) | All modules |
-| `Queries/` | Read operations (gets, lists, searches) | All modules |
-| `Handlers/` | Command/query handlers (Layered architecture) | AuditLog, FileStorage |
-| `Validators/` | FluentValidation validators (Layered architecture) | AuditLog |
-| `DTOs/` | Shared data transfer objects (Layered architecture) | AuditLog |
-| `Events/` | Domain event handlers | Notifications, AuditLog |
-| `Services/` | Application services | Auth |
-| `ReadStores/` | Read model interfaces | Tasks, Meetings |
-
-### Domain Layer Folders
-
-| Folder | Purpose | Contains |
-|--------|---------|----------|
-| `Aggregates/` | Aggregate root entities | Business logic, invariants, domain events |
-| `Entities/` | Child entities | Entities owned by aggregates |
-| `ValueObjects/` | Immutable value objects | Email, Address, TaskTitle, etc. |
-| `Events/` | Domain events | Events raised by aggregates |
-| `Repositories/` | Repository interfaces | Data access abstractions |
-
-### Infrastructure Layer Folders
-
-| Folder | Purpose | Contains |
-|--------|---------|----------|
-| `EF/` | Entity Framework Core | DbContext, DbContextFactory |
-| `Configurations/` | EF entity configurations | Fluent API mappings |
-| `Migrations/` | Database migrations | EF Core migration files |
-| `Repositories/` | Repository implementations | Repository pattern implementations |
-| `ReadStores/` | Read store implementations | Optimized read queries |
-
-### API Layer Folders
-
-| Folder | Purpose | Contains |
-|--------|---------|----------|
-| `Controllers/` | MVC controllers | API endpoints |
-| `Requests/` | API request DTOs | Request validation models |
-| `EventHandlers/` | Integration event handlers | Handlers for message bus events |
-| `Hubs/` | SignalR hubs | Real-time communication hubs |
-
-### WebApi Folders
-
-| Folder | Purpose | Contains |
-|--------|---------|----------|
-| `Authorization/` | Authorization handlers | Permission-based authorization |
-| `Controllers/` | System controllers | Metrics, health checks |
-| `Extensions/` | DI extensions | Service registration helpers |
-| `Filters/` | MVC filters | Exception filters, validation filters |
-| `HealthChecks/` | Health check implementations | Cache, outbox, rate limit checks |
-| `Middlewares/` | ASP.NET Core middlewares | Exception handling, security, metrics |
-
-### Infrastructure Folders
-
-| Folder | Purpose | Contains |
-|--------|---------|----------|
-| `Analytics/` | Analytics services | Event tracking |
-| `BackgroundJobs/` | Job scheduling | Hangfire, Quartz integration |
-| `Caching/` | Caching services | Redis cache, invalidation |
-| `Decorators/` | MediatR decorators | Query caching decorator |
-| `Email/` | Email services | SMTP, templates |
-| `Messaging/` | Message bus integration | RabbitMQ, consumers, events |
-| `Observability/` | Monitoring services | Metrics, logging |
-| `Persistence/` | Data access | Connection routing, repositories |
-| `RateLimiting/` | Rate limiting services | Distributed rate limiter |
-| `Search/` | Search services | Elasticsearch integration |
-| `Security/` | Security services | Token blacklist |
-| `Services/` | Cross-cutting services | Current user service |
-
----
-
-## Generated Files (Not in Source Control)
-
-These files are auto-generated and should not be manually edited:
-
-| Pattern | Purpose | Folder |
-|---------|---------|--------|
-| `*.AssemblyInfo.cs` | Assembly metadata | `obj/Debug/net10.0/` |
-| `*.GlobalUsings.g.cs` | Global using directives | `obj/Debug/net10.0/` |
-| `.NETCoreApp,Version=v10.0.AssemblyAttributes.cs` | .NET attributes | `obj/Debug/net10.0/` |
-| `XunitAutoGeneratedEntryPoint.cs` | xUnit test runner entry point | `obj/Debug/net10.0/` (test projects) |
-| `SelfRegisteredExtensions.cs` | xUnit self-registered extensions | `obj/Debug/net10.0/` (test projects) |
-| `bin/` | Build output | All projects |
-| `obj/` | Intermediate build files | All projects |
-
----
-
-## Marker Classes
-
-Several projects contain marker classes used for assembly scanning:
-
-| File | Purpose | Used By |
-|------|---------|---------|
-| `{Module}ApplicationMarker.cs` | Assembly marker for Application layer | MediatR, FluentValidation, AutoMapper |
-| Empty class with no members | Used to identify the assembly for registration |
-
-Example:
-```csharp
-namespace Tasks.Application;
-
-public class TasksApplicationMarker
-{
-    // Marker class for assembly scanning
-}
-```
-
----
-
-## Architectural Decision Rationale by Module
-
-This section explains why each module uses its chosen architecture (Vertical Slice vs Layered).
-
-### Vertical Slice Modules
-
-| Module | Complexity Score | Rationale |
-|--------|-----------------|-----------|
-| **Auth** | Medium | 8 distinct authentication flows, future expansion (MFA, OAuth, SSO) |
-| **Users** | Medium | User lifecycle management, profile updates, preference system |
-| **Organization** | High | Complex multi-tenancy, member management, invitation system, ownership transfer |
-| **Teams** | High | Team hierarchy, member roles, collaboration features, statistics |
-| **Tasks** | Very High | 17 commands with rich domain logic, comments, checklists, reminders, attachments |
-| **Meetings** | Very High | Complex scheduling, attendee management, agenda items, minutes, RSVP system |
-| **Calendar** | High | Event management, availability checking, conflict detection, smart suggestions |
-| **Chat** | High | Real-time messaging, room management, SignalR integration, message history |
-| **Notifications** | Medium | Event-driven notification system, cross-module integration, real-time delivery |
-
-**Why Vertical Slice for These Modules:**
-- ✅ Each use case has unique business rules
-- ✅ Feature-specific DTOs (not shared across all features)
-- ✅ High probability of becoming microservices
-- ✅ Multiple teams may work on different features
-- ✅ Complex domain logic requiring encapsulation
-
-### Layered Modules
-
-| Module | Complexity Score | Rationale |
-|--------|-----------------|-----------|
-| **FileStorage** | Low | Simple CRUD operations over blob storage |
-| **AuditLog** | Low | Single write operation (log), multiple read queries with shared DTO |
-
-**Why Layered for These Modules:**
-- ✅ Simple CRUD operations with minimal business logic
-- ✅ Shared DTOs across all queries (`AuditLogDto`, `FileMetadataDto`)
-- ✅ Utility/infrastructure purpose rather than core domain
-- ✅ Low probability of microservice extraction
-- ✅ Single team maintenance
-- ✅ Simpler folder structure reduces overhead
-
----
-
-## Cross-Module Communication Patterns
-
-### Domain Events (Asynchronous)
-
-Modules communicate via domain events to maintain loose coupling:
-
-```
-Tasks Module                    Notifications Module
-     │                               │
-     │ TaskCreatedDomainEvent        │
-     ├──────────────────────────────>│
-     │                               │
-     │                               │ Sends notification
-     │                               │
-```
-
-**Event Flow:**
-1. Task module raises `TaskCreatedDomainEvent`
-2. OutboxInterceptor captures event and saves to outbox table
-3. OutboxBackgroundService publishes event to message bus
-4. Notifications module consumes event via `TaskCreatedNotificationHandler`
-5. Notification is created and sent to user via NotificationsHub (SignalR)
-
-### Integration Events (Cross-Service)
-
-For future microservice migration, modules can publish integration events:
-
-```csharp
-// Example: Publishing integration event
-public class TaskCreatedIntegrationEvent : IntegrationEvent
-{
-    public Guid TaskId { get; set; }
-    public Guid AssignedToUserId { get; set; }
-    public string TaskTitle { get; set; }
-}
-```
-
-### Read-Side Queries (Synchronous - Avoid)
-
-Direct queries between modules should be avoided. Use eventual consistency instead:
-
-❌ **Anti-Pattern:**
-```csharp
-// DON'T: Direct dependency on another module's read store
-public class TaskQueryHandler
-{
-    private readonly IUsersReadStore _usersReadStore; // Wrong!
-}
-```
-
-✅ **Correct Pattern:**
-```csharp
-// DO: Use domain events to maintain denormalized data
-public class TaskCreatedDomainEventHandler
-{
-    // Cache user info when task is created
-    // Task module stores its own copy of user name
-}
-```
-
----
-
-## Module Interaction Examples
-
-### Example 1: Creating a Task
-
-**Actors:** Tasks, Users, Notifications, AuditLog
-
-```
-1. User → Tasks.API: POST /api/tasks
-2. Tasks.API → CreateTaskCommandHandler
-3. CreateTaskCommandHandler:
-   - Validates command
-   - Creates Task aggregate
-   - Raises TaskCreatedDomainEvent
-   - Saves to TasksDbContext
-4. OutboxInterceptor → Saves event to Outbox table
-5. OutboxBackgroundService → Publishes event to message bus
-6. NotificationsModule → TaskCreatedNotificationHandler
-   - Creates notification for assigned user
-   - Sends via NotificationsHub (SignalR)
-7. AuditLogModule → DomainEventAuditHandler
-   - Creates audit log entry
-```
-
-### Example 2: Adding a Team Member
-
-**Actors:** Teams, Users, Notifications
-
-```
-1. User → Teams.API: POST /api/teams/{teamId}/members
-2. Teams.API → AddTeamMemberCommandHandler
-3. AddTeamMemberCommandHandler:
-   - Validates team exists
-   - Validates user exists (via query to Users module - cached)
-   - Adds member to team
-   - Raises TeamMemberAddedDomainEvent
-4. NotificationsModule → TeamMemberAddedNotificationHandler
-   - Sends welcome notification to new member
-   - Notifies team lead
-```
-
-### Example 3: Meeting Reminder
-
-**Actors:** Meetings, Notifications, WorkHub.OutboxWorker
-
-```
-1. ScheduledJobBackgroundService (runs every minute)
-2. ReminderBackgroundService → Queries upcoming meetings
-3. For each meeting in next 15 minutes:
-   - Publishes MeetingReminderDue integration event
-4. MeetingReminderHandler → Processes reminder
-5. NotificationsModule → Creates reminder notification
-6. NotificationsHub → Sends real-time reminder to attendees
-```
-
----
-
-*Document Version: 3.2.1 | Last Updated: February 2026*
