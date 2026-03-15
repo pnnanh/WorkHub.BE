@@ -20,7 +20,14 @@ public static class AuthModule
         services.AddDbContext<AuthDbContext>(options =>
             options.UseSqlServer(
                 configuration.GetConnectionString("DefaultConnection"),
-                b => b.MigrationsHistoryTable("__EFMigrationsHistory", "auth")));
+                sqlOptions =>
+                {
+                    sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "auth");
+                    sqlOptions.EnableRetryOnFailure(
+                        maxRetryCount: 3,
+                        maxRetryDelay: TimeSpan.FromSeconds(5),
+                        errorNumbersToAdd: null);
+                }));
 
         // Repositories
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();

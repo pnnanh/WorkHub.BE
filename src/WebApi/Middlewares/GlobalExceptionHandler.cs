@@ -1,12 +1,17 @@
 using BuildingBlocks.Result;
+using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
+using DomainError = BuildingBlocks.Result.Error;
+using DomainErrorCodes = BuildingBlocks.Result.ErrorCodes;
+using KeyNotFound = System.Collections.Generic.KeyNotFoundException;
 
 namespace WebApi.Middlewares;
 
 /// <summary>
-/// Global exception handler middleware
+/// Global exception handler — single authoritative handler for all paths (MVC, GraphQL, Minimal API).
+/// Covers all exception types previously split across GlobalExceptionFilter (now removed) and this handler.
 /// </summary>
 public sealed class GlobalExceptionHandler : IExceptionHandler
 {
@@ -24,22 +29,59 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     {
         var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
 
+        // Validation errors are expected; log at Warning to reduce noise
+        if (exception is ValidationException validationEx)
+        {
+            _logger.LogWarning(
+                "Validation failed for {Method} {Path}. TraceId: {TraceId}",
+                httpContext.Request.Method,
+                httpContext.Request.Path,
+                traceId);
+
+            var errors = validationEx.Errors
+                .GroupBy(e => e.PropertyName)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(e => e.ErrorMessage).ToArray());
+
+            var validationProblem = new ValidationProblemDetails(errors)
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Validation Error",
+                Instance = httpContext.Request.Path,
+                Extensions =
+                {
+                    ["traceId"] = traceId,
+                    ["timestamp"] = DateTime.UtcNow
+                }
+            };
+
+            httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await httpContext.Response.WriteAsJsonAsync(validationProblem, cancellationToken);
+            return true;
+        }
+
         _logger.LogError(
             exception,
-            "An unhandled exception occurred. TraceId: {TraceId}",
+            "Unhandled exception for {Method} {Path}. TraceId: {TraceId}",
+            httpContext.Request.Method,
+            httpContext.Request.Path,
             traceId);
 
         var (statusCode, error) = exception switch
         {
+            KeyNotFound => (StatusCodes.Status404NotFound,
+                DomainError.NotFound(DomainErrorCodes.GENERAL_NOT_FOUND, exception.Message)),
+
+            InvalidOperationException => (StatusCodes.Status400BadRequest,
+                DomainError.Validation(DomainErrorCodes.GENERAL_BAD_REQUEST, exception.Message)),
+
+            // 401 Unauthorized — not authenticated. (403 Forbidden handled separately via ForbidResult)
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized,
-                BuildingBlocks.Result.Error.Unauthorized(
-                    BuildingBlocks.Result.ErrorCodes.AUTH_UNAUTHORIZED,
-                    "Unauthorized access")),
+                DomainError.Unauthorized(DomainErrorCodes.AUTH_UNAUTHORIZED, "Unauthorized access")),
 
             _ => (StatusCodes.Status500InternalServerError,
-                BuildingBlocks.Result.Error.Internal(
-                    BuildingBlocks.Result.ErrorCodes.GENERAL_INTERNAL_ERROR,
-                    "An internal server error occurred"))
+                DomainError.Internal(DomainErrorCodes.GENERAL_INTERNAL_ERROR, "An internal server error occurred"))
         };
 
         var problemDetails = new ProblemDetails
@@ -56,8 +98,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             }
         };
 
-        // Add metadata if available
-        if (error.Metadata != null && error.Metadata.Any())
+        if (error.Metadata != null && error.Metadata.Count != 0)
         {
             problemDetails.Extensions["metadata"] = error.Metadata;
         }

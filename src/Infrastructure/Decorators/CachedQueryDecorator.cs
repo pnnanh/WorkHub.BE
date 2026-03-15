@@ -68,20 +68,13 @@ public sealed class CachedQueryDecorator<TQuery, TResponse> : IQueryHandler<TQue
 
     private static bool ShouldCache(TResponse result)
     {
-        // Only cache successful results
-        if (result is Result resultBase)
+        // Only cache successful results — no reflection needed; IResult is a compile-time contract
+        if (result is IResult r)
         {
-            return resultBase.IsSuccess;
+            return r.IsSuccess;
         }
 
-        // For generic Result<T>, use reflection to check IsSuccess
-        var isSuccessProperty = result.GetType().GetProperty("IsSuccess");
-        if (isSuccessProperty != null)
-        {
-            return (bool)isSuccessProperty.GetValue(result)!;
-        }
-
-        // Default: cache everything (for non-Result responses)
+        // Non-Result responses are always cached (e.g., plain DTOs)
         return true;
     }
 }

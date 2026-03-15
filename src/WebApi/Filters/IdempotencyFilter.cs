@@ -7,14 +7,19 @@ using Microsoft.Extensions.Caching.Distributed;
 namespace WebApi.Filters;
 
 /// <summary>
-/// Filter to prevent duplicate requests within a time window
-/// Useful for preventing double-submit issues from frontend
+/// Filter to prevent duplicate requests within a time window.
+/// Useful for preventing double-submit issues from the frontend.
+/// Body hashing is capped at <see cref="MaxBodyHashBytes"/> to avoid reading
+/// arbitrarily large payloads into memory. Multipart uploads are excluded entirely.
 /// </summary>
 public sealed class IdempotencyFilter : IAsyncActionFilter
 {
     private readonly IDistributedCache _cache;
     private readonly ILogger<IdempotencyFilter> _logger;
     private readonly TimeSpan _idempotencyWindow = TimeSpan.FromSeconds(5);
+
+    /// <summary>64 KB cap: enough entropy for a unique hash, prevents DoS via large bodies.</summary>
+    private const int MaxBodyHashBytes = 65_536;
 
     public IdempotencyFilter(
         IDistributedCache cache,
@@ -94,17 +99,19 @@ public sealed class IdempotencyFilter : IAsyncActionFilter
         var userId = httpContext.User?.Identity?.Name ?? "anonymous";
         var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
-        // Read and hash request body
-        string bodyHash = "";
-        if (request.ContentLength > 0)
+        // Skip body hashing for multipart uploads (file content is not a useful key signal)
+        string bodyHash = string.Empty;
+        if (request.ContentLength > 0 &&
+            !request.ContentType?.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase) == true)
         {
             request.EnableBuffering();
-            using var reader = new StreamReader(request.Body, leaveOpen: true);
-            var body = await reader.ReadToEndAsync();
+
+            // Read only the first MaxBodyHashBytes bytes — prevents reading 100 MB bodies into memory.
+            var buffer = new byte[MaxBodyHashBytes];
+            var bytesRead = await request.Body.ReadAsync(buffer.AsMemory(0, MaxBodyHashBytes));
             request.Body.Position = 0;
 
-            bodyHash = Convert.ToBase64String(
-                SHA256.HashData(Encoding.UTF8.GetBytes(body)));
+            bodyHash = Convert.ToBase64String(SHA256.HashData(buffer.AsSpan(0, bytesRead)));
         }
 
         var key = $"idempotency:{request.Method}:{request.Path}:{userId}:{ip}:{bodyHash}";

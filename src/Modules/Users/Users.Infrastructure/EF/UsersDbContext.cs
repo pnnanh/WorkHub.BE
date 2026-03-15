@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
 using Users.Domain.Aggregates;
@@ -16,6 +17,7 @@ public class UsersDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("users");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(UsersDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
 using NotificationAggregate = Notifications.Domain.Aggregates.Notification;
@@ -16,6 +17,7 @@ public sealed class NotificationsDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("notifications");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(NotificationsDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

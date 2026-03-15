@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using Calendar.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
@@ -18,6 +19,7 @@ public sealed class CalendarDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("calendar");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CalendarDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

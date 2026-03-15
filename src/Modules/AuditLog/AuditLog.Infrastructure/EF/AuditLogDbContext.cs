@@ -1,4 +1,5 @@
 using AuditLog.Domain.Aggregates;
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
 
@@ -16,6 +17,7 @@ public sealed class AuditLogDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("auditlog");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AuditLogDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

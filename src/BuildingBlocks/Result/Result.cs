@@ -3,7 +3,7 @@ namespace BuildingBlocks.Result;
 /// <summary>
 /// Represents the result of an operation without a value
 /// </summary>
-public class Result
+public class Result : IResult
 {
     public bool IsSuccess { get; }
     public bool IsFailure => !IsSuccess;

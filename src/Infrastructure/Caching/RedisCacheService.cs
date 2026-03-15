@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 using System.Text.Json;
 
@@ -11,11 +12,16 @@ public sealed class RedisCacheService : ICacheService
 {
     private readonly IDistributedCache _cache;
     private readonly IConnectionMultiplexer? _connectionMultiplexer;
+    private readonly ILogger<RedisCacheService> _logger;
     private readonly JsonSerializerOptions _jsonOptions;
 
-    public RedisCacheService(IDistributedCache cache, IConnectionMultiplexer? connectionMultiplexer = null)
+    public RedisCacheService(
+        IDistributedCache cache,
+        ILogger<RedisCacheService> logger,
+        IConnectionMultiplexer? connectionMultiplexer = null)
     {
         _cache = cache;
+        _logger = logger;
         _connectionMultiplexer = connectionMultiplexer;
         _jsonOptions = new JsonSerializerOptions
         {
@@ -69,31 +75,27 @@ public sealed class RedisCacheService : ICacheService
         try
         {
             var server = _connectionMultiplexer.GetServer(_connectionMultiplexer.GetEndPoints().First());
-            
-            // Use Redis SCAN with pattern to find keys with the given prefix
-            // This is non-blocking and works for large datasets
-            var keys = server.Keys(pattern: $"{prefix}*", pageSize: 1000).ToList();
 
-            if (keys.Count > 0)
+            // SCAN with pattern to find matching keys (non-blocking, works for large keyspaces)
+            var keys = server.Keys(pattern: $"{prefix}*", pageSize: 1000).ToArray();
+
+            if (keys.Length > 0)
             {
-                // Delete keys in batches
+                var db = _connectionMultiplexer.GetDatabase();
+
+                // Delete in batches using KeyDeleteAsync(RedisKey[]) — single round-trip per batch
                 const int batchSize = 100;
-                for (int i = 0; i < keys.Count; i += batchSize)
+                for (int i = 0; i < keys.Length; i += batchSize)
                 {
-                    var batch = keys.Skip(i).Take(batchSize).ToArray();
-                    foreach (var key in batch)
-                    {
-                        await RemoveAsync(key.ToString(), cancellationToken);
-                    }
+                    var batch = keys.AsSpan(i, Math.Min(batchSize, keys.Length - i)).ToArray();
+                    await db.KeyDeleteAsync(batch);
                 }
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // If Redis pattern deletion fails, continue without error
-            // The cache will eventually expire keys
+            // Log and continue — stale keys will expire naturally
+            _logger.LogWarning(ex, "Failed to remove cache keys with prefix '{Prefix}'. Keys will expire naturally.", prefix);
         }
-
-        await Task.CompletedTask;
     }
 }

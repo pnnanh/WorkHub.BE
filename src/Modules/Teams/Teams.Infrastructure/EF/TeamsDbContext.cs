@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
 using Teams.Domain.Entities;
@@ -18,6 +19,7 @@ public sealed class TeamsDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("teams");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TeamsDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }

@@ -1,3 +1,4 @@
+using BuildingBlocks.Persistence;
 using FileStorage.Domain.Aggregates;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
@@ -16,6 +17,7 @@ public sealed class FileStorageDbContext : DbContext, IUnitOfWork
     {
         modelBuilder.HasDefaultSchema("filestorage");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FileStorageDbContext).Assembly);
+        modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
 }
