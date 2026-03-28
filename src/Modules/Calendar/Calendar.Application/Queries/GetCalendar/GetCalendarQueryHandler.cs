@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Calendar.Domain.Repositories;
 using SharedKernel.Interfaces;
 
@@ -23,8 +23,8 @@ internal sealed class GetCalendarQueryHandler
         GetCalendarQuery request,
         CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result<List<CalendarEventDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Validate date range (max 3 months)
         if ((request.EndDate - request.StartDate).TotalDays > 90)

@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using SharedKernel.Interfaces;

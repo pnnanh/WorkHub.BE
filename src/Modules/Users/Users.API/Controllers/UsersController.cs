@@ -1,4 +1,6 @@
+using BuildingBlocks.Api;
 using BuildingBlocks.Pagination;
+using BuildingBlocks.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -41,13 +43,7 @@ public class UsersController : ControllerBase
         var query = new GetCurrentUserQuery();
         var result = await _sender.Send(query, cancellationToken);
 
-        if (result.IsSuccess)
-            return Ok(result.Value);
-
-        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
-            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
-
-        return Unauthorized(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(Ok);
     }
 
     /// <summary>
@@ -61,9 +57,7 @@ public class UsersController : ControllerBase
         var query = new GetUserProfileQuery(id);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(Ok);
     }
 
     /// <summary>
@@ -78,19 +72,12 @@ public class UsersController : ControllerBase
         [FromBody] UpdateProfileCommand command,
         CancellationToken cancellationToken)
     {
-        // Ensure the ID matches
         if (id != command.UserId)
-            return BadRequest(new { error = "User.IdMismatch", message = "User ID in URL does not match request body" });
+            return ResultExtensions.ToProblemDetails(Error.Validation("User.IdMismatch", "User ID in URL does not match request body"));
 
         var result = await _sender.Send(command, cancellationToken);
 
-        if (result.IsSuccess)
-            return Ok(new { message = "Profile updated successfully" });
-
-        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
-            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
-
-        return BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(NoContent());
     }
 
     /// <summary>
@@ -106,17 +93,11 @@ public class UsersController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.UserId)
-            return BadRequest(new { error = "User.IdMismatch", message = "User ID in URL does not match request body" });
+            return ResultExtensions.ToProblemDetails(Error.Validation("User.IdMismatch", "User ID in URL does not match request body"));
 
         var result = await _sender.Send(command, cancellationToken);
 
-        if (result.IsSuccess)
-            return Ok(new { message = "User deactivated successfully" });
-
-        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
-            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
-
-        return BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(NoContent());
     }
 
     /// <summary>
@@ -131,13 +112,7 @@ public class UsersController : ControllerBase
         var command = new ActivateUserCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        if (result.IsSuccess)
-            return Ok(new { message = "User activated successfully" });
-
-        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
-            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
-
-        return BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(NoContent());
     }
 
     /// <summary>
@@ -155,13 +130,7 @@ public class UsersController : ControllerBase
         var command = new SuspendUserCommand(id, request.Reason);
         var result = await _sender.Send(command, cancellationToken);
 
-        if (result.IsSuccess)
-            return Ok(new { message = "User suspended successfully" });
-
-        if (result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound)
-            return NotFound(new { error = result.Error.Code, message = result.Error.Message });
-
-        return BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(NoContent());
     }
 
     /// <summary>
@@ -203,51 +172,45 @@ public class UsersController : ControllerBase
         var query = new SearchUsersQuery(searchTerm, organizationId, pageNumber, pageSize);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     /// <summary>
-        /// Update user preferences
-        /// </summary>
-        [HttpPut("preferences")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> UpdatePreferences(
-            [FromBody] UpdateUserPreferencesRequest request,
-            CancellationToken cancellationToken)
-        {
-            var command = new UpdateUserPreferencesCommand(
-                request.UserId,
-                request.Theme,
-                request.Language,
-                request.TimeZone,
-                request.EmailDigest,
-                request.DateFormat);
+    /// Update user preferences
+    /// </summary>
+    [HttpPut("preferences")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdatePreferences(
+        [FromBody] UpdateUserPreferencesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateUserPreferencesCommand(
+            request.UserId,
+            request.Theme,
+            request.Language,
+            request.TimeZone,
+            request.EmailDigest,
+            request.DateFormat);
 
-            var result = await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
-        }
-
-        /// <summary>
-        /// Get user preferences
-        /// </summary>
-        [HttpGet("{id:guid}/preferences")]
-        [ProducesResponseType(typeof(UserPreferencesDto), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> GetPreferences(
-            Guid id,
-            CancellationToken cancellationToken)
-        {
-            var query = new GetUserPreferencesQuery(id);
-            var result = await _sender.Send(query, cancellationToken);
-
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : NotFound(new { error = result.Error.Code, message = result.Error.Message });
-        }
+        return result.ToActionResult(NoContent());
     }
+
+    /// <summary>
+    /// Get user preferences
+    /// </summary>
+    [HttpGet("{id:guid}/preferences")]
+    [ProducesResponseType(typeof(UserPreferencesDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPreferences(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetUserPreferencesQuery(id);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.ToActionResult(Ok);
+    }
+}

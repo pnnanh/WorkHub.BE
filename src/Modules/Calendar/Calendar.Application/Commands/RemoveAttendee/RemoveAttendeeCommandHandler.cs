@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Calendar.Domain.Aggregates;
 using Calendar.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 
 namespace Calendar.Application.Commands.RemoveAttendee;
@@ -11,15 +12,18 @@ internal sealed class RemoveAttendeeCommandHandler : ICommandHandler<RemoveAtten
     private readonly ICalendarEventRepository _calendarEventRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public RemoveAttendeeCommandHandler(
         ICalendarEventRepository calendarEventRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(RemoveAttendeeCommand request, CancellationToken cancellationToken)
@@ -31,15 +35,15 @@ internal sealed class RemoveAttendeeCommandHandler : ICommandHandler<RemoveAtten
         if (calendarEvent is null)
             return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Only creator can remove attendees
         if (calendarEvent.CreatorId != currentUserId)
             return Result.Failure(
                 Error.Forbidden("CalendarEvent.NotCreator", "Only the event creator can remove attendees"));
 
-        var removeResult = calendarEvent.RemoveAttendee(request.UserId);
+        var removeResult = calendarEvent.RemoveAttendee(request.UserId, _dateTimeProvider.UtcNow);
         if (removeResult.IsFailure)
             return removeResult;
 

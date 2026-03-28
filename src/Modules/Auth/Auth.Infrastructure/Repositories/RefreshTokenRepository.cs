@@ -51,7 +51,7 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
         
         foreach (var token in activeTokens)
         {
-            token.Revoke();
+            token.Revoke(DateTime.UtcNow);
         }
 
         await _context.SaveChangesAsync(cancellationToken);

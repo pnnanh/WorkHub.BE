@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Chat.Domain.Repositories;
 using SharedKernel.Interfaces;
 
@@ -23,8 +23,8 @@ internal sealed class UpdateRoomCommandHandler : ICommandHandler<UpdateRoomComma
 
     public async Task<Result> Handle(UpdateRoomCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var room = await _chatRoomRepository.GetByIdAsync(
             Chat.Domain.Aggregates.ChatRoomId.From(request.RoomId),

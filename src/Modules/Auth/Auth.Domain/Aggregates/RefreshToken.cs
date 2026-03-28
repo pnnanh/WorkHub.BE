@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Auth.Domain.Events;
 
 namespace Auth.Domain.Aggregates;
@@ -21,51 +21,53 @@ public class RefreshToken : AggregateRoot<RefreshTokenId>
         RefreshTokenId id,
         Guid userId,
         string token,
-        DateTime expiresAt)
+        DateTime expiresAt,
+        DateTime utcNow)
     {
         Id = id;
         UserId = userId;
         Token = token;
         ExpiresAt = expiresAt;
-        CreatedAt = DateTime.UtcNow;
+        CreatedAt = utcNow;
         IsRevoked = false;
     }
 
-    public static Result<RefreshToken> Create(Guid userId, int validityDays = 7)
+    public static Result<RefreshToken> Create(Guid userId, DateTime utcNow, int validityDays = 7)
     {
         if (userId == Guid.Empty)
             return Result<RefreshToken>.Failure(
                 Error.Validation("RefreshToken.InvalidUser", "User ID is required"));
 
         var token = GenerateSecureToken();
-        var expiresAt = DateTime.UtcNow.AddDays(validityDays);
+        var expiresAt = utcNow.AddDays(validityDays);
 
         var refreshToken = new RefreshToken(
             new RefreshTokenId(Guid.NewGuid()),
             userId,
             token,
-            expiresAt);
+            expiresAt,
+            utcNow);
 
         return Result<RefreshToken>.Success(refreshToken);
     }
 
-    public Result Revoke()
+    public Result Revoke(DateTime utcNow)
     {
         if (IsRevoked)
             return Result.Failure(
                 Error.Validation("RefreshToken.AlreadyRevoked", "Token is already revoked"));
 
         IsRevoked = true;
-        RevokedAt = DateTime.UtcNow;
+        RevokedAt = utcNow;
 
         RaiseDomainEvent(new UserLoggedOutDomainEvent(UserId, Id.Value, RevokedAt.Value));
 
         return Result.Success();
     }
 
-    public bool IsExpired() => DateTime.UtcNow > ExpiresAt;
+    public bool IsExpired(DateTime utcNow) => utcNow > ExpiresAt;
 
-    public bool IsValid() => !IsRevoked && !IsExpired();
+    public bool IsValid(DateTime utcNow) => !IsRevoked && !IsExpired(utcNow);
 
     private static string GenerateSecureToken()
     {

@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Organization.Application.ReadStores;
+using Organization.Application.Services;
 using Organization.Domain.Repositories;
 using Organization.Infrastructure.EF;
 using Organization.Infrastructure.ReadStores;
 using Organization.Infrastructure.Repositories;
+using Organization.Infrastructure.Services;
 
 namespace Organization.API;
 
@@ -42,6 +44,9 @@ public static class OrganizationModule
         
         // Add Read Stores
         services.AddScoped<IOrganizationReadStore, OrganizationReadStore>();
+
+        // Add lookup services
+        services.AddScoped<IOrganizationUserLookupService, OrganizationUserLookupService>();
 
         // Add UnitOfWork
         services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp => 

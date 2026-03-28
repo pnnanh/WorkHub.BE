@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using Users.Domain.Aggregates;
 using Users.Domain.Repositories;
 
@@ -8,10 +9,12 @@ namespace Users.Application.Commands.DeactivateUser;
 internal sealed class DeactivateUserCommandHandler : ICommandHandler<DeactivateUserCommand, Result>
 {
     private readonly IUserRepository _userRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public DeactivateUserCommandHandler(IUserRepository userRepository)
+    public DeactivateUserCommandHandler(IUserRepository userRepository, IDateTimeProvider dateTimeProvider)
     {
         _userRepository = userRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
@@ -23,7 +26,7 @@ internal sealed class DeactivateUserCommandHandler : ICommandHandler<DeactivateU
                 Error.NotFound("User.NotFound", "User not found"));
         }
 
-        var deactivateResult = user.Deactivate(request.Reason);
+        var deactivateResult = user.Deactivate(request.Reason, _dateTimeProvider.UtcNow);
         if (deactivateResult.IsFailure)
             return deactivateResult;
 

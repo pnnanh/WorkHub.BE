@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Meetings.Domain.Aggregates;
 using Meetings.Domain.Repositories;
 using SharedKernel.Interfaces;

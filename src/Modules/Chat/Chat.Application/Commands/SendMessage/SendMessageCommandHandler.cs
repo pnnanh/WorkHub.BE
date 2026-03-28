@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using MessageAggregate = Chat.Domain.Aggregates.Message;
 
@@ -13,23 +14,26 @@ internal sealed class SendMessageCommandHandler : ICommandHandler<SendMessageCom
     private readonly IMessageRepository _messageRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public SendMessageCommandHandler(
         IChatRoomRepository chatRoomRepository,
         IMessageRepository messageRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _chatRoomRepository = chatRoomRepository;
         _messageRepository = messageRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<Guid>> Handle(SendMessageCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Verify user is member of room
         var room = await _chatRoomRepository.GetByIdAsync(
@@ -47,6 +51,7 @@ internal sealed class SendMessageCommandHandler : ICommandHandler<SendMessageCom
             request.RoomId,
             currentUserId,
             request.Content,
+            _dateTimeProvider.UtcNow,
             request.AttachmentUrls);
 
         if (messageResult.IsFailure)

@@ -27,15 +27,15 @@ public abstract class Entity<TId> : IEquatable<Entity<TId>>
         Id = id;
     }
 
-    public void Delete()
+    public void Delete(DateTime utcNow)
     {
         IsDeleted = true;
-        DeletedAt = DateTime.UtcNow;
+        DeletedAt = utcNow;
     }
 
-    public void MarkAsUpdated()
+    public void MarkAsUpdated(DateTime utcNow)
     {
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = utcNow;
     }
 
     public bool Equals(Entity<TId>? other)

@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 
 namespace WorkHub.Users.Application.Commands.RegisterUser;
 

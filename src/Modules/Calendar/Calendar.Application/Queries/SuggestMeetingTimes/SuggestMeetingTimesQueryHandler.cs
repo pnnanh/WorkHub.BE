@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Calendar.Domain.Repositories;
 using Calendar.Domain.ValueObjects;
+using SharedKernel.Application;
 
 namespace Calendar.Application.Queries.SuggestMeetingTimes;
 
@@ -9,10 +10,14 @@ internal sealed class SuggestMeetingTimesQueryHandler
     : IQueryHandler<SuggestMeetingTimesQuery, Result<List<TimeSlotDto>>>
 {
     private readonly ICalendarEventRepository _calendarEventRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public SuggestMeetingTimesQueryHandler(ICalendarEventRepository calendarEventRepository)
+    public SuggestMeetingTimesQueryHandler(
+        ICalendarEventRepository calendarEventRepository,
+        IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<List<TimeSlotDto>>> Handle(
@@ -72,7 +77,7 @@ internal sealed class SuggestMeetingTimesQueryHandler
             }
 
             var proposedEnd = currentTime.AddMinutes(request.DurationMinutes);
-            var proposedRange = DateTimeRange.Create(currentTime, proposedEnd);
+            var proposedRange = DateTimeRange.Create(currentTime, proposedEnd, _dateTimeProvider.UtcNow);
 
             if (proposedRange.IsSuccess)
             {

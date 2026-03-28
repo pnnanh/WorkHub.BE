@@ -25,9 +25,9 @@ public sealed class EventAttendee : Entity<Guid>
         AddedAt = addedAt;
     }
 
-    internal void UpdateResponse(AttendeeResponseStatus status)
+    internal void UpdateResponse(AttendeeResponseStatus status, DateTime utcNow)
     {
         ResponseStatus = status;
-        RespondedAt = DateTime.UtcNow;
+        RespondedAt = utcNow;
     }
 }

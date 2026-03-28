@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Results;
 using Meetings.Domain.Entities;
 using Meetings.Domain.Events;
 using Meetings.Domain.ValueObjects;
@@ -52,7 +53,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         MeetingUrl = meetingUrl;
     }
 
-    public static Result<Meeting> Create(CreateMeetingParams parameters)
+    public static Result<Meeting> Create(CreateMeetingParams parameters, DateTime utcNow)
     {
         var titleResult = MeetingTitle.Create(parameters.Title);
         if (titleResult.IsFailure)
@@ -62,9 +63,13 @@ public sealed class Meeting : AggregateRoot<MeetingId>
             return Result<Meeting>.Failure(
                 Error.Validation("Meeting.InvalidTimeRange", "End time must be after start time"));
 
-        if (parameters.StartTime < DateTime.UtcNow.AddMinutes(-5))
+        if (parameters.StartTime < utcNow.AddMinutes(-5))
             return Result<Meeting>.Failure(
                 Error.Validation("Meeting.PastStartTime", "Start time cannot be in the past"));
+
+        if (parameters.AttendeeIds is null || !parameters.AttendeeIds.Any(a => a != parameters.OrganizerId))
+            return Result<Meeting>.Failure(
+                Error.Validation("Meeting.Attendees.Required", "At least one attendee is required"));
 
         var id = MeetingId.New();
         var meeting = new Meeting(
@@ -95,6 +100,13 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         }
 
         meeting.RaiseDomainEvent(new MeetingCreatedDomainEvent(
+            id.Value,
+            parameters.OrganizerId,
+            titleResult.Value.Value,
+            parameters.StartTime,
+            parameters.EndTime,
+            parameters.AttendeeIds ?? new List<Guid>()));
+        meeting.RaiseDomainEvent(new MeetingCreatedIntegrationEvent(
             id.Value,
             parameters.OrganizerId,
             titleResult.Value.Value,
@@ -137,11 +149,16 @@ public sealed class Meeting : AggregateRoot<MeetingId>
             title,
             startTime,
             endTime));
+        RaiseDomainEvent(new MeetingUpdatedIntegrationEvent(
+            Id.Value,
+            title,
+            startTime,
+            endTime));
 
         return Result.Success();
     }
 
-    public Result Reschedule(DateTime newStartTime, DateTime newEndTime)
+    public Result Reschedule(DateTime newStartTime, DateTime newEndTime, DateTime utcNow)
     {
         if (Status != MeetingStatus.Scheduled)
             return Result.Failure(
@@ -151,7 +168,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
             return Result.Failure(
                 Error.Validation("Meeting.InvalidTimeRange", "End time must be after start time"));
 
-        if (newStartTime < DateTime.UtcNow)
+        if (newStartTime < utcNow)
             return Result.Failure(
                 Error.Validation("Meeting.PastStartTime", "Cannot reschedule to past time"));
 
@@ -194,34 +211,33 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         return Result.Success();
     }
 
-    public Result Start()
+    public Result Start(DateTime utcNow)
     {
         if (Status != MeetingStatus.Scheduled)
             return Result.Failure(
                 Error.Validation("Meeting.AlreadyStarted", "Meeting has already started or is not scheduled"));
 
-        // Allow starting within ±5 minutes of scheduled time
-        var now = DateTime.UtcNow;
-        if (now < StartTime.AddMinutes(-5) || now > StartTime.AddMinutes(5))
+        // Allow starting within Â±5 minutes of scheduled time
+        if (utcNow < StartTime.AddMinutes(-5) || utcNow > StartTime.AddMinutes(5))
             return Result.Failure(
                 Error.Validation("Meeting.NotStartTime", "Meeting can only be started within 5 minutes of scheduled time"));
 
         Status = MeetingStatus.InProgress;
-        ActualStartTime = now;
+        ActualStartTime = utcNow;
 
-        RaiseDomainEvent(new MeetingStartedDomainEvent(Id.Value, now));
+        RaiseDomainEvent(new MeetingStartedDomainEvent(Id.Value, utcNow));
 
         return Result.Success();
     }
 
-    public Result End()
+    public Result End(DateTime utcNow)
     {
         if (Status != MeetingStatus.InProgress)
             return Result.Failure(
                 Error.Validation("Meeting.NotInProgress", "Meeting is not in progress"));
 
         Status = MeetingStatus.Completed;
-        ActualEndTime = DateTime.UtcNow;
+        ActualEndTime = utcNow;
 
         RaiseDomainEvent(new MeetingEndedDomainEvent(Id.Value, ActualEndTime.Value));
 
@@ -324,7 +340,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         return Result.Success();
     }
 
-    public Result Cancel(Guid requestingUserId, string? cancellationReason = null)
+    public Result Cancel(Guid requestingUserId, DateTime utcNow, string? cancellationReason = null)
     {
         // Only organizer can cancel
         if (requestingUserId != OrganizerId)
@@ -332,7 +348,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                 Error.Validation("Meeting.NotOrganizer", "Only the meeting organizer can cancel"));
 
         // Cannot cancel before meeting starts (must be before or at start time)
-        if (DateTime.UtcNow > StartTime)
+        if (utcNow > StartTime)
             return Result.Failure(
                 Error.Validation("Meeting.AlreadyStarted", "Cannot cancel a meeting that has already started"));
 
@@ -358,7 +374,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         return Result.Success();
     }
 
-    public Result RespondToMeeting(Guid userId, AttendeeResponseStatus status)
+    public Result RespondToMeeting(Guid userId, AttendeeResponseStatus status, DateTime utcNow)
     {
         // Verify user is an attendee
         var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
@@ -367,7 +383,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                 Error.Validation("Meeting.NotAnAttendee", "User is not an attendee of this meeting"));
 
         // Cannot respond to past meetings
-        if (EndTime < DateTime.UtcNow)
+        if (EndTime < utcNow)
             return Result.Failure(
                 Error.Validation("Meeting.MeetingEnded", "Cannot respond to past meetings"));
 
@@ -377,7 +393,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                 Error.Validation("Meeting.OrganizerCannotRespond", "Meeting organizer cannot respond to their own meeting"));
 
                         // Update response with timestamp
-                        attendee.UpdateResponse(status);
+                        attendee.UpdateResponse(status, utcNow);
         
                         // Need to set RespondedAt - will need to add this property to MeetingAttendee
 
@@ -414,7 +430,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                         return Result.Success();
                     }
 
-                    public Result UpdateMinutes(Guid requestingUserId, string content)
+                    public Result UpdateMinutes(Guid requestingUserId, string content, DateTime utcNow)
                     {
                         // Only organizer can update minutes
                         if (requestingUserId != OrganizerId)
@@ -425,7 +441,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                             return Result.Failure(
                                 Error.Validation("Meeting.NotCompleted", "Can only update minutes of completed meetings"));
 
-                        if (DateTime.UtcNow > ActualEndTime?.AddHours(24))
+                        if (utcNow > ActualEndTime?.AddHours(24))
                             return Result.Failure(
                                 Error.Validation("Meeting.MinutesUpdateExpired", "Cannot update minutes more than 24 hours after meeting"));
 

@@ -1,7 +1,7 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using FileStorage.Application.DTOs;
-using FileStorage.Domain.Repositories;
+using FileStorage.Application.ReadStores;
 using SharedKernel.Interfaces;
 
 namespace FileStorage.Application.Queries.GetRecentFiles;
@@ -9,14 +9,14 @@ namespace FileStorage.Application.Queries.GetRecentFiles;
 internal sealed class GetRecentFilesQueryHandler 
     : IQueryHandler<GetRecentFilesQuery, Result<RecentFilesResult>>
 {
-    private readonly IFileMetadataRepository _fileMetadataRepository;
+    private readonly IFileStorageReadStore _readStore;
     private readonly ICurrentUserService _currentUserService;
 
     public GetRecentFilesQueryHandler(
-        IFileMetadataRepository fileMetadataRepository,
+        IFileStorageReadStore readStore,
         ICurrentUserService currentUserService)
     {
-        _fileMetadataRepository = fileMetadataRepository;
+        _readStore = readStore;
         _currentUserService = currentUserService;
     }
 
@@ -24,27 +24,14 @@ internal sealed class GetRecentFilesQueryHandler
         GetRecentFilesQuery request, 
         CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<RecentFilesResult>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var (files, totalCount) = await _fileMetadataRepository.GetRecentByUserAsync(
+        var (fileDtos, totalCount) = await _readStore.GetRecentByUserAsync(
             currentUserId,
             request.PageNumber,
             request.PageSize,
             cancellationToken);
-
-        var fileDtos = files.Select(f => new FileMetadataDto(
-            f.Id.Value,
-            f.FileName,
-            f.OriginalFileName,
-            f.ContentType,
-            f.Size,
-            f.UploadedBy,
-            f.UploadedAt,
-            f.RelatedEntityType,
-            f.RelatedEntityId,
-            f.AccessControl
-        )).ToList();
 
         return Result<RecentFilesResult>.Success(new RecentFilesResult(
             fileDtos,

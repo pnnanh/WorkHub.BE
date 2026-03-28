@@ -1,6 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Pagination;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Organization.Application.ReadStores;
 using SharedKernel.Interfaces;
 
@@ -24,8 +24,8 @@ internal sealed class ListOrganizationsQueryHandler
         ListOrganizationsQuery request, 
         CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId 
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result<PagedList<OrganizationListItemDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var organizations = await _readStore.GetUserOrganizationsAsync(
             currentUserId,

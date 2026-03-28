@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Results;
 using SharedKernel.Domain.ValueObjects;
 using SharedKernel.Domain.Enums;
 using Users.Domain.Events;
@@ -22,12 +23,10 @@ public class User : AggregateRoot<UserId>
     public DateTime? VerificationTokenExpiresAt { get; private set; }
     public string? ResetToken { get; private set; }
     public DateTime? ResetTokenExpiresAt { get; private set; }
-    public new DateTime CreatedAt { get; private set; }
-    public new DateTime? UpdatedAt { get; private set; }
 
     private User() { }
 
-    private User(UserId id, Email email, string firstName, string lastName, string passwordHash, string verificationToken)
+    private User(UserId id, Email email, string firstName, string lastName, string passwordHash, string verificationToken, DateTime utcNow)
     {
         Id = id;
         Email = email;
@@ -36,13 +35,14 @@ public class User : AggregateRoot<UserId>
         PasswordHash = passwordHash;
         Status = UserStatus.Pending;
         VerificationToken = verificationToken;
-        VerificationTokenExpiresAt = DateTime.UtcNow.AddHours(24);
-        CreatedAt = DateTime.UtcNow;
+        VerificationTokenExpiresAt = utcNow.AddHours(24);
+        CreatedAt = utcNow;
 
         RaiseDomainEvent(new UserRegisteredDomainEvent(Id.Value, Email.Value, FirstName, LastName));
+        RaiseDomainEvent(new UserRegisteredIntegrationEvent(Id.Value, Email.Value, FirstName, LastName));
     }
 
-    public static Result<User> Create(Email email, string firstName, string lastName, string rawPassword)
+    public static Result<User> Create(Email email, string firstName, string lastName, string rawPassword, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
             return Result<User>.Failure(Error.Validation("User.InvalidName", "First and last name are required"));
@@ -52,11 +52,11 @@ public class User : AggregateRoot<UserId>
             return Result<User>.Failure(hashResult.Error);
 
         var verificationToken = GenerateSecureToken();
-        var user = new User(new UserId(Guid.NewGuid()), email, firstName.Trim(), lastName.Trim(), hashResult.Value, verificationToken);
+        var user = new User(new UserId(Guid.NewGuid()), email, firstName.Trim(), lastName.Trim(), hashResult.Value, verificationToken, utcNow);
         return Result<User>.Success(user);
     }
 
-    public Result VerifyEmail(string token)
+    public Result VerifyEmail(string token, DateTime utcNow)
     {
         if (Status == UserStatus.Active)
             return Result.Failure(Error.Validation("User.AlreadyVerified", "Email is already verified"));
@@ -64,7 +64,7 @@ public class User : AggregateRoot<UserId>
         if (string.IsNullOrWhiteSpace(VerificationToken))
             return Result.Failure(Error.Validation("User.NoVerificationToken", "No verification token found"));
 
-        if (DateTime.UtcNow > VerificationTokenExpiresAt)
+        if (utcNow > VerificationTokenExpiresAt)
             return Result.Failure(Error.Validation("User.TokenExpired", "Verification token has expired"));
 
         if (!VerificationToken.Equals(token, StringComparison.Ordinal))
@@ -73,14 +73,14 @@ public class User : AggregateRoot<UserId>
         Status = UserStatus.Active;
         VerificationToken = null;
         VerificationTokenExpiresAt = null;
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = utcNow;
 
         RaiseDomainEvent(new UserActivatedDomainEvent(Id.Value, UpdatedAt.Value));
 
         return Result.Success();
     }
 
-    public Result UpdateProfile(string firstName, string lastName, PhoneNumber? phone, string? avatar, string? bio)
+    public Result UpdateProfile(string firstName, string lastName, PhoneNumber? phone, string? avatar, string? bio, DateTime utcNow)
     {
         if (Status != UserStatus.Active)
             return Result.Failure(Error.Validation("User.NotActive", "Only active users can update profile"));
@@ -96,14 +96,15 @@ public class User : AggregateRoot<UserId>
         Phone = phone;
         Avatar = avatar;
         Bio = bio;
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = utcNow;
 
         RaiseDomainEvent(new UserProfileUpdatedDomainEvent(Id.Value, FirstName, LastName, Phone?.Value, UpdatedAt.Value));
+        RaiseDomainEvent(new UserProfileUpdatedIntegrationEvent(Id.Value, FirstName, LastName, Phone?.Value, UpdatedAt.Value));
 
         return Result.Success();
     }
 
-    public Result ChangePassword(string oldPassword, string newPassword)
+    public Result ChangePassword(string oldPassword, string newPassword, DateTime utcNow)
     {
         if (!VerifyPassword(oldPassword))
             return Result.Failure(Error.Validation("User.InvalidPassword", "Current password is incorrect"));
@@ -116,20 +117,20 @@ public class User : AggregateRoot<UserId>
             return Result<User>.Failure(hashResult.Error);
 
         PasswordHash = hashResult.Value;
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = utcNow;
 
         return Result.Success();
     }
 
-    public Result<string> GeneratePasswordResetToken()
+    public Result<string> GeneratePasswordResetToken(DateTime utcNow)
     {
         if (Status != UserStatus.Active)
             return Result<string>.Failure(Error.Validation("User.NotActive", "Only active users can reset password"));
 
         var token = GenerateSecureToken();
         ResetToken = token;
-        ResetTokenExpiresAt = DateTime.UtcNow.AddHours(1);
-        UpdatedAt = DateTime.UtcNow;
+        ResetTokenExpiresAt = utcNow.AddHours(1);
+        UpdatedAt = utcNow;
 
         RaiseDomainEvent(new PasswordResetTokenGeneratedDomainEvent(
             Id.Value,
@@ -140,12 +141,12 @@ public class User : AggregateRoot<UserId>
         return Result<string>.Success(token);
     }
 
-    public Result ResetPassword(string token, string newPassword)
+    public Result ResetPassword(string token, string newPassword, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(ResetToken))
             return Result.Failure(Error.Validation("User.NoResetToken", "No reset token found"));
 
-        if (DateTime.UtcNow > ResetTokenExpiresAt)
+        if (utcNow > ResetTokenExpiresAt)
             return Result.Failure(Error.Validation("User.TokenExpired", "Reset token has expired"));
 
         if (!ResetToken.Equals(token, StringComparison.Ordinal))
@@ -158,15 +159,14 @@ public class User : AggregateRoot<UserId>
         PasswordHash = hashResult.Value;
         ResetToken = null;
         ResetTokenExpiresAt = null;
-        var resetAt = DateTime.UtcNow;
-        UpdatedAt = resetAt;
+        UpdatedAt = utcNow;
 
-        RaiseDomainEvent(new PasswordResetCompletedDomainEvent(Id.Value, Email.Value, resetAt));
+        RaiseDomainEvent(new PasswordResetCompletedDomainEvent(Id.Value, Email.Value, utcNow));
 
         return Result.Success();
     }
 
-    public Result Deactivate(string reason)
+    public Result Deactivate(string reason, DateTime utcNow)
     {
         if (Status == UserStatus.Inactive)
             return Result.Failure(Error.Validation("User.AlreadyInactive", "User is already inactive"));
@@ -175,33 +175,33 @@ public class User : AggregateRoot<UserId>
             return Result.Failure(Error.Validation("User.ReasonRequired", "Deactivation reason is required"));
 
         Status = UserStatus.Inactive;
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = utcNow;
 
         RaiseDomainEvent(new UserDeactivatedDomainEvent(Id.Value, reason, UpdatedAt.Value));
 
         return Result.Success();
     }
 
-    public Result Activate()
+    public Result Activate(DateTime utcNow)
     {
         if (Status == UserStatus.Active)
             return Result.Failure(Error.Validation("User.AlreadyActive", "User is already active"));
 
         Status = UserStatus.Active;
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = utcNow;
 
         RaiseDomainEvent(new UserActivatedDomainEvent(Id.Value, UpdatedAt.Value));
 
         return Result.Success();
     }
 
-    public Result Suspend(string? reason)
+    public Result Suspend(string? reason, DateTime utcNow)
     {
         if (Status == UserStatus.Suspended)
             return Result.Failure(Error.Validation("User.AlreadySuspended", "User is already suspended"));
 
         Status = UserStatus.Suspended;
-        UpdatedAt = DateTime.UtcNow;
+        UpdatedAt = utcNow;
 
         RaiseDomainEvent(new UserSuspendedDomainEvent(Id.Value, reason, UpdatedAt.Value));
 

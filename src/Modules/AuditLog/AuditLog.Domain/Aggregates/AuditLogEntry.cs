@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Domain.Enums;
 
 namespace AuditLog.Domain.Aggregates;
@@ -31,7 +31,8 @@ public sealed class AuditLogEntry : Entity<AuditLogId>
         string? newValues,
         string? ipAddress,
         string? userAgent,
-        string? additionalData) : base(id)
+        string? additionalData,
+        DateTime utcNow) : base(id)
     {
         UserId = userId;
         UserEmail = userEmail;
@@ -42,7 +43,7 @@ public sealed class AuditLogEntry : Entity<AuditLogId>
         NewValues = newValues;
         IpAddress = ipAddress;
         UserAgent = userAgent;
-        Timestamp = DateTime.UtcNow;
+        Timestamp = utcNow;
         AdditionalData = additionalData;
     }
 
@@ -52,6 +53,7 @@ public sealed class AuditLogEntry : Entity<AuditLogId>
         AuditAction action,
         string entityType,
         Guid entityId,
+        DateTime utcNow,
         string? oldValues = null,
         string? newValues = null,
         string? ipAddress = null,
@@ -86,7 +88,8 @@ public sealed class AuditLogEntry : Entity<AuditLogId>
             newValues,
             ipAddress,
             userAgent,
-            additionalData);
+            additionalData,
+            utcNow);
 
         return Result<AuditLogEntry>.Success(auditLog);
     }

@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
@@ -11,15 +12,18 @@ internal sealed class AddRoomMemberCommandHandler : ICommandHandler<AddRoomMembe
     private readonly IChatRoomRepository _chatRoomRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public AddRoomMemberCommandHandler(
         IChatRoomRepository chatRoomRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _chatRoomRepository = chatRoomRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(AddRoomMemberCommand request, CancellationToken cancellationToken)
@@ -31,15 +35,15 @@ internal sealed class AddRoomMemberCommandHandler : ICommandHandler<AddRoomMembe
         if (chatRoom is null)
             return Result.Failure(Error.NotFound("ChatRoom.NotFound", "Chat room not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Check permissions
         var permissionResult = chatRoom.CanAddMember(currentUserId);
         if (permissionResult.IsFailure)
             return permissionResult;
 
-        var result = chatRoom.AddMember(request.UserId);
+        var result = chatRoom.AddMember(request.UserId, _dateTimeProvider.UtcNow);
         if (result.IsFailure)
             return result;
 

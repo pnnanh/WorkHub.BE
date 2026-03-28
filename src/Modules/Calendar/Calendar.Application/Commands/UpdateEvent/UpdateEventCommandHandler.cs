@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Calendar.Domain.Aggregates;
 using Calendar.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 
 namespace Calendar.Application.Commands.UpdateEvent;
@@ -10,13 +11,16 @@ internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCom
 {
     private readonly ICalendarEventRepository _calendarEventRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public UpdateEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(UpdateEventCommand request, CancellationToken cancellationToken)
@@ -29,7 +33,7 @@ internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCom
             return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
 
         // Check for overlaps with updated time
-        var timeRange = Calendar.Domain.ValueObjects.DateTimeRange.Create(request.StartTime, request.EndTime);
+        var timeRange = Calendar.Domain.ValueObjects.DateTimeRange.Create(request.StartTime, request.EndTime, _dateTimeProvider.UtcNow);
         if (timeRange.IsFailure)
             return timeRange.Error;
 
@@ -51,7 +55,8 @@ internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCom
             request.StartTime,
             request.EndTime,
             request.Location,
-            request.IsAllDay);
+            request.IsAllDay,
+            _dateTimeProvider.UtcNow);
 
         if (updateResult.IsFailure)
             return updateResult;

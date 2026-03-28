@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
 using SharedKernel.Interfaces;
@@ -31,8 +31,8 @@ internal sealed class RemoveReactionCommandHandler : ICommandHandler<RemoveReact
         if (message is null)
             return Result.Failure(Error.NotFound("Message.NotFound", "Message not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var removeResult = message.RemoveReaction(currentUserId);
         if (removeResult.IsFailure)

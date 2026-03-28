@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Notifications.Domain.Events;
 using SharedKernel.Domain.Enums;
 
@@ -30,6 +30,7 @@ public sealed class Notification : AggregateRoot<NotificationId>
         string? data,
         string? relatedEntityType,
         Guid? relatedEntityId,
+        DateTime utcNow,
         DateTime? expiresAt) : base(id)
     {
         UserId = userId;
@@ -40,8 +41,8 @@ public sealed class Notification : AggregateRoot<NotificationId>
         RelatedEntityType = relatedEntityType;
         RelatedEntityId = relatedEntityId;
         IsRead = false;
-        CreatedAt = DateTime.UtcNow;
-        ExpiresAt = expiresAt ?? DateTime.UtcNow.AddDays(30);
+        CreatedAt = utcNow;
+        ExpiresAt = expiresAt ?? utcNow.AddDays(30);
     }
 
     public static Result<Notification> Create(
@@ -49,6 +50,7 @@ public sealed class Notification : AggregateRoot<NotificationId>
         NotificationType type,
         string title,
         string message,
+        DateTime utcNow,
         string? data = null,
         string? relatedEntityType = null,
         Guid? relatedEntityId = null,
@@ -84,6 +86,7 @@ public sealed class Notification : AggregateRoot<NotificationId>
             data,
             relatedEntityType,
             relatedEntityId,
+            utcNow,
             expiresAt);
 
         notification.RaiseDomainEvent(new NotificationCreatedDomainEvent(
@@ -96,22 +99,22 @@ public sealed class Notification : AggregateRoot<NotificationId>
         return Result<Notification>.Success(notification);
     }
 
-    public Result MarkAsRead()
+    public Result MarkAsRead(DateTime utcNow)
     {
         if (IsRead)
             return Result.Failure(
                 Error.Validation("Notification.AlreadyRead", "Notification is already read"));
 
         IsRead = true;
-        ReadAt = DateTime.UtcNow;
+        ReadAt = utcNow;
 
         RaiseDomainEvent(new NotificationReadDomainEvent(Id.Value, UserId));
 
         return Result.Success();
     }
 
-    public bool IsExpired()
+    public bool IsExpired(DateTime utcNow)
     {
-        return ExpiresAt.HasValue && DateTime.UtcNow > ExpiresAt.Value;
+        return ExpiresAt.HasValue && utcNow > ExpiresAt.Value;
     }
 }

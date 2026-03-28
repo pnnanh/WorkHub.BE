@@ -1,9 +1,9 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
-using Organization.Domain.Events;
 using SharedKernel.Domain.Enums;
 
 namespace Notifications.Application.Events;
@@ -11,7 +11,7 @@ namespace Notifications.Application.Events;
 /// <summary>
 /// Handles OrganizationCreatedDomainEvent and notifies the creator
 /// </summary>
-public class OrganizationCreatedNotificationHandler : INotificationHandler<OrganizationCreatedDomainEvent>
+public class OrganizationCreatedNotificationHandler : INotificationHandler<OrganizationCreatedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class OrganizationCreatedNotificationHandler : INotificationHandler<Organ
         _logger = logger;
     }
 
-    public async Task Handle(OrganizationCreatedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(OrganizationCreatedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(OrganizationCreatedNotificationHandler);
@@ -45,6 +45,7 @@ public class OrganizationCreatedNotificationHandler : INotificationHandler<Organ
                 type: NotificationType.Success,
                 title: "Organization Created",
                 message: $"Your organization '{notification.Name}' has been created successfully",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "Organization",
                 relatedEntityId: notification.OrganizationId,

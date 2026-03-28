@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using Users.Domain.Aggregates;
 using Users.Domain.Repositories;
 
@@ -8,10 +9,12 @@ namespace Users.Application.Commands.SuspendUser;
 internal sealed class SuspendUserCommandHandler : ICommandHandler<SuspendUserCommand, Result>
 {
     private readonly IUserRepository _userRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public SuspendUserCommandHandler(IUserRepository userRepository)
+    public SuspendUserCommandHandler(IUserRepository userRepository, IDateTimeProvider dateTimeProvider)
     {
         _userRepository = userRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(SuspendUserCommand request, CancellationToken cancellationToken)
@@ -23,7 +26,7 @@ internal sealed class SuspendUserCommandHandler : ICommandHandler<SuspendUserCom
                 Error.NotFound("User.NotFound", "User not found"));
         }
 
-        var suspendResult = user.Suspend(request.Reason);
+        var suspendResult = user.Suspend(request.Reason, _dateTimeProvider.UtcNow);
         if (suspendResult.IsFailure)
             return suspendResult;
 

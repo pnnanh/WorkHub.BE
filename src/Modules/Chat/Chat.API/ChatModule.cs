@@ -1,6 +1,8 @@
 using Chat.API.Hubs;
+using Chat.Application.ReadStores;
 using Chat.Domain.Repositories;
 using Chat.Infrastructure.EF;
+using Chat.Infrastructure.ReadStores;
 using Chat.Infrastructure.Repositories;
 using FluentValidation;
 using Microsoft.AspNetCore.Builder;
@@ -37,6 +39,9 @@ public static class ChatModule
         // Add Repositories
         services.AddScoped<IChatRoomRepository, ChatRoomRepository>();
         services.AddScoped<IMessageRepository, MessageRepository>();
+
+        // Add ReadStores
+        services.AddScoped<IChatReadStore, ChatReadStore>();
 
         // Add MediatR
         services.AddMediatR(cfg =>

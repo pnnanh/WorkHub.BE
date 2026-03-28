@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using FileStorage.Domain.Aggregates;
 using FileStorage.Domain.Repositories;
 using FileStorage.Domain.Services;
@@ -28,8 +28,8 @@ internal sealed class ShareFileCommandHandler : ICommandHandler<ShareFileCommand
 
     public async Task<Result<ShareFileResult>> Handle(ShareFileCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<ShareFileResult>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var fileMetadata = await _fileMetadataRepository.GetByIdAsync(
             FileMetadataId.From(request.FileId),

@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Users.Application.Queries.GetUserProfile;
 
 namespace Users.Application.Queries.GetCurrentUser;

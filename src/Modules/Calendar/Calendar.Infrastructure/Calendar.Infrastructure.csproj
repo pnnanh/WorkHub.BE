@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Calendar.Domain\Calendar.Domain.csproj" />
     <ProjectReference Include="..\Calendar.Application\Calendar.Application.csproj" />
+    <ProjectReference Include="..\..\Users\Users.Application\Users.Application.csproj" />
     <ProjectReference Include="..\..\..\SharedKernel\SharedKernel.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.csproj" />
   </ItemGroup>
@@ -23,10 +24,6 @@
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.5" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.5" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Migrations\" />
   </ItemGroup>
 
 </Project>

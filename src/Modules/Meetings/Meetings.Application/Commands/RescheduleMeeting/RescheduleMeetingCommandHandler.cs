@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Meetings.Domain.Aggregates;
 using Meetings.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 
 namespace Meetings.Application.Commands.RescheduleMeeting;
@@ -10,13 +11,16 @@ internal sealed class RescheduleMeetingCommandHandler : ICommandHandler<Reschedu
 {
     private readonly IMeetingRepository _meetingRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public RescheduleMeetingCommandHandler(
         IMeetingRepository meetingRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _meetingRepository = meetingRepository;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(RescheduleMeetingCommand request, CancellationToken cancellationToken)
@@ -28,7 +32,7 @@ internal sealed class RescheduleMeetingCommandHandler : ICommandHandler<Reschedu
         if (meeting is null)
             return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
 
-        var rescheduleResult = meeting.Reschedule(request.NewStartTime, request.NewEndTime);
+        var rescheduleResult = meeting.Reschedule(request.NewStartTime, request.NewEndTime, _dateTimeProvider.UtcNow);
         if (rescheduleResult.IsFailure)
             return rescheduleResult;
 

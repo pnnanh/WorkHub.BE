@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 
 namespace SharedKernel.Domain.ValueObjects;
 

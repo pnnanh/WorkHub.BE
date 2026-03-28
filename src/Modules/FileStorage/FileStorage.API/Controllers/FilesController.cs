@@ -1,14 +1,18 @@
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using FileStorage.API.Requests;
-using FileStorage.Application.Commands;
+using FileStorage.Application.Commands.DeleteFile;
 using FileStorage.Application.Commands.ShareFile;
 using FileStorage.Application.Commands.UpdateFileMetadata;
+using FileStorage.Application.Commands.UploadFile;
 using FileStorage.Application.DTOs;
-using FileStorage.Application.Queries;
+using FileStorage.Application.Queries.DownloadFile;
+using FileStorage.Application.Queries.GetFileMetadata;
+using FileStorage.Application.Queries.GetFilesByEntity;
 using FileStorage.Application.Queries.GetFileStatistics;
 using FileStorage.Application.Queries.GetFileUrl;
 using FileStorage.Application.Queries.GetRecentFiles;
-using FileStorage.Domain.Aggregates;
-using FileStorage.Domain.Services;
+using FileStorage.Application.Queries.ListFiles;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,17 +25,10 @@ namespace FileStorage.API.Controllers;
 public sealed class FilesController : ControllerBase
 {
     private readonly ISender _sender;
-    private readonly IFileStorageService _fileStorageService;
-    private readonly FileStorage.Domain.Repositories.IFileMetadataRepository _fileMetadataRepository;
 
-    public FilesController(
-        ISender sender,
-        IFileStorageService fileStorageService,
-        FileStorage.Domain.Repositories.IFileMetadataRepository fileMetadataRepository)
+    public FilesController(ISender sender)
     {
         _sender = sender;
-        _fileStorageService = fileStorageService;
-        _fileMetadataRepository = fileMetadataRepository;
     }
 
     [HttpPost("upload")]
@@ -40,40 +37,36 @@ public sealed class FilesController : ControllerBase
     [Consumes("multipart/form-data")]
     public async Task<IActionResult> UploadFile([FromForm] UploadFileRequest request, CancellationToken cancellationToken = default)
     {
+        var fileData = new FileUploadData(
+            request.File.OpenReadStream(),
+            request.File.FileName,
+            request.File.ContentType,
+            request.File.Length);
+
         var command = new UploadFileCommand(
-            request.File,
+            fileData,
             request.RelatedEntityType,
             request.RelatedEntityId,
             request.AccessControl);
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { fileId = result.Value })
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => Ok(new { fileId = value }));
     }
 
     [HttpGet("{id:guid}/download")]
     public async Task<IActionResult> DownloadFile(Guid id, CancellationToken cancellationToken)
     {
-        var fileMetadata = await _fileMetadataRepository.GetByIdAsync(
-            FileMetadataId.From(id),
-            cancellationToken);
+        var query = new DownloadFileQuery(id);
+        var result = await _sender.Send(query, cancellationToken);
 
-        if (fileMetadata is null)
-            return NotFound(new { error = "File.NotFound", message = "File not found" });
-
-        var fileResult = await _fileStorageService.GetFileAsync(
-            fileMetadata.StoragePath,
-            cancellationToken);
-
-        if (fileResult.IsFailure)
-            return NotFound(fileResult.Error);
+        if (result.IsFailure)
+            return ResultExtensions.ToProblemDetails(result.Error);
 
         return File(
-            fileResult.Value,
-            fileMetadata.ContentType,
-            fileMetadata.OriginalFileName);
+            result.Value.FileStream,
+            result.Value.ContentType,
+            result.Value.OriginalFileName);
     }
 
     [HttpGet("{id:guid}")]
@@ -82,9 +75,7 @@ public sealed class FilesController : ControllerBase
         var query = new GetFileMetadataQuery(id);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet]
@@ -96,9 +87,7 @@ public sealed class FilesController : ControllerBase
         var query = new ListFilesQuery(pageSize, pageNumber);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpDelete("{id:guid}")]
@@ -107,9 +96,7 @@ public sealed class FilesController : ControllerBase
         var command = new DeleteFileCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("entity/{type}/{id:guid}")]
@@ -118,50 +105,34 @@ public sealed class FilesController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        var files = await _fileMetadataRepository.GetByRelatedEntityAsync(type, id, cancellationToken);
+        var query = new GetFilesByEntityQuery(type, id);
+        var result = await _sender.Send(query, cancellationToken);
 
-        var dtos = files.Select(f => new FileMetadataDto(
-            f.Id.Value,
-            f.FileName,
-            f.OriginalFileName,
-            f.ContentType,
-            f.Size,
-            f.UploadedBy,
-            f.UploadedAt,
-            f.RelatedEntityType,
-            f.RelatedEntityId,
-            f.AccessControl
-        )).ToList();
-
-        return Ok(dtos);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("statistics")]
-        public async Task<IActionResult> GetStatistics(
-            [FromQuery] Guid organizationId,
-            CancellationToken cancellationToken)
-        {
-            var query = new GetFileStatisticsQuery(organizationId);
-            var result = await _sender.Send(query, cancellationToken);
+    public async Task<IActionResult> GetStatistics(
+        [FromQuery] Guid organizationId,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetFileStatisticsQuery(organizationId);
+        var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
-        }
+        return result.ToActionResult(Ok);
+    }
 
-        [HttpGet("{id:guid}/url")]
-        public async Task<IActionResult> GetFileUrl(
-            Guid id,
-            [FromQuery] int expiryMinutes = 60,
-            CancellationToken cancellationToken = default)
-        {
-            var query = new GetFileUrlQuery(id, expiryMinutes);
-            var result = await _sender.Send(query, cancellationToken);
+    [HttpGet("{id:guid}/url")]
+    public async Task<IActionResult> GetFileUrl(
+        Guid id,
+        [FromQuery] int expiryMinutes = 60,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetFileUrlQuery(id, expiryMinutes);
+        var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : NotFound(result.Error);
-        }
+        return result.ToActionResult(Ok);
+    }
 
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateFileMetadata(
@@ -172,9 +143,7 @@ public sealed class FilesController : ControllerBase
         var command = new UpdateFileMetadataCommand(id, request.NewFileName, request.AccessControl);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/share")]
@@ -190,22 +159,18 @@ public sealed class FilesController : ControllerBase
             request.ExpiryMinutes);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
-            [HttpGet("recent")]
-            public async Task<IActionResult> GetRecentFiles(
-                [FromQuery] int pageSize = 20,
-                [FromQuery] int pageNumber = 1,
-                CancellationToken cancellationToken = default)
-            {
-                var query = new GetRecentFilesQuery(pageSize, pageNumber);
-                var result = await _sender.Send(query, cancellationToken);
+                [HttpGet("recent")]
+                public async Task<IActionResult> GetRecentFiles(
+                    [FromQuery] int pageSize = 20,
+                    [FromQuery] int pageNumber = 1,
+                    CancellationToken cancellationToken = default)
+                {
+                    var query = new GetRecentFilesQuery(pageSize, pageNumber);
+                    var result = await _sender.Send(query, cancellationToken);
 
-                return result.IsSuccess
-                    ? Ok(result.Value)
-                    : BadRequest(result.Error);
+                    return result.ToActionResult(Ok);
+                }
             }
-}

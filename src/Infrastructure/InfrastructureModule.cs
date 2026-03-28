@@ -16,6 +16,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
+using SharedKernel.Application;
+using SharedKernel.Infrastructure;
 using SharedKernel.Interfaces;
 using StackExchange.Redis;
 
@@ -30,6 +32,9 @@ public static class InfrastructureModule
 
         // Add CurrentUserService
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+
+        // Provide a single source of current UTC time across modules.
+        services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         // NOTE: OutboxDbContext and OutboxInterceptor are now registered in WebApi/Program.cs
         // to avoid circular dependencies and configuration issues
@@ -55,7 +60,7 @@ public static class InfrastructureModule
             services.AddSingleton<ICacheInvalidationPublisher, RedisCacheInvalidationPublisher>();
             
             // Register real-time services (SignalR connection tracking, SSE)
-            services.AddSingleton<Realtime.IConnectionTracker, Realtime.RedisConnectionTracker>();
+            services.AddSingleton<IConnectionTracker, Realtime.RedisConnectionTracker>();
             services.AddSingleton<Realtime.INotificationPushService, Realtime.RedisNotificationPushService>();
         }
         else
@@ -132,6 +137,7 @@ public static class InfrastructureModule
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         services.AddSingleton<IEmailTemplateService, EmailTemplateService>();
         services.AddScoped<IEmailService, SmtpEmailService>();
+        services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
         return services;
     }

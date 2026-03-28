@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -10,13 +11,16 @@ internal sealed class SetReminderCommandHandler : ICommandHandler<SetReminderCom
 {
     private readonly ITaskRepository _taskRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public SetReminderCommandHandler(
         ITaskRepository taskRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(SetReminderCommand request, CancellationToken cancellationToken)
@@ -28,7 +32,7 @@ internal sealed class SetReminderCommandHandler : ICommandHandler<SetReminderCom
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var result = task.SetReminder(request.ReminderAt, request.RequestingUserId);
+        var result = task.SetReminder(request.ReminderAt, request.RequestingUserId, _dateTimeProvider.UtcNow);
         if (result.IsFailure)
             return result;
 

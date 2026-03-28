@@ -1,0 +1,55 @@
+using BuildingBlocks.Results;
+using SharedKernel.Domain.Enums;
+
+namespace Auth.Application.Services;
+
+public sealed record AuthUserInfo(
+    Guid UserId,
+    string Email,
+    string FirstName,
+    string LastName,
+    UserStatus Status);
+
+public sealed record PasswordResetRequestResult(
+    bool UserExists,
+    bool TokenGenerated,
+    Guid? UserId);
+
+public interface IAuthUserLookupService
+{
+    Task<Result<AuthUserInfo>> AuthenticateAsync(
+        string email,
+        string password,
+        CancellationToken cancellationToken = default);
+
+    Task<AuthUserInfo?> GetByIdAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<Result<Guid>> RegisterAsync(
+        string email,
+        string firstName,
+        string lastName,
+        string password,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> ChangePasswordAsync(
+        Guid userId,
+        string oldPassword,
+        string newPassword,
+        CancellationToken cancellationToken = default);
+
+    Task<PasswordResetRequestResult> GeneratePasswordResetTokenAsync(
+        string email,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> ResetPasswordAsync(
+        string resetToken,
+        string newPassword,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> VerifyEmailAsync(
+        Guid userId,
+        string verificationToken,
+        CancellationToken cancellationToken = default);
+}

@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Interfaces;
 using Teams.Domain.Aggregates;
 using Teams.Domain.Repositories;
@@ -31,8 +31,8 @@ internal sealed class ArchiveTeamCommandHandler : ICommandHandler<ArchiveTeamCom
         if (team is null)
             return Result.Failure(Error.NotFound("Team.NotFound", "Team not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var archiveResult = team.Archive(currentUserId);
         if (archiveResult.IsFailure)

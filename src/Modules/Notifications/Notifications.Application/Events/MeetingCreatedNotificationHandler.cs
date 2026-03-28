@@ -1,6 +1,6 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
-using Meetings.Domain.Events;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
@@ -11,7 +11,7 @@ namespace Notifications.Application.Events;
 /// <summary>
 /// Handles MeetingCreatedDomainEvent and notifies all attendees
 /// </summary>
-public class MeetingCreatedNotificationHandler : INotificationHandler<MeetingCreatedDomainEvent>
+public class MeetingCreatedNotificationHandler : INotificationHandler<MeetingCreatedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class MeetingCreatedNotificationHandler : INotificationHandler<MeetingCre
         this._logger = _logger;
     }
 
-    public async Task Handle(MeetingCreatedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(MeetingCreatedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(MeetingCreatedNotificationHandler);
@@ -48,6 +48,7 @@ public class MeetingCreatedNotificationHandler : INotificationHandler<MeetingCre
                     type: NotificationType.Info,
                     title: "New Meeting Invitation",
                     message: $"You've been invited to meeting: {notification.Title}. Starts at {notification.StartTime:g}",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                     data: null,
                     relatedEntityType: "Meeting",
                     relatedEntityId: notification.MeetingId,

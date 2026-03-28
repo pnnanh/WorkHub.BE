@@ -1,5 +1,5 @@
 using BuildingBlocks.Idempotency;
-using Calendar.Domain.Events;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
@@ -11,7 +11,7 @@ namespace Notifications.Application.Events;
 /// <summary>
 /// Handles CalendarEventCreatedDomainEvent and notifies invited attendees
 /// </summary>
-public class CalendarEventCreatedNotificationHandler : INotificationHandler<CalendarEventCreatedDomainEvent>
+public class CalendarEventCreatedNotificationHandler : INotificationHandler<CalendarEventCreatedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class CalendarEventCreatedNotificationHandler : INotificationHandler<Cale
         _logger = logger;
     }
 
-    public async Task Handle(CalendarEventCreatedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(CalendarEventCreatedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(CalendarEventCreatedNotificationHandler);
@@ -46,6 +46,7 @@ public class CalendarEventCreatedNotificationHandler : INotificationHandler<Cale
                 type: NotificationType.Success,
                 title: "Calendar Event Created",
                 message: $"Your calendar event '{notification.Title}' has been created for {notification.StartTime:g}",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "CalendarEvent",
                 relatedEntityId: notification.EventId,

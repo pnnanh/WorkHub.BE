@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Caching;
 
 namespace Tasks.Application.Queries.GetTaskDetails;

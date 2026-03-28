@@ -1,7 +1,11 @@
 using AuditLog.API.Requests;
-using AuditLog.Application.Commands;
-using AuditLog.Application.Queries;
+using AuditLog.Application.Commands.LogAction;
 using AuditLog.Application.Queries.ExportAuditLogs;
+using AuditLog.Application.Queries.GetEntityAudit;
+using AuditLog.Application.Queries.GetUserActivity;
+using AuditLog.Application.Queries.SearchAuditLogs;
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -40,9 +44,7 @@ public sealed class AuditLogController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { auditLogId = result.Value })
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => Ok(new { auditLogId = value }));
     }
 
     [HttpGet("entities/{type}/{id:guid}")]
@@ -56,9 +58,7 @@ public sealed class AuditLogController : ControllerBase
         var query = new GetEntityAuditQuery(type, id, pageSize, pageNumber);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("users/{userId:guid}/activity")]
@@ -73,9 +73,7 @@ public sealed class AuditLogController : ControllerBase
         var query = new GetUserActivityQuery(userId, startDate, endDate, pageSize, pageNumber);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("search")]
@@ -102,9 +100,7 @@ public sealed class AuditLogController : ControllerBase
 
         var result = await _sender.Send(query, cancellationToken);
 
-                return result.IsSuccess
-                    ? Ok(result.Value)
-                    : BadRequest(result.Error);
+                return result.ToActionResult(Ok);
             }
 
             [HttpGet("export")]
@@ -130,7 +126,7 @@ public sealed class AuditLogController : ControllerBase
                 var result = await _sender.Send(query, cancellationToken);
 
                 if (result.IsFailure)
-                    return BadRequest(result.Error);
+                    return ResultExtensions.ToProblemDetails(result.Error);
 
                 return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
             }

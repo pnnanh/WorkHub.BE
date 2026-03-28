@@ -1,20 +1,8 @@
 using StackExchange.Redis;
 using Microsoft.Extensions.Logging;
+using SharedKernel.Interfaces;
 
 namespace Infrastructure.Realtime;
-
-/// <summary>
-/// Interface for tracking SignalR connections per user
-/// </summary>
-public interface IConnectionTracker
-{
-    Task AddConnectionAsync(string userId, string connectionId, CancellationToken ct = default);
-    Task RemoveConnectionAsync(string userId, string connectionId, CancellationToken ct = default);
-    Task<List<string>> GetConnectionsAsync(string userId, CancellationToken ct = default);
-    Task<bool> IsUserOnlineAsync(string userId, CancellationToken ct = default);
-    Task<Dictionary<string, int>> GetOnlineUsersCountAsync(CancellationToken ct = default);
-    Task<List<string>> GetAllOnlineUserIdsAsync(CancellationToken ct = default);
-}
 
 /// <summary>
 /// Redis-based connection tracker for SignalR

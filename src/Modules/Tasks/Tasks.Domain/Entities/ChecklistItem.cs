@@ -28,7 +28,7 @@ public sealed class ChecklistItem : Entity<Guid>
         IsCompleted = false;
     }
 
-    internal void Toggle(Guid userId)
+    internal void Toggle(Guid userId, DateTime utcNow)
     {
         if (IsCompleted)
         {
@@ -39,7 +39,7 @@ public sealed class ChecklistItem : Entity<Guid>
         else
         {
             IsCompleted = true;
-            CompletedAt = DateTime.UtcNow;
+            CompletedAt = utcNow;
             CompletedBy = userId;
         }
     }

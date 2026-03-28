@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using Users.Domain.Aggregates;
 using Users.Domain.Repositories;
 
@@ -8,10 +9,12 @@ namespace Users.Application.Commands.ActivateUser;
 internal sealed class ActivateUserCommandHandler : ICommandHandler<ActivateUserCommand, Result>
 {
     private readonly IUserRepository _userRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public ActivateUserCommandHandler(IUserRepository userRepository)
+    public ActivateUserCommandHandler(IUserRepository userRepository, IDateTimeProvider dateTimeProvider)
     {
         _userRepository = userRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(ActivateUserCommand request, CancellationToken cancellationToken)
@@ -23,7 +26,7 @@ internal sealed class ActivateUserCommandHandler : ICommandHandler<ActivateUserC
                 Error.NotFound("User.NotFound", "User not found"));
         }
 
-        var activateResult = user.Activate();
+        var activateResult = user.Activate(_dateTimeProvider.UtcNow);
         if (activateResult.IsFailure)
             return activateResult;
 

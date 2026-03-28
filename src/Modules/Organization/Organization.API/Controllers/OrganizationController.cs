@@ -1,4 +1,6 @@
+using BuildingBlocks.Api;
 using BuildingBlocks.Pagination;
+using BuildingBlocks.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -43,9 +45,7 @@ public sealed class OrganizationController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetOrganization), new { id = result.Value }, result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetOrganization), new { id = value }, value));
     }
 
     [HttpGet("{id:guid}")]
@@ -58,9 +58,7 @@ public sealed class OrganizationController : ControllerBase
         var query = new GetOrganizationDetailsQuery(id);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPut("{id:guid}")]
@@ -73,13 +71,11 @@ public sealed class OrganizationController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.OrganizationId)
-            return BadRequest("Organization ID mismatch");
+            return ResultExtensions.ToProblemDetails(Error.Validation("Organization.IdMismatch", "Organization ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet]
@@ -92,9 +88,7 @@ public sealed class OrganizationController : ControllerBase
         var query = new ListOrganizationsQuery(pageNumber, pageSize);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPost("{id:guid}/members")]
@@ -107,13 +101,11 @@ public sealed class OrganizationController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.OrganizationId)
-            return BadRequest("Organization ID mismatch");
+            return ResultExtensions.ToProblemDetails(Error.Validation("Organization.IdMismatch", "Organization ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("{id:guid}/members/{userId:guid}")]
@@ -128,9 +120,7 @@ public sealed class OrganizationController : ControllerBase
         var command = new RemoveMemberCommand(id, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("{id:guid}/members/{userId:guid}/role")]
@@ -144,13 +134,11 @@ public sealed class OrganizationController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.OrganizationId || userId != command.UserId)
-            return BadRequest("ID mismatch");
+            return ResultExtensions.ToProblemDetails(Error.Validation("Organization.IdMismatch", "ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("{id:guid}/members")]
@@ -165,9 +153,7 @@ public sealed class OrganizationController : ControllerBase
         var query = new ListMembersQuery(id, pageNumber, pageSize);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpDelete("{id:guid}")]
@@ -181,9 +167,7 @@ public sealed class OrganizationController : ControllerBase
         var command = new ArchiveOrganizationCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("{id:guid}/transfer-ownership")]
@@ -199,10 +183,7 @@ public sealed class OrganizationController : ControllerBase
         var command = new TransferOwnershipCommand(id, request.NewOwnerId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : result.Error?.Code == "Organization.NotOwner" ? Forbid()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/invite")]
@@ -217,9 +198,7 @@ public sealed class OrganizationController : ControllerBase
         var command = new BulkInviteMembersCommand(id, request.EmailAddresses, request.Role);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("{id:guid}/statistics")]
@@ -232,9 +211,7 @@ public sealed class OrganizationController : ControllerBase
         var query = new GetOrganizationStatisticsQuery(id);
                 var result = await _sender.Send(query, cancellationToken);
 
-                return result.IsSuccess
-                    ? Ok(result.Value)
-                    : BadRequest(result.Error);
+                return result.ToActionResult(Ok);
             }
 
             [HttpGet("{id:guid}/invitations")]
@@ -249,9 +226,7 @@ public sealed class OrganizationController : ControllerBase
                 var query = new GetPendingInvitationsQuery(id, pageNumber, pageSize);
                 var result = await _sender.Send(query, cancellationToken);
 
-                return result.IsSuccess
-                    ? Ok(result.Value)
-                    : BadRequest(result.Error);
+                return result.ToActionResult(Ok);
             }
 
             [HttpDelete("{id:guid}/invitations/{invitationId:guid}")]
@@ -266,9 +241,7 @@ public sealed class OrganizationController : ControllerBase
                 var command = new CancelInvitationCommand(id, invitationId);
                 var result = await _sender.Send(command, cancellationToken);
 
-                return result.IsSuccess
-                    ? NoContent()
-                    : BadRequest(result.Error);
+                return result.ToActionResult(NoContent());
             }
 
             [HttpPost("{id:guid}/invitations/{invitationId:guid}/resend")]
@@ -283,8 +256,6 @@ public sealed class OrganizationController : ControllerBase
                 var command = new ResendInvitationCommand(id, invitationId);
                 var result = await _sender.Send(command, cancellationToken);
 
-                return result.IsSuccess
-                    ? Ok(new { message = "Invitation resent successfully" })
-                    : BadRequest(result.Error);
+                return result.ToActionResult(NoContent());
             }
         }

@@ -1,62 +1,53 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Domain.Enums;
+using SharedKernel.Application;
 using Auth.Application.Services;
 using Auth.Domain.Repositories;
-using Users.Domain.Repositories;
 using RefreshTokenAggregate = Auth.Domain.Aggregates.RefreshToken;
 
 namespace Auth.Application.Commands.Login;
 
 internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result<LoginResponse>>
 {
-    private readonly IUserRepository _userRepository;
+    private readonly IAuthUserLookupService _authUserLookupService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public LoginCommandHandler(
-        IUserRepository userRepository,
+        IAuthUserLookupService authUserLookupService,
         IRefreshTokenRepository refreshTokenRepository,
-        IJwtTokenGenerator jwtTokenGenerator)
+        IJwtTokenGenerator jwtTokenGenerator,
+        IDateTimeProvider dateTimeProvider)
     {
-        _userRepository = userRepository;
+        _authUserLookupService = authUserLookupService;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<LoginResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
-        // Get user by email
-        var user = await _userRepository.GetByEmailAsync(request.Email, cancellationToken);
-        if (user is null)
-        {
-            return Result<LoginResponse>.Failure(
-                Error.NotFound("Auth.InvalidCredentials", "Invalid email or password"));
-        }
+        var authResult = await _authUserLookupService.AuthenticateAsync(request.Email, request.Password, cancellationToken);
+        if (authResult.IsFailure)
+            return Result<LoginResponse>.Failure(authResult.Error);
 
-        // Check if user is active
+        var user = authResult.Value;
+
         if (user.Status != UserStatus.Active)
         {
             return Result<LoginResponse>.Failure(
                 Error.Validation("Auth.UserNotActive", "User account is not active. Please verify your email."));
         }
 
-        // Verify password
-        if (!user.VerifyPassword(request.Password))
-        {
-            return Result<LoginResponse>.Failure(
-                Error.NotFound("Auth.InvalidCredentials", "Invalid email or password"));
-        }
-
-        // Generate JWT token (15 minutes)
         var accessToken = _jwtTokenGenerator.Generate(
-            user.Id.Value,
-            user.Email.Value,
+            user.UserId,
+            user.Email,
             user.FirstName,
             user.LastName);
 
-        // Generate refresh token (7 days)
-        var refreshTokenResult = RefreshTokenAggregate.Create(user.Id.Value, validityDays: 7);
+        var refreshTokenResult = RefreshTokenAggregate.Create(user.UserId, _dateTimeProvider.UtcNow, validityDays: 7);
         if (refreshTokenResult.IsFailure)
             return Result<LoginResponse>.Failure(refreshTokenResult.Error);
 
@@ -66,8 +57,8 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
             accessToken,
             refreshTokenResult.Value.Token,
             refreshTokenResult.Value.ExpiresAt,
-            user.Id.Value,
-            user.Email.Value,
+            user.UserId,
+            user.Email,
             user.FirstName,
             user.LastName);
 

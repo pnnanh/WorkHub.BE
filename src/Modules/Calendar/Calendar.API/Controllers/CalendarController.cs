@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using Calendar.API.Requests;
 using Calendar.Application.Commands.AddAttendee;
 using Calendar.Application.Commands.CreateEvent;
@@ -48,9 +50,7 @@ public sealed class CalendarController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetEventDetails), new { id = result.Value }, result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetEventDetails), new { id = value }, value));
     }
 
     [HttpGet("events/{id:guid}")]
@@ -59,9 +59,7 @@ public sealed class CalendarController : ControllerBase
         var query = new GetEventDetailsQuery(id);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPut("events/{id:guid}")]
@@ -78,9 +76,7 @@ public sealed class CalendarController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("events/{id:guid}")]
@@ -89,9 +85,7 @@ public sealed class CalendarController : ControllerBase
         var command = new DeleteEventCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("events/{id:guid}/attendees")]
@@ -100,9 +94,7 @@ public sealed class CalendarController : ControllerBase
         var command = new AddAttendeeCommand(id, request.UserId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("events/{id:guid}/attendees/{userId:guid}")]
@@ -111,9 +103,7 @@ public sealed class CalendarController : ControllerBase
         var command = new RemoveAttendeeCommand(id, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet]
@@ -125,9 +115,7 @@ public sealed class CalendarController : ControllerBase
         var query = new GetCalendarQuery(startDate, endDate);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("suggest-times")]
@@ -141,9 +129,7 @@ public sealed class CalendarController : ControllerBase
         var query = new SuggestMeetingTimesQuery(attendeeIds, durationMinutes, startDate, endDate);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPost("leave")]
@@ -156,9 +142,7 @@ public sealed class CalendarController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetEventDetails), new { id = result.Value }, result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetEventDetails), new { id = value }, value));
     }
 
     [HttpPut("events/{id:guid}/respond")]
@@ -167,9 +151,7 @@ public sealed class CalendarController : ControllerBase
         var command = new RespondToEventCommand(id, request.Response);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("events/{id:guid}/attendees")]
@@ -178,9 +160,7 @@ public sealed class CalendarController : ControllerBase
             var query = new GetEventAttendeesQuery(id);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpGet("conflict-check")]
@@ -193,9 +173,7 @@ public sealed class CalendarController : ControllerBase
             var query = new CheckConflictQuery(userId, startTime, endTime);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpGet("availability")]
@@ -208,8 +186,6 @@ public sealed class CalendarController : ControllerBase
             var query = new GetAvailabilityQuery(userId, startDate, endDate);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
     }

@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Results;
 using Teams.Domain.Entities;
 using Teams.Domain.Events;
 using Teams.Domain.ValueObjects;
@@ -25,7 +26,8 @@ public sealed class Team : AggregateRoot<TeamId>
         Guid organizationId,
         TeamName name,
         string? description,
-        Guid leadId) : base(id)
+        Guid leadId,
+        DateTime utcNow) : base(id)
     {
         OrganizationId = organizationId;
         Name = name;
@@ -40,21 +42,22 @@ public sealed class Team : AggregateRoot<TeamId>
             id.Value,
             leadId,
             TeamMemberRole.Lead,
-            DateTime.UtcNow));
+            utcNow));
     }
 
     public static Result<Team> Create(
         Guid organizationId,
         string name,
         string? description,
-        Guid leadId)
+        Guid leadId,
+        DateTime utcNow)
     {
         var nameResult = TeamName.Create(name);
         if (nameResult.IsFailure)
             return Result<Team>.Failure(nameResult.Error);
 
         var id = TeamId.New();
-        var team = new Team(id, organizationId, nameResult.Value, description, leadId);
+        var team = new Team(id, organizationId, nameResult.Value, description, leadId, utcNow);
 
         team.RaiseDomainEvent(new TeamCreatedDomainEvent(
             id.Value,
@@ -83,7 +86,7 @@ public sealed class Team : AggregateRoot<TeamId>
         return Result.Success();
     }
 
-    public Result AddMember(Guid userId, Guid requestingUserId)
+    public Result AddMember(Guid userId, Guid requestingUserId, DateTime utcNow)
     {
         if (Status == TeamStatus.Archived)
             return Result.Failure(
@@ -105,9 +108,10 @@ public sealed class Team : AggregateRoot<TeamId>
             Id.Value,
             userId,
             TeamMemberRole.Member,
-            DateTime.UtcNow));
+            utcNow));
 
         RaiseDomainEvent(new TeamMemberAddedDomainEvent(Id.Value, userId));
+        RaiseDomainEvent(new TeamMemberAddedIntegrationEvent(Id.Value, userId));
 
         return Result.Success();
     }

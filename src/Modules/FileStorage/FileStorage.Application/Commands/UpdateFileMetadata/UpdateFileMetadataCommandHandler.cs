@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using FileStorage.Domain.Aggregates;
 using FileStorage.Domain.Repositories;
 using SharedKernel.Interfaces;
@@ -24,8 +24,8 @@ internal sealed class UpdateFileMetadataCommandHandler : ICommandHandler<UpdateF
 
     public async Task<Result> Handle(UpdateFileMetadataCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var fileMetadata = await _fileMetadataRepository.GetByIdAsync(
             FileMetadataId.From(request.FileId),

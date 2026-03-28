@@ -1,7 +1,7 @@
 using AuditLog.Application.DTOs;
-using AuditLog.Domain.Repositories;
+using AuditLog.Application.ReadStores;
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using System.Text;
 using System.Text.Json;
 
@@ -10,11 +10,11 @@ namespace AuditLog.Application.Queries.ExportAuditLogs;
 internal sealed class ExportAuditLogsQueryHandler
     : IQueryHandler<ExportAuditLogsQuery, Result<ExportAuditLogsResult>>
 {
-    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IAuditLogReadStore _readStore;
 
-    public ExportAuditLogsQueryHandler(IAuditLogRepository auditLogRepository)
+    public ExportAuditLogsQueryHandler(IAuditLogReadStore readStore)
     {
-        _auditLogRepository = auditLogRepository;
+        _readStore = readStore;
     }
 
     public async Task<Result<ExportAuditLogsResult>> Handle(
@@ -22,7 +22,7 @@ internal sealed class ExportAuditLogsQueryHandler
         CancellationToken cancellationToken)
     {
         // Fetch all matching audit logs (no pagination for export)
-        var auditLogs = await _auditLogRepository.SearchAsync(
+        var dtos = await _readStore.SearchAsync(
             request.UserId,
             request.EntityType,
             request.EntityId,
@@ -32,21 +32,6 @@ internal sealed class ExportAuditLogsQueryHandler
             10000, // Max export limit
             1,
             cancellationToken);
-
-        var dtos = auditLogs.Select(a => new AuditLogDto(
-            a.Id.Value,
-            a.UserId,
-            a.UserEmail,
-            a.Action,
-            a.EntityType,
-            a.EntityId,
-            a.OldValues,
-            a.NewValues,
-            a.IpAddress,
-            a.UserAgent,
-            a.Timestamp,
-            a.AdditionalData
-        )).ToList();
 
         byte[] data;
         string contentType;

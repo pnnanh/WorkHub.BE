@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Results;
 using Organization.Domain.Entities;
 using Organization.Domain.Events;
 using Organization.Domain.ValueObjects;
@@ -26,7 +27,8 @@ public sealed class Organization : AggregateRoot<OrganizationId>
         string? description,
         string? industry,
         string? logoUrl,
-        Guid creatorId) : base(id)
+        Guid creatorId,
+        DateTime utcNow) : base(id)
     {
         Name = name;
         Description = description;
@@ -41,7 +43,7 @@ public sealed class Organization : AggregateRoot<OrganizationId>
             id.Value,
             creatorId,
             OrganizationMemberRole.Owner,
-            DateTime.UtcNow));
+            utcNow));
     }
 
     public static Result<Organization> Create(
@@ -49,16 +51,22 @@ public sealed class Organization : AggregateRoot<OrganizationId>
         string? description,
         string? industry,
         string? logoUrl,
-        Guid creatorId)
+        Guid creatorId,
+        DateTime utcNow)
     {
         var nameResult = OrganizationName.Create(name);
         if (nameResult.IsFailure)
             return Result<Organization>.Failure(nameResult.Error);
 
         var id = OrganizationId.New();
-        var organization = new Organization(id, nameResult.Value, description, industry, logoUrl, creatorId);
+        var organization = new Organization(id, nameResult.Value, description, industry, logoUrl, creatorId, utcNow);
 
         organization.RaiseDomainEvent(new OrganizationCreatedDomainEvent(
+            id.Value,
+            nameResult.Value.Value,
+            creatorId));
+
+        organization.RaiseDomainEvent(new OrganizationCreatedIntegrationEvent(
             id.Value,
             nameResult.Value.Value,
             creatorId));
@@ -90,7 +98,7 @@ public sealed class Organization : AggregateRoot<OrganizationId>
         return Result.Success();
     }
 
-    public Result AddMember(Guid userId, OrganizationMemberRole role, Guid requestingUserId)
+    public Result AddMember(Guid userId, OrganizationMemberRole role, Guid requestingUserId, DateTime utcNow)
     {
         if (Status == OrganizationStatus.Archived)
             return Result.Failure(
@@ -113,9 +121,10 @@ public sealed class Organization : AggregateRoot<OrganizationId>
             Id.Value,
             userId,
             role,
-            DateTime.UtcNow));
+            utcNow));
 
         RaiseDomainEvent(new MemberAddedDomainEvent(Id.Value, userId, role));
+        RaiseDomainEvent(new MemberAddedToOrganizationIntegrationEvent(Id.Value, userId, role.ToString()));
 
         return Result.Success();
     }
@@ -223,44 +232,41 @@ public sealed class Organization : AggregateRoot<OrganizationId>
             return Result.Failure(
                 Error.Validation("Organization.Archived", "Cannot transfer ownership of archived organization"));
 
-        // Demote current owner to Admin
-                currentOwner.UpdateRole(OrganizationMemberRole.Admin);
+        currentOwner.UpdateRole(OrganizationMemberRole.Admin);
+        newOwner.UpdateRole(OrganizationMemberRole.Owner);
 
-                // Promote new owner to Owner
-                newOwner.UpdateRole(OrganizationMemberRole.Owner);
+        RaiseDomainEvent(new OwnershipTransferredDomainEvent(Id.Value, requestingUserId, newOwnerId));
 
-                RaiseDomainEvent(new OwnershipTransferredDomainEvent(Id.Value, requestingUserId, newOwnerId));
+        return Result.Success();
+    }
 
-                return Result.Success();
-            }
+    public bool IsAdminOrOwner(Guid userId)
+    {
+        var member = _members.FirstOrDefault(m => m.UserId == userId);
+        return member is not null && 
+               (member.Role == OrganizationMemberRole.Owner || member.Role == OrganizationMemberRole.Admin);
+    }
 
-            public bool IsAdminOrOwner(Guid userId)
-            {
-                var member = _members.FirstOrDefault(m => m.UserId == userId);
-                return member is not null && 
-                       (member.Role == OrganizationMemberRole.Owner || member.Role == OrganizationMemberRole.Admin);
-            }
+    public Result CancelInvitation(Guid invitationId)
+    {
+        // In a real implementation, invitations would be stored in a separate collection
+        // For now, just validate and return success as a placeholder
+        if (invitationId == Guid.Empty)
+            return Result.Failure(Error.Validation("Invitation.Invalid", "Invalid invitation ID"));
 
-            public Result CancelInvitation(Guid invitationId)
-            {
-                // In a real implementation, invitations would be stored in a separate collection
-                // For now, just validate and return success as a placeholder
-                if (invitationId == Guid.Empty)
-                    return Result.Failure(Error.Validation("Invitation.Invalid", "Invalid invitation ID"));
+        RaiseDomainEvent(new InvitationCancelledDomainEvent(Id.Value, invitationId));
 
-                RaiseDomainEvent(new InvitationCancelledDomainEvent(Id.Value, invitationId));
+        return Result.Success();
+    }
 
-                return Result.Success();
-            }
+    public Result ResendInvitation(Guid invitationId)
+    {
+        // In a real implementation, this would reset the expiry and trigger email
+        if (invitationId == Guid.Empty)
+            return Result.Failure(Error.Validation("Invitation.Invalid", "Invalid invitation ID"));
 
-            public Result ResendInvitation(Guid invitationId)
-            {
-                // In a real implementation, this would reset the expiry and trigger email
-                if (invitationId == Guid.Empty)
-                    return Result.Failure(Error.Validation("Invitation.Invalid", "Invalid invitation ID"));
+        RaiseDomainEvent(new InvitationResentDomainEvent(Id.Value, invitationId));
 
-                RaiseDomainEvent(new InvitationResentDomainEvent(Id.Value, invitationId));
-
-                return Result.Success();
-            }
-        }
+        return Result.Success();
+    }
+}

@@ -1,4 +1,6 @@
+using BuildingBlocks.Api;
 using BuildingBlocks.Pagination;
+using BuildingBlocks.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -39,9 +41,7 @@ public sealed class TeamsController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetTeam), new { id = result.Value }, result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetTeam), new { id = value }, value));
     }
 
     [HttpGet("{id:guid}")]
@@ -54,9 +54,7 @@ public sealed class TeamsController : ControllerBase
         var query = new GetTeamDetailsQuery(id);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPut("{id:guid}")]
@@ -69,13 +67,11 @@ public sealed class TeamsController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.TeamId)
-            return BadRequest("Team ID mismatch");
+            return ResultExtensions.ToProblemDetails(Error.Validation("Team.IdMismatch", "Team ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet]
@@ -89,9 +85,7 @@ public sealed class TeamsController : ControllerBase
         var query = new ListTeamsQuery(organizationId, pageNumber, pageSize);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPost("{id:guid}/members")]
@@ -104,13 +98,11 @@ public sealed class TeamsController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.TeamId)
-            return BadRequest("Team ID mismatch");
+            return ResultExtensions.ToProblemDetails(Error.Validation("Team.IdMismatch", "Team ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("{id:guid}/members/{userId:guid}")]
@@ -125,9 +117,7 @@ public sealed class TeamsController : ControllerBase
         var command = new RemoveTeamMemberCommand(id, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("{id:guid}/lead")]
@@ -140,13 +130,11 @@ public sealed class TeamsController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.TeamId)
-            return BadRequest("Team ID mismatch");
+            return ResultExtensions.ToProblemDetails(Error.Validation("Team.IdMismatch", "Team ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("{id:guid}/members")]
@@ -161,9 +149,7 @@ public sealed class TeamsController : ControllerBase
         var query = new GetTeamMembersQuery(id, pageNumber, pageSize);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpDelete("{id:guid}")]
@@ -177,9 +163,7 @@ public sealed class TeamsController : ControllerBase
         var command = new ArchiveTeamCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("{id:guid}/statistics")]
@@ -192,9 +176,7 @@ public sealed class TeamsController : ControllerBase
             var query = new GetTeamStatisticsQuery(id);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpGet("search")]
@@ -209,9 +191,7 @@ public sealed class TeamsController : ControllerBase
             var query = new SearchTeamsQuery(organizationId, searchTerm, pageNumber, pageSize);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpPut("{id:guid}/unarchive")]
@@ -225,8 +205,6 @@ public sealed class TeamsController : ControllerBase
             var command = new UnarchiveTeamCommand(id);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
     }

@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Domain.Enums;
 using Tasks.Domain.Repositories;
 using SharedKernel.Interfaces;
@@ -12,15 +13,18 @@ internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskComma
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public CreateTaskCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<Guid>> Handle(CreateTaskCommand request, CancellationToken cancellationToken)
@@ -33,8 +37,8 @@ internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskComma
                 Error.Validation("Task.TitleAlreadyExists", "A task with this title already exists in the organization"));
         }
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var taskResult = TaskAggregate.Create(
             request.OrganizationId,
@@ -43,7 +47,8 @@ internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskComma
             request.Description,
             request.Priority,
             currentUserId,
-            request.DueDate);
+            request.DueDate,
+            _dateTimeProvider.UtcNow);
 
         if (taskResult.IsFailure)
             return Result<Guid>.Failure(taskResult.Error);

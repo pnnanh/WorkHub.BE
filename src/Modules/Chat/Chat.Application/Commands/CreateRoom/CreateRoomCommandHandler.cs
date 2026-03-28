@@ -1,6 +1,7 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Chat.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using ChatRoomAggregate = Chat.Domain.Aggregates.ChatRoom;
 
@@ -11,21 +12,24 @@ internal sealed class CreateRoomCommandHandler : ICommandHandler<CreateRoomComma
     private readonly IChatRoomRepository _chatRoomRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public CreateRoomCommandHandler(
         IChatRoomRepository chatRoomRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _chatRoomRepository = chatRoomRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<Guid>> Handle(CreateRoomCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Check if direct room already exists
         if (request.Type == SharedKernel.Domain.Enums.ChatRoomType.Direct && request.MemberIds.Count == 2)
@@ -43,7 +47,8 @@ internal sealed class CreateRoomCommandHandler : ICommandHandler<CreateRoomComma
             request.Name,
             request.Type,
             currentUserId,
-            request.MemberIds);
+            request.MemberIds,
+            _dateTimeProvider.UtcNow);
 
         if (roomResult.IsFailure)
             return Result<Guid>.Failure(roomResult.Error);

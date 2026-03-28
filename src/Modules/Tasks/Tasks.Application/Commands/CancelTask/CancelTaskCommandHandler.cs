@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -31,8 +31,8 @@ internal sealed class CancelTaskCommandHandler : ICommandHandler<CancelTaskComma
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var cancelResult = task.Cancel(currentUserId);
         if (cancelResult.IsFailure)

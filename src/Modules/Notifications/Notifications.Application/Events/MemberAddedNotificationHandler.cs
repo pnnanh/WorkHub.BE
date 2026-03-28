@@ -1,9 +1,9 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
-using Organization.Domain.Events;
 using SharedKernel.Domain.Enums;
 
 namespace Notifications.Application.Events;
@@ -11,7 +11,7 @@ namespace Notifications.Application.Events;
 /// <summary>
 /// Handles MemberAddedDomainEvent and notifies the new member
 /// </summary>
-public class MemberAddedNotificationHandler : INotificationHandler<MemberAddedDomainEvent>
+public class MemberAddedNotificationHandler : INotificationHandler<MemberAddedToOrganizationIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class MemberAddedNotificationHandler : INotificationHandler<MemberAddedDo
         _logger = logger;
     }
 
-    public async Task Handle(MemberAddedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(MemberAddedToOrganizationIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(MemberAddedNotificationHandler);
@@ -46,6 +46,7 @@ public class MemberAddedNotificationHandler : INotificationHandler<MemberAddedDo
                 type: NotificationType.Success,
                 title: "Added to Organization",
                 message: $"You've been added to an organization with role: {notification.Role}",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "Organization",
                 relatedEntityId: notification.OrganizationId,

@@ -1,4 +1,6 @@
 using System;
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -63,9 +65,7 @@ public sealed class TasksController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetTaskDetails), new { id = result.Value }, result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetTaskDetails), new { id = value }, value));
     }
 
     [HttpGet("{id:guid}")]
@@ -75,9 +75,7 @@ public sealed class TasksController : ControllerBase
         var query = new GetTaskDetailsQuery(id);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPut("{id:guid}")]
@@ -93,9 +91,7 @@ public sealed class TasksController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("{id:guid}")]
@@ -105,9 +101,7 @@ public sealed class TasksController : ControllerBase
         var command = new CancelTaskCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("{id:guid}/assign")]
@@ -117,9 +111,7 @@ public sealed class TasksController : ControllerBase
         var command = new AssignTaskCommand(id, request.AssigneeId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("{id:guid}/status")]
@@ -128,9 +120,7 @@ public sealed class TasksController : ControllerBase
         var command = new ChangeTaskStatusCommand(id, request.NewStatus);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/complete")]
@@ -140,9 +130,7 @@ public sealed class TasksController : ControllerBase
         var command = new CompleteTaskCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/comments")]
@@ -151,9 +139,7 @@ public sealed class TasksController : ControllerBase
         var command = new AddCommentCommand(id, request.Content);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("{id:guid}/comments/{commentId:guid}")]
@@ -162,9 +148,7 @@ public sealed class TasksController : ControllerBase
         var command = new UpdateCommentCommand(id, commentId, request.Content);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("{id:guid}/comments/{commentId:guid}")]
@@ -173,9 +157,7 @@ public sealed class TasksController : ControllerBase
         var command = new DeleteCommentCommand(id, commentId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("{id:guid}/comments")]
@@ -188,69 +170,67 @@ public sealed class TasksController : ControllerBase
         var query = new GetTaskCommentsQuery(id, pageNumber > 0 ? pageNumber : 1, pageSize > 0 ? pageSize : 10);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPost("{id:guid}/checklist")]
     public async Task<IActionResult> AddChecklistItem(Guid id, [FromBody] AddChecklistItemRequest request, CancellationToken cancellationToken)
     {
-        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } userId)
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+
         var command = new AddChecklistItemCommand(id, request.Description, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetTaskDetails), new { id }, new { itemId = result.Value })
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetTaskDetails), new { id }, new { itemId = value }));
     }
 
     [HttpPut("{id:guid}/checklist/{itemId:guid}/toggle")]
     public async Task<IActionResult> ToggleChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
     {
-        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } userId)
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+
         var command = new ToggleChecklistItemCommand(id, itemId, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("{id:guid}/checklist/{itemId:guid}")]
     public async Task<IActionResult> DeleteChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
     {
-        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } userId)
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+
         var command = new DeleteChecklistItemCommand(id, itemId, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/reminder")]
     public async Task<IActionResult> SetReminder(Guid id, [FromBody] SetReminderRequest request, CancellationToken cancellationToken)
     {
-        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } userId)
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+
         var command = new SetReminderCommand(id, request.ReminderAt, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("{id:guid}/reminder")]
     public async Task<IActionResult> RemoveReminder(Guid id, CancellationToken cancellationToken)
     {
-        var userId = _currentUserService.UserId ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } userId)
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+
         var command = new RemoveReminderCommand(id, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet]
@@ -274,9 +254,7 @@ public sealed class TasksController : ControllerBase
         
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("my")]
@@ -287,8 +265,8 @@ public sealed class TasksController : ControllerBase
         [FromQuery] int pageSize,
         CancellationToken cancellationToken)
     {
-        var userId = currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (currentUserService.UserId is not { } userId)
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var query = new ListTasksQuery(
             null,
@@ -301,9 +279,7 @@ public sealed class TasksController : ControllerBase
         
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("search")]
@@ -325,9 +301,7 @@ public sealed class TasksController : ControllerBase
 
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("overdue")]
@@ -340,9 +314,7 @@ public sealed class TasksController : ControllerBase
         var query = new GetOverdueTasksQuery(organizationId, teamId, assigneeId);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("statistics")]
@@ -354,9 +326,7 @@ public sealed class TasksController : ControllerBase
             var query = new GetTaskStatisticsQuery(organizationId, teamId);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpGet("{id:guid}/history")]
@@ -365,9 +335,7 @@ public sealed class TasksController : ControllerBase
             var query = new GetTaskHistoryQuery(id);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpPost("{id:guid}/duplicate")]
@@ -376,9 +344,7 @@ public sealed class TasksController : ControllerBase
             var command = new DuplicateTaskCommand(id);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? CreatedAtAction(nameof(GetTaskDetails), new { id = result.Value }, result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(value => CreatedAtAction(nameof(GetTaskDetails), new { id = value }, value));
         }
 
         [HttpPut("{id:guid}/unassign")]
@@ -387,9 +353,7 @@ public sealed class TasksController : ControllerBase
             var command = new UnassignTaskCommand(id);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
 
         [HttpGet("{id:guid}/attachments")]
@@ -398,9 +362,7 @@ public sealed class TasksController : ControllerBase
             var query = new GetTaskAttachmentsQuery(id);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpPost("{id:guid}/attachments")]
@@ -412,8 +374,6 @@ public sealed class TasksController : ControllerBase
             var command = new AddTaskAttachmentCommand(id, request.FileId);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
     }

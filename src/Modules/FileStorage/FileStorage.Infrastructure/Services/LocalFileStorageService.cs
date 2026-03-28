@@ -1,4 +1,4 @@
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using FileStorage.Domain.Services;
 using Microsoft.Extensions.Configuration;
 

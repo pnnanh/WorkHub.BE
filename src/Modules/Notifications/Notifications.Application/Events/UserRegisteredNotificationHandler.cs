@@ -1,5 +1,5 @@
-using Auth.Domain.Events;
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
@@ -11,7 +11,7 @@ namespace Notifications.Application.Events;
 /// <summary>
 /// Handles UserRegisteredDomainEvent and sends welcome notification
 /// </summary>
-public class UserRegisteredNotificationHandler : INotificationHandler<UserRegisteredDomainEvent>
+public class UserRegisteredNotificationHandler : INotificationHandler<UserRegisteredIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class UserRegisteredNotificationHandler : INotificationHandler<UserRegist
         _logger = logger;
     }
 
-    public async Task Handle(UserRegisteredDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(UserRegisteredIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(UserRegisteredNotificationHandler);
@@ -45,6 +45,7 @@ public class UserRegisteredNotificationHandler : INotificationHandler<UserRegist
                 type: NotificationType.Success,
                 title: "Welcome to WorkHub!",
                 message: $"Welcome {notification.Email}! Your account has been created successfully. Start by creating your first task or joining a team.",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "User",
                 relatedEntityId: notification.UserId,

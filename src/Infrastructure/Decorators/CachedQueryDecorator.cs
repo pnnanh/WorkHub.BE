@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Infrastructure.Caching;
 using MediatR;
 using Microsoft.Extensions.Logging;

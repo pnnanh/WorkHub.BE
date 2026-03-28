@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 
 namespace Chat.Application.Commands.ReactToMessage;
@@ -11,15 +12,18 @@ internal sealed class ReactToMessageCommandHandler : ICommandHandler<ReactToMess
     private readonly IMessageRepository _messageRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public ReactToMessageCommandHandler(
         IMessageRepository messageRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _messageRepository = messageRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(ReactToMessageCommand request, CancellationToken cancellationToken)
@@ -31,10 +35,10 @@ internal sealed class ReactToMessageCommandHandler : ICommandHandler<ReactToMess
         if (message is null)
             return Result.Failure(Error.NotFound("Message.NotFound", "Message not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var reactResult = message.AddReaction(currentUserId, request.Reaction);
+        var reactResult = message.AddReaction(currentUserId, request.Reaction, _dateTimeProvider.UtcNow);
         if (reactResult.IsFailure)
             return reactResult;
 

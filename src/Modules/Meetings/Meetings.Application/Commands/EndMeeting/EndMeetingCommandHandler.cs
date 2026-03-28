@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Meetings.Domain.Aggregates;
 using Meetings.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 
 namespace Meetings.Application.Commands.EndMeeting;
@@ -11,15 +12,18 @@ internal sealed class EndMeetingCommandHandler : ICommandHandler<EndMeetingComma
     private readonly IMeetingRepository _meetingRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public EndMeetingCommandHandler(
         IMeetingRepository meetingRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(EndMeetingCommand request, CancellationToken cancellationToken)
@@ -31,14 +35,14 @@ internal sealed class EndMeetingCommandHandler : ICommandHandler<EndMeetingComma
         if (meeting is null)
             return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         if (meeting.OrganizerId != currentUserId)
             return Result.Failure(
                 Error.Forbidden("Meeting.NotOrganizer", "Only the organizer can end the meeting"));
 
-        var endResult = meeting.End();
+        var endResult = meeting.End(_dateTimeProvider.UtcNow);
         if (endResult.IsFailure)
             return endResult;
 

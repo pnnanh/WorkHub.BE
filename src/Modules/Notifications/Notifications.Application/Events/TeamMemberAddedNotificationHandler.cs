@@ -1,17 +1,17 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using SharedKernel.Domain.Enums;
-using Teams.Domain.Events;
 
 namespace Notifications.Application.Events;
 
 /// <summary>
 /// Handles TeamMemberAddedDomainEvent and notifies the new team member
 /// </summary>
-public class TeamMemberAddedNotificationHandler : INotificationHandler<TeamMemberAddedDomainEvent>
+public class TeamMemberAddedNotificationHandler : INotificationHandler<TeamMemberAddedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class TeamMemberAddedNotificationHandler : INotificationHandler<TeamMembe
         _logger = logger;
     }
 
-    public async Task Handle(TeamMemberAddedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(TeamMemberAddedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(TeamMemberAddedNotificationHandler);
@@ -45,6 +45,7 @@ public class TeamMemberAddedNotificationHandler : INotificationHandler<TeamMembe
                 type: NotificationType.Info,
                 title: "Added to Team",
                 message: $"You've been added to a team",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "Team",
                 relatedEntityId: notification.TeamId,

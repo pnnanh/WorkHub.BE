@@ -1,5 +1,5 @@
 using BuildingBlocks.Idempotency;
-using Calendar.Domain.Events;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
@@ -11,7 +11,7 @@ namespace Notifications.Application.Events;
 /// <summary>
 /// Handles CalendarEventUpdatedDomainEvent and notifies attendees about changes
 /// </summary>
-public class CalendarEventUpdatedNotificationHandler : INotificationHandler<CalendarEventUpdatedDomainEvent>
+public class CalendarEventUpdatedNotificationHandler : INotificationHandler<CalendarEventUpdatedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class CalendarEventUpdatedNotificationHandler : INotificationHandler<Cale
         _logger = logger;
     }
 
-    public async Task Handle(CalendarEventUpdatedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(CalendarEventUpdatedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(CalendarEventUpdatedNotificationHandler);

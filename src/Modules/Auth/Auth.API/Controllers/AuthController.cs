@@ -6,6 +6,8 @@ using Auth.Application.Commands.RefreshToken;
 using Auth.Application.Commands.Register;
 using Auth.Application.Commands.ResetPassword;
 using Auth.Application.Commands.VerifyEmail;
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -34,9 +36,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { userId = result.Value })
-            : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(userId => Ok(new { userId }));
     }
 
     /// <summary>
@@ -50,11 +50,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(Ok);
     }
 
     /// <summary>
@@ -68,11 +64,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { message = "Email verified successfully" })
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(Ok(new { message = "Email verified successfully" }));
     }
 
     /// <summary>
@@ -86,11 +78,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(Ok);
     }
 
     /// <summary>
@@ -106,11 +94,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { message = "Password changed successfully" })
-            : result.Error.Type == BuildingBlocks.Result.ErrorType.NotFound
-                ? NotFound(new { error = result.Error.Code, message = result.Error.Message })
-                : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(Ok(new { message = "Password changed successfully" }));
     }
 
     /// <summary>
@@ -125,9 +109,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { message = "Logged out successfully" })
-            : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(Ok(new { message = "Logged out successfully" }));
     }
 
     /// <summary>
@@ -138,7 +120,7 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordCommand command, CancellationToken cancellationToken)
     {
         await _sender.Send(command, cancellationToken);
-        
+
         // Always return success for security (don't reveal if email exists)
         return Ok(new { message = "If the email exists, a password reset link has been sent" });
     }
@@ -153,8 +135,6 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(new { message = "Password reset successfully" })
-            : BadRequest(new { error = result.Error.Code, message = result.Error.Message });
+        return result.ToActionResult(Ok(new { message = "Password reset successfully" }));
     }
 }

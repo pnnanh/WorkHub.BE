@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Interfaces;
 using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
@@ -31,8 +31,8 @@ internal sealed class RemoveRoomMemberCommandHandler : ICommandHandler<RemoveRoo
         if (chatRoom is null)
             return Result.Failure(Error.NotFound("ChatRoom.NotFound", "Chat room not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Check permissions
         var permissionResult = chatRoom.CanRemoveMember(currentUserId);

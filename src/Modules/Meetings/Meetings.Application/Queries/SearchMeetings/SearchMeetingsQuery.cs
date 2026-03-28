@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using MeetingStatusEnum = SharedKernel.Domain.Enums.MeetingStatus;
 
 namespace Meetings.Application.Queries.SearchMeetings;

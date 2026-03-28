@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using Infrastructure.Realtime;
+using SharedKernel.Interfaces;
 using System.Security.Claims;
 
 namespace Chat.API.Hubs;

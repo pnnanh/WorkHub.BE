@@ -1,5 +1,5 @@
 using BuildingBlocks.Idempotency;
-using Chat.Domain.Events;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
@@ -12,7 +12,7 @@ namespace Notifications.Application.Events;
 /// Handles MessageSentDomainEvent and notifies chat room members
 /// Note: In production, you'd query the chat room to get members
 /// </summary>
-public class MessageSentNotificationHandler : INotificationHandler<MessageSentDomainEvent>
+public class MessageSentNotificationHandler : INotificationHandler<MessageSentIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -28,7 +28,7 @@ public class MessageSentNotificationHandler : INotificationHandler<MessageSentDo
         _logger = logger;
     }
 
-    public async Task Handle(MessageSentDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(MessageSentIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(MessageSentNotificationHandler);

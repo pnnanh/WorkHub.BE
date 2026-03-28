@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -11,31 +11,13 @@
     <ProjectReference Include="..\Notifications.Domain\Notifications.Domain.csproj" />
     <ProjectReference Include="..\..\..\SharedKernel\SharedKernel.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.csproj" />
-    <!-- PLAN B: Reference domain projects to consume events from all modules -->
-    <!-- TODO: In production, use shared event contracts in BuildingBlocks -->
-    <ProjectReference Include="..\..\Tasks\Tasks.Domain\Tasks.Domain.csproj" />
-    <ProjectReference Include="..\..\Meetings\Meetings.Domain\Meetings.Domain.csproj" />
-    <ProjectReference Include="..\..\Organization\Organization.Domain\Organization.Domain.csproj" />
-    <ProjectReference Include="..\..\Teams\Teams.Domain\Teams.Domain.csproj" />
-    <ProjectReference Include="..\..\Chat\Chat.Domain\Chat.Domain.csproj" />
-    <ProjectReference Include="..\..\Calendar\Calendar.Domain\Calendar.Domain.csproj" />
-    <ProjectReference Include="..\..\Users\Users.Domain\Users.Domain.csproj" />
-    <ProjectReference Include="..\..\Auth\Auth.Domain\Auth.Domain.csproj" />
-    <ProjectReference Include="..\..\FileStorage\FileStorage.Domain\FileStorage.Domain.csproj" />
   </ItemGroup>
-
-
 
   <ItemGroup>
     <PackageReference Include="MediatR" Version="14.1.0" />
     <PackageReference Include="FluentValidation" Version="12.1.1" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.5" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="DTOs\" />
-    <Folder Include="Handlers\" />
   </ItemGroup>
 
 </Project>

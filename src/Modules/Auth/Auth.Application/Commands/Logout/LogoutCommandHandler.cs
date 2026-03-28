@@ -1,16 +1,21 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Auth.Domain.Repositories;
+using SharedKernel.Application;
 
 namespace Auth.Application.Commands.Logout;
 
 internal sealed class LogoutCommandHandler : ICommandHandler<LogoutCommand, Result>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public LogoutCommandHandler(IRefreshTokenRepository refreshTokenRepository)
+    public LogoutCommandHandler(
+        IRefreshTokenRepository refreshTokenRepository,
+        IDateTimeProvider dateTimeProvider)
     {
         _refreshTokenRepository = refreshTokenRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(LogoutCommand request, CancellationToken cancellationToken)
@@ -28,7 +33,7 @@ internal sealed class LogoutCommandHandler : ICommandHandler<LogoutCommand, Resu
                 Error.Validation("Auth.TokenMismatch", "Token does not belong to user"));
         }
 
-        var revokeResult = token.Revoke();
+        var revokeResult = token.Revoke(_dateTimeProvider.UtcNow);
         if (revokeResult.IsFailure)
             return revokeResult;
 

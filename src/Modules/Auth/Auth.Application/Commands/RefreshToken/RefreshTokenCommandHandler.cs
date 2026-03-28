@@ -1,9 +1,8 @@
-using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
 using Auth.Application.Services;
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Results;
 using Auth.Domain.Repositories;
-using Users.Domain.Aggregates;
-using Users.Domain.Repositories;
+using SharedKernel.Application;
 using RefreshTokenAggregate = Auth.Domain.Aggregates.RefreshToken;
 
 namespace Auth.Application.Commands.RefreshToken;
@@ -11,22 +10,24 @@ namespace Auth.Application.Commands.RefreshToken;
 internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, Result<RefreshTokenResponse>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly IAuthUserLookupService _authUserLookupService;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
-        IUserRepository userRepository,
-        IJwtTokenGenerator jwtTokenGenerator)
+        IAuthUserLookupService authUserLookupService,
+        IJwtTokenGenerator jwtTokenGenerator,
+        IDateTimeProvider dateTimeProvider)
     {
         _refreshTokenRepository = refreshTokenRepository;
-        _userRepository = userRepository;
+        _authUserLookupService = authUserLookupService;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<RefreshTokenResponse>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
     {
-        // Get refresh token
         var oldToken = await _refreshTokenRepository.GetByTokenAsync(request.RefreshToken, cancellationToken);
         if (oldToken is null)
         {
@@ -34,36 +35,32 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
                 Error.NotFound("Auth.InvalidRefreshToken", "Invalid refresh token"));
         }
 
-        // Validate token
-        if (!oldToken.IsValid())
+        if (!oldToken.IsValid(_dateTimeProvider.UtcNow))
         {
             return Result<RefreshTokenResponse>.Failure(
                 Error.Validation("Auth.TokenExpired", "Refresh token is expired or revoked"));
         }
 
-        // Get user
-        var user = await _userRepository.GetByIdAsync(new UserId(oldToken.UserId), cancellationToken);
+        var user = await _authUserLookupService.GetByIdAsync(oldToken.UserId, cancellationToken);
         if (user is null)
         {
             return Result<RefreshTokenResponse>.Failure(
                 Error.NotFound("Auth.UserNotFound", "User not found"));
         }
 
-        // Revoke old token
-        var revokeResult = oldToken.Revoke();
+        var revokeResult = oldToken.Revoke(_dateTimeProvider.UtcNow);
         if (revokeResult.IsFailure)
             return Result<RefreshTokenResponse>.Failure(revokeResult.Error);
 
         await _refreshTokenRepository.UpdateAsync(oldToken, cancellationToken);
 
-        // Generate new tokens
         var accessToken = _jwtTokenGenerator.Generate(
-            user.Id.Value,
-            user.Email.Value,
+            user.UserId,
+            user.Email,
             user.FirstName,
             user.LastName);
 
-        var newRefreshTokenResult = RefreshTokenAggregate.Create(user.Id.Value, validityDays: 7);
+        var newRefreshTokenResult = RefreshTokenAggregate.Create(user.UserId, _dateTimeProvider.UtcNow, validityDays: 7);
         if (newRefreshTokenResult.IsFailure)
             return Result<RefreshTokenResponse>.Failure(newRefreshTokenResult.Error);
 
