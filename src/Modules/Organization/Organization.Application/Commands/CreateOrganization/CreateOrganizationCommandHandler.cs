@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Organization.Domain.Repositories;
 using SharedKernel.Interfaces;
 using OrganizationAggregate = Organization.Domain.Aggregates.Organization;
@@ -36,8 +36,8 @@ internal sealed class CreateOrganizationCommandHandler
                     "An organization with this name already exists"));
         }
 
-        var currentUserId = _currentUserService.UserId 
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Create organization
         var organizationResult = OrganizationAggregate.Create(
@@ -45,7 +45,8 @@ internal sealed class CreateOrganizationCommandHandler
             request.Description,
             request.Industry,
             request.LogoUrl,
-            currentUserId);
+            currentUserId,
+            DateTimeOffset.UtcNow.UtcDateTime);
 
         if (organizationResult.IsFailure)
             return Result<Guid>.Failure(organizationResult.Error);

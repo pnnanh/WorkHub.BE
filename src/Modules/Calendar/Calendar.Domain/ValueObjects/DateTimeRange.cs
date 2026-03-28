@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 
 namespace Calendar.Domain.ValueObjects;
 
@@ -14,13 +14,13 @@ public sealed record DateTimeRange : ValueObject
         EndTime = endTime;
     }
 
-    public static Result<DateTimeRange> Create(DateTime startTime, DateTime endTime)
+    public static Result<DateTimeRange> Create(DateTime startTime, DateTime endTime, DateTime utcNow)
     {
         if (endTime <= startTime)
             return Result<DateTimeRange>.Failure(
                 Error.Validation("DateTimeRange.InvalidRange", "End time must be after start time"));
 
-        if (startTime < DateTime.UtcNow.AddMinutes(-5)) // Allow 5 minutes buffer for past events
+        if (startTime < utcNow.AddMinutes(-5)) // Allow 5 minutes buffer for past events
             return Result<DateTimeRange>.Failure(
                 Error.Validation("DateTimeRange.PastStartTime", "Start time cannot be in the past"));
 

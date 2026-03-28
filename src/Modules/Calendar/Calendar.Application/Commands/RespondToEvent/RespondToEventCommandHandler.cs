@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Calendar.Domain.Aggregates;
 using Calendar.Domain.Repositories;
@@ -11,15 +12,18 @@ internal sealed class RespondToEventCommandHandler : ICommandHandler<RespondToEv
     private readonly ICalendarEventRepository _calendarEventRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public RespondToEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(RespondToEventCommand request, CancellationToken cancellationToken)
@@ -31,10 +35,10 @@ internal sealed class RespondToEventCommandHandler : ICommandHandler<RespondToEv
         if (calendarEvent is null)
             return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var result = calendarEvent.RespondToEvent(currentUserId, request.Response);
+        var result = calendarEvent.RespondToEvent(currentUserId, request.Response, _dateTimeProvider.UtcNow);
         if (result.IsFailure)
             return result;
 

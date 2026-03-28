@@ -1,3 +1,5 @@
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using Chat.API.Requests;
 using Chat.Application.Commands.AddRoomMember;
 using Chat.Application.Commands.ChangeMemberRole;
@@ -45,9 +47,7 @@ public sealed class ChatController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetRooms), new { id = result.Value }, result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetRooms), new { id = value }, value));
     }
 
     [HttpPost("rooms/{roomId:guid}/messages")]
@@ -60,9 +60,7 @@ public sealed class ChatController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => Ok(value));
     }
 
     [HttpPut("messages/{id:guid}")]
@@ -71,9 +69,7 @@ public sealed class ChatController : ControllerBase
         var command = new EditMessageCommand(id, request.NewContent);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("messages/{id:guid}")]
@@ -82,9 +78,7 @@ public sealed class ChatController : ControllerBase
         var command = new DeleteMessageCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("messages/{id:guid}/react")]
@@ -93,9 +87,7 @@ public sealed class ChatController : ControllerBase
         var command = new ReactToMessageCommand(id, request.Reaction);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("messages/{id:guid}/react")]
@@ -104,9 +96,7 @@ public sealed class ChatController : ControllerBase
         var command = new RemoveReactionCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("rooms/{roomId:guid}/messages")]
@@ -119,9 +109,7 @@ public sealed class ChatController : ControllerBase
         var query = new GetHistoryQuery(roomId, pageSize, beforeMessageId);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("rooms")]
@@ -130,9 +118,7 @@ public sealed class ChatController : ControllerBase
         var query = new GetRoomsQuery();
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPost("rooms/{roomId:guid}/members")]
@@ -141,9 +127,7 @@ public sealed class ChatController : ControllerBase
         var command = new AddRoomMemberCommand(roomId, request.UserId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("rooms/{roomId:guid}/members/{userId:guid}")]
@@ -152,9 +136,7 @@ public sealed class ChatController : ControllerBase
         var command = new RemoveRoomMemberCommand(roomId, userId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("rooms/{roomId:guid}/leave")]
@@ -163,9 +145,7 @@ public sealed class ChatController : ControllerBase
         var command = new LeaveRoomCommand(roomId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("rooms/{roomId:guid}/read")]
@@ -174,9 +154,7 @@ public sealed class ChatController : ControllerBase
             var command = new MarkAsReadCommand(roomId, request.LastReadMessageId);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
 
         [HttpGet("rooms/{roomId:guid}/search")]
@@ -190,9 +168,7 @@ public sealed class ChatController : ControllerBase
             var query = new SearchMessagesQuery(roomId, searchTerm, pageSize, pageNumber);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpGet("rooms/{roomId:guid}/members")]
@@ -201,9 +177,7 @@ public sealed class ChatController : ControllerBase
             var query = new GetRoomMembersQuery(roomId);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpPut("rooms/{roomId:guid}")]
@@ -212,9 +186,7 @@ public sealed class ChatController : ControllerBase
             var command = new UpdateRoomCommand(roomId, request.Name);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
 
         [HttpPut("rooms/{roomId:guid}/transfer-creator")]
@@ -223,9 +195,7 @@ public sealed class ChatController : ControllerBase
             var command = new TransferRoomCreatorCommand(roomId, request.NewCreatorId);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
 
         [HttpPut("rooms/{roomId:guid}/members/{userId:guid}/role")]
@@ -238,8 +208,6 @@ public sealed class ChatController : ControllerBase
             var command = new ChangeMemberRoleCommand(roomId, userId, request.NewRole);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
     }

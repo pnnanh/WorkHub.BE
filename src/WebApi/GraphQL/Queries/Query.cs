@@ -7,6 +7,7 @@ using Users.Application.Queries.GetUserProfile;
 using Teams.Application.Queries.GetTeamDetails;
 using Meetings.Application.Queries.GetMeetingDetails;
 using Meetings.Application.Queries.GetUpcomingMeetings;
+using WebApi.GraphQL;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 
@@ -42,7 +43,7 @@ public class Query
 
         if (result.IsFailure)
         {
-            throw new GraphQLException(result.Error.Message);
+            throw result.Error.ToGraphQLException();
         }
 
         return new PagedTasksResult
@@ -66,7 +67,7 @@ public class Query
         CancellationToken cancellationToken = default)
     {
         var userId = currentUser.UserId
-            ?? throw new GraphQLException("User not authenticated");
+            ?? throw GraphQLResultExtensions.AuthenticationRequired();
 
         var query = new ListTasksQuery
         {
@@ -79,7 +80,7 @@ public class Query
 
         if (result.IsFailure)
         {
-            throw new GraphQLException(result.Error.Message);
+            throw result.Error.ToGraphQLException();
         }
 
         return new PagedTasksResult
@@ -115,7 +116,7 @@ public class Query
 
         if (result.IsFailure)
         {
-            throw new GraphQLException(result.Error.Message);
+            throw result.Error.ToGraphQLException();
         }
 
         return new SearchTasksResult
@@ -142,7 +143,7 @@ public class Query
 
         if (result.IsFailure)
         {
-            throw new GraphQLException(result.Error.Message);
+            throw result.Error.ToGraphQLException();
         }
 
         return result.Value;
@@ -157,155 +158,155 @@ public class Query
         CancellationToken cancellationToken = default)
     {
         var userId = currentUser.UserId
-            ?? throw new GraphQLException("User not authenticated");
+            ?? throw GraphQLResultExtensions.AuthenticationRequired();
 
         var query = new GetUserProfileQuery(userId);
         var result = await mediator.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
-            throw new GraphQLException(result.Error.Message);
+            throw result.Error.ToGraphQLException();
         }
 
         return result.Value;
-            }
+    }
 
-            // ============================================
-            // TEAMS QUERIES
-            // ============================================
+    // ============================================
+    // TEAMS QUERIES
+    // ============================================
 
-            /// <summary>
-            /// Get team details by ID
-            /// </summary>
-            public async Task<TeamDetailsDto?> GetTeam(
-                [Service] IMediator mediator,
-                Guid id,
-                CancellationToken cancellationToken = default)
-            {
-                var query = new GetTeamDetailsQuery(id);
-                var result = await mediator.Send(query, cancellationToken);
+    /// <summary>
+    /// Get team details by ID
+    /// </summary>
+    public async Task<TeamDetailsDto?> GetTeam(
+        [Service] IMediator mediator,
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetTeamDetailsQuery(id);
+        var result = await mediator.Send(query, cancellationToken);
 
-                if (result.IsFailure)
-                {
-                    throw new GraphQLException(result.Error.Message);
-                }
-
-                return result.Value;
-            }
-
-            // ============================================
-            // MEETINGS QUERIES
-            // ============================================
-
-            /// <summary>
-            /// Get meeting details by ID
-            /// </summary>
-            public async Task<MeetingDetailsDto?> GetMeeting(
-                [Service] IMediator mediator,
-                Guid id,
-                CancellationToken cancellationToken = default)
-            {
-                var query = new GetMeetingDetailsQuery(id);
-                var result = await mediator.Send(query, cancellationToken);
-
-                if (result.IsFailure)
-                {
-                    throw new GraphQLException(result.Error.Message);
-                }
-
-                return result.Value;
-            }
-
-            /// <summary>
-            /// Get upcoming meetings for a user
-            /// </summary>
-            public async Task<List<UpcomingMeetingDto>> GetUpcomingMeetings(
-                [Service] IMediator mediator,
-                [Service] SharedKernel.Interfaces.ICurrentUserService currentUser,
-                Guid organizationId,
-                int days = 7,
-                CancellationToken cancellationToken = default)
-            {
-                var userId = currentUser.UserId
-                    ?? throw new GraphQLException("User not authenticated");
-
-                var query = new GetUpcomingMeetingsQuery(organizationId, userId, days);
-                var result = await mediator.Send(query, cancellationToken);
-
-                if (result.IsFailure)
-                {
-                    throw new GraphQLException(result.Error.Message);
-                }
-
-                return result.Value;
-            }
-
-            // ============================================
-            // ORGANIZATION QUERIES
-            // ============================================
-
-            /// <summary>
-            /// Get organization details by ID
-            /// </summary>
-            public async Task<Organization.Application.Queries.GetOrganizationDetails.OrganizationDetailsDto?> GetOrganization(
-                [Service] IMediator mediator,
-                Guid id,
-                CancellationToken cancellationToken = default)
-            {
-                var query = new Organization.Application.Queries.GetOrganizationDetails.GetOrganizationDetailsQuery(id);
-                var result = await mediator.Send(query, cancellationToken);
-
-                if (result.IsFailure)
-                {
-                    throw new GraphQLException(result.Error.Message);
-                }
-
-                return result.Value;
-            }
-
-            /// <summary>
-            /// Get current user's organizations
-            /// </summary>
-            public async Task<List<Organization.Application.Queries.ListOrganizations.OrganizationListItemDto>> GetMyOrganizations(
-                [Service] IMediator mediator,
-                int pageNumber = 1,
-                int pageSize = 50,
-                CancellationToken cancellationToken = default)
-            {
-                var query = new Organization.Application.Queries.ListOrganizations.ListOrganizationsQuery(pageNumber, pageSize);
-                var result = await mediator.Send(query, cancellationToken);
-
-                if (result.IsFailure)
-                {
-                    throw new GraphQLException(result.Error.Message);
-                }
-
-                return result.Value.Items.ToList();
-            }
-
-            // ============================================
-            // TASK DETAILS QUERY
-            // ============================================
-
-            /// <summary>
-            /// Get task details by ID
-            /// </summary>
-            public async Task<Tasks.Application.Queries.GetTaskDetails.TaskDetailsDto?> GetTask(
-                [Service] IMediator mediator,
-                Guid id,
-                CancellationToken cancellationToken = default)
-            {
-                var query = new Tasks.Application.Queries.GetTaskDetails.GetTaskDetailsQuery(id);
-                var result = await mediator.Send(query, cancellationToken);
-
-                if (result.IsFailure)
-                {
-                    throw new GraphQLException(result.Error.Message);
-                }
-
-                return result.Value;
-            }
+        if (result.IsFailure)
+        {
+            throw result.Error.ToGraphQLException();
         }
+
+        return result.Value;
+    }
+
+    // ============================================
+    // MEETINGS QUERIES
+    // ============================================
+
+    /// <summary>
+    /// Get meeting details by ID
+    /// </summary>
+    public async Task<MeetingDetailsDto?> GetMeeting(
+        [Service] IMediator mediator,
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetMeetingDetailsQuery(id);
+        var result = await mediator.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            throw result.Error.ToGraphQLException();
+        }
+
+        return result.Value;
+    }
+
+    /// <summary>
+    /// Get upcoming meetings for a user
+    /// </summary>
+    public async Task<List<UpcomingMeetingDto>> GetUpcomingMeetings(
+        [Service] IMediator mediator,
+        [Service] SharedKernel.Interfaces.ICurrentUserService currentUser,
+        Guid organizationId,
+        int days = 7,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = currentUser.UserId
+            ?? throw GraphQLResultExtensions.AuthenticationRequired();
+
+        var query = new GetUpcomingMeetingsQuery(organizationId, userId, days);
+        var result = await mediator.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            throw result.Error.ToGraphQLException();
+        }
+
+        return result.Value;
+    }
+
+    // ============================================
+    // ORGANIZATION QUERIES
+    // ============================================
+
+    /// <summary>
+    /// Get organization details by ID
+    /// </summary>
+    public async Task<Organization.Application.Queries.GetOrganizationDetails.OrganizationDetailsDto?> GetOrganization(
+        [Service] IMediator mediator,
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new Organization.Application.Queries.GetOrganizationDetails.GetOrganizationDetailsQuery(id);
+        var result = await mediator.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            throw result.Error.ToGraphQLException();
+        }
+
+        return result.Value;
+    }
+
+    /// <summary>
+    /// Get current user's organizations
+    /// </summary>
+    public async Task<List<Organization.Application.Queries.ListOrganizations.OrganizationListItemDto>> GetMyOrganizations(
+        [Service] IMediator mediator,
+        int pageNumber = 1,
+        int pageSize = 50,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new Organization.Application.Queries.ListOrganizations.ListOrganizationsQuery(pageNumber, pageSize);
+        var result = await mediator.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            throw result.Error.ToGraphQLException();
+        }
+
+        return result.Value.Items.ToList();
+    }
+
+    // ============================================
+    // TASK DETAILS QUERY
+    // ============================================
+
+    /// <summary>
+    /// Get task details by ID
+    /// </summary>
+    public async Task<Tasks.Application.Queries.GetTaskDetails.TaskDetailsDto?> GetTask(
+        [Service] IMediator mediator,
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new Tasks.Application.Queries.GetTaskDetails.GetTaskDetailsQuery(id);
+        var result = await mediator.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            throw result.Error.ToGraphQLException();
+        }
+
+        return result.Value;
+    }
+}
 
 /// <summary>
 /// Result type for paginated tasks

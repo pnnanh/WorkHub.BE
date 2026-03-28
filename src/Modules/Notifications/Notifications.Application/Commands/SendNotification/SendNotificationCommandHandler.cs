@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Notifications.Domain.Repositories;
 using SharedKernel.Interfaces;
 using NotificationAggregate = Notifications.Domain.Aggregates.Notification;
@@ -26,6 +26,7 @@ internal sealed class SendNotificationCommandHandler : ICommandHandler<SendNotif
             request.Type,
             request.Title,
             request.Message,
+            DateTimeOffset.UtcNow.UtcDateTime,
             request.Data,
             request.RelatedEntityType,
             request.RelatedEntityId);

@@ -1,6 +1,6 @@
 using FluentValidation;
 using MediatR;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 
 namespace BuildingBlocks.Validation;
 
@@ -11,7 +11,7 @@ namespace BuildingBlocks.Validation;
 /// <typeparam name="TResponse">The type of response</typeparam>
 public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
-    where TResponse : Result.Result
+    where TResponse : Results.Result
 {
     private readonly IEnumerable<IValidator<TRequest>> _validators;
 
@@ -43,9 +43,9 @@ public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TReques
         if (failures.Any())
         {
             var errorMessage = string.Join("; ", failures.Select(f => f.ErrorMessage));
-            var error = Result.Error.Validation("Validation.Failed", errorMessage);
+            var error = Results.Error.Validation("Validation.Failed", errorMessage);
 
-            return (TResponse)(object)Result.Result.Failure(error);
+            return (TResponse)(object)Results.Result.Failure(error);
         }
 
         return await next();

@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Meetings.Domain.Aggregates;
 using Meetings.Domain.Repositories;
 using SharedKernel.Interfaces;
@@ -24,8 +24,8 @@ internal sealed class GetMeetingAttendeesQueryHandler
         GetMeetingAttendeesQuery request, 
         CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result<List<MeetingAttendeeDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var meeting = await _meetingRepository.GetByIdAsync(
             MeetingId.From(request.MeetingId),

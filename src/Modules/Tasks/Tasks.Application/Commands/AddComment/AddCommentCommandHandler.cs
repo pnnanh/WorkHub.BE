@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -11,15 +12,18 @@ internal sealed class AddCommentCommandHandler : ICommandHandler<AddCommentComma
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public AddCommentCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(AddCommentCommand request, CancellationToken cancellationToken)
@@ -31,10 +35,10 @@ internal sealed class AddCommentCommandHandler : ICommandHandler<AddCommentComma
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var commentResult = task.AddComment(currentUserId, request.Content);
+        var commentResult = task.AddComment(currentUserId, request.Content, _dateTimeProvider.UtcNow);
         if (commentResult.IsFailure)
             return commentResult;
 

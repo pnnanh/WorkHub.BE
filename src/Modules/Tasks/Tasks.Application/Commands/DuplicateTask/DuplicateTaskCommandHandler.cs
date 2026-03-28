@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -12,21 +13,24 @@ internal sealed class DuplicateTaskCommandHandler : ICommandHandler<DuplicateTas
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public DuplicateTaskCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<Guid>> Handle(DuplicateTaskCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var originalTask = await _taskRepository.GetByIdAsync(
             TaskId.From(request.TaskId),
@@ -46,7 +50,8 @@ internal sealed class DuplicateTaskCommandHandler : ICommandHandler<DuplicateTas
             originalTask.Description,
             originalTask.Priority,
             currentUserId,
-            originalTask.DueDate);
+            originalTask.DueDate,
+            _dateTimeProvider.UtcNow);
 
         if (duplicateResult.IsFailure)
             return Result<Guid>.Failure(duplicateResult.Error);
@@ -54,7 +59,7 @@ internal sealed class DuplicateTaskCommandHandler : ICommandHandler<DuplicateTas
         // Copy checklist items
         foreach (var item in originalTask.ChecklistItems)
         {
-            duplicateResult.Value.AddChecklistItem(item.Description, currentUserId);
+            duplicateResult.Value.AddChecklistItem(item.Description, currentUserId, _dateTimeProvider.UtcNow);
         }
 
         await _taskRepository.AddAsync(duplicateResult.Value, cancellationToken);

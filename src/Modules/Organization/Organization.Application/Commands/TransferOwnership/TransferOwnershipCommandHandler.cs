@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Interfaces;
 using Organization.Domain.Aggregates;
 using Organization.Domain.Repositories;
@@ -31,8 +31,8 @@ internal sealed class TransferOwnershipCommandHandler : ICommandHandler<Transfer
         if (organization is null)
             return Result.Failure(Error.NotFound("Organization.NotFound", "Organization not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var result = organization.TransferOwnership(request.NewOwnerId, currentUserId);
         if (result.IsFailure)

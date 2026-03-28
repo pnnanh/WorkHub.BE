@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Notifications.Application.ReadStores;
 using Notifications.Domain.Repositories;
 using Notifications.Infrastructure.EF;
+using Notifications.Infrastructure.ReadStores;
 using Notifications.Infrastructure.Repositories;
 
 namespace Notifications.API;
@@ -34,6 +36,9 @@ public static class NotificationsModule
 
         // Add Repositories
         services.AddScoped<INotificationRepository, NotificationRepository>();
+
+        // Add ReadStores
+        services.AddScoped<INotificationReadStore, NotificationReadStore>();
 
         // Add MediatR
         services.AddMediatR(cfg =>

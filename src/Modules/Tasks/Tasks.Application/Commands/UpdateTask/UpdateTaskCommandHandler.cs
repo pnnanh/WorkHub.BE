@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -10,13 +11,16 @@ internal sealed class UpdateTaskCommandHandler : ICommandHandler<UpdateTaskComma
 {
     private readonly ITaskRepository _taskRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public UpdateTaskCommandHandler(
         ITaskRepository taskRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(UpdateTaskCommand request, CancellationToken cancellationToken)
@@ -32,7 +36,8 @@ internal sealed class UpdateTaskCommandHandler : ICommandHandler<UpdateTaskComma
             request.Title,
             request.Description,
             request.Priority,
-            request.DueDate);
+            request.DueDate,
+            _dateTimeProvider.UtcNow);
 
         if (updateResult.IsFailure)
             return updateResult;

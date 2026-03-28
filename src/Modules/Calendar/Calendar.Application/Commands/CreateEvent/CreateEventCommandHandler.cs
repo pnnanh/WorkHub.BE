@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Calendar.Domain.Repositories;
 using Calendar.Domain.ValueObjects;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using CalendarEventAggregate = Calendar.Domain.Aggregates.CalendarEvent;
 
@@ -12,24 +13,27 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
     private readonly ICalendarEventRepository _calendarEventRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public CreateEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<Guid>> Handle(CreateEventCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Check for overlapping events
-        var timeRange = DateTimeRange.Create(request.StartTime, request.EndTime);
+        var timeRange = DateTimeRange.Create(request.StartTime, request.EndTime, _dateTimeProvider.UtcNow);
         if (timeRange.IsFailure)
             return Result<Guid>.Failure(timeRange.Error);
 
@@ -56,7 +60,7 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
             IsAllDay: request.IsAllDay,
             AttendeeIds: request.AttendeeIds);
 
-        var eventResult = CalendarEventAggregate.Create(parameters);
+        var eventResult = CalendarEventAggregate.Create(parameters, _dateTimeProvider.UtcNow);
 
         if (eventResult.IsFailure)
             return Result<Guid>.Failure(eventResult.Error);

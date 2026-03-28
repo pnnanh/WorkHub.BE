@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;

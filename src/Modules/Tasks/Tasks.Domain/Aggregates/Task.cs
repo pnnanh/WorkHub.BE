@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Results;
 using Tasks.Domain.Entities;
 using Tasks.Domain.Events;
 using Tasks.Domain.ValueObjects;
@@ -57,13 +58,14 @@ public sealed class Task : AggregateRoot<TaskId>
         string? description,
         TaskPriorityEnum priority,
         Guid creatorId,
-        DateTime? dueDate)
+        DateTime? dueDate,
+        DateTime utcNow)
     {
         var titleResult = TaskTitle.Create(title);
         if (titleResult.IsFailure)
             return Result<Task>.Failure(titleResult.Error);
 
-        if (dueDate.HasValue && dueDate.Value < DateTime.UtcNow)
+        if (dueDate.HasValue && dueDate.Value < utcNow)
             return Result<Task>.Failure(
                 Error.Validation("Task.DueDate.Past", "Due date cannot be in the past"));
 
@@ -77,10 +79,17 @@ public sealed class Task : AggregateRoot<TaskId>
             titleResult.Value.Value,
             creatorId));
 
+        task.RaiseDomainEvent(new TaskCreatedIntegrationEvent(
+            id.Value,
+            organizationId,
+            teamId,
+            titleResult.Value.Value,
+            creatorId));
+
         return Result<Task>.Success(task);
     }
 
-    public Result Update(string title, string? description, TaskPriorityEnum priority, DateTime? dueDate)
+    public Result Update(string title, string? description, TaskPriorityEnum priority, DateTime? dueDate, DateTime utcNow)
     {
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
@@ -90,7 +99,7 @@ public sealed class Task : AggregateRoot<TaskId>
         if (titleResult.IsFailure)
             return Result.Failure(titleResult.Error);
 
-        if (dueDate.HasValue && dueDate.Value < DateTime.UtcNow && Status != TaskStatusEnum.Done)
+        if (dueDate.HasValue && dueDate.Value < utcNow && Status != TaskStatusEnum.Done)
             return Result.Failure(
                 Error.Validation("Task.DueDate.Past", "Due date cannot be in the past for incomplete tasks"));
 
@@ -117,11 +126,12 @@ public sealed class Task : AggregateRoot<TaskId>
         AssigneeId = assigneeId;
 
         RaiseDomainEvent(new TaskAssignedDomainEvent(Id.Value, assigneeId, requestingUserId));
+        RaiseDomainEvent(new TaskAssignedIntegrationEvent(Id.Value, assigneeId, requestingUserId));
 
         return Result.Success();
     }
 
-    public Result ChangeStatus(TaskStatusEnum newStatus, Guid requestingUserId)
+    public Result ChangeStatus(TaskStatusEnum newStatus, Guid requestingUserId, DateTime utcNow)
     {
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
@@ -130,12 +140,16 @@ public sealed class Task : AggregateRoot<TaskId>
         if (Status == newStatus)
             return Result.Success(); // No change needed
 
+        if (!IsValidStatusTransition(Status, newStatus))
+            return Result.Failure(
+                Error.Validation("Task.InvalidStatusTransition", $"Invalid status transition from {Status} to {newStatus}"));
+
         var oldStatus = Status;
         Status = newStatus;
 
         if (newStatus == TaskStatusEnum.Done && !CompletedAt.HasValue)
         {
-            CompletedAt = DateTime.UtcNow;
+            CompletedAt = utcNow;
         }
         else if (newStatus != TaskStatusEnum.Done && CompletedAt.HasValue)
         {
@@ -147,7 +161,7 @@ public sealed class Task : AggregateRoot<TaskId>
         return Result.Success();
     }
 
-    public Result Complete(Guid requestingUserId)
+    public Result Complete(Guid requestingUserId, DateTime utcNow)
     {
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
@@ -157,14 +171,15 @@ public sealed class Task : AggregateRoot<TaskId>
             return Result.Success(); // Already completed
 
         Status = TaskStatusEnum.Done;
-        CompletedAt = DateTime.UtcNow;
+        CompletedAt = utcNow;
 
         RaiseDomainEvent(new TaskCompletedDomainEvent(Id.Value, requestingUserId, CompletedAt.Value));
+        RaiseDomainEvent(new TaskCompletedIntegrationEvent(Id.Value, requestingUserId, CompletedAt.Value));
 
         return Result.Success();
     }
 
-    public Result AddComment(Guid userId, string content)
+    public Result AddComment(Guid userId, string content, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(content))
             return Result.Failure(
@@ -175,7 +190,7 @@ public sealed class Task : AggregateRoot<TaskId>
                 Error.Validation("Task.Comment.TooLong", "Comment cannot exceed 2000 characters"));
 
         var commentId = Guid.NewGuid();
-        var comment = new TaskComment(commentId, Id.Value, userId, content.Trim(), DateTime.UtcNow);
+        var comment = new TaskComment(commentId, Id.Value, userId, content.Trim(), utcNow);
         _comments.Add(comment);
 
         RaiseDomainEvent(new TaskCommentAddedDomainEvent(Id.Value, userId, content));
@@ -199,7 +214,7 @@ public sealed class Task : AggregateRoot<TaskId>
         return Result.Success();
     }
 
-    public Result UpdateComment(Guid commentId, Guid requestingUserId, string newContent)
+    public Result UpdateComment(Guid commentId, Guid requestingUserId, string newContent, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(newContent))
             return Result.Failure(
@@ -219,18 +234,18 @@ public sealed class Task : AggregateRoot<TaskId>
                 Error.Validation("Task.Comment.Unauthorized", "Only the comment author can edit it"));
 
         var createdTime = comment.CreatedAt;
-        if (DateTime.UtcNow.Subtract(createdTime).TotalHours > 24)
+        if (utcNow.Subtract(createdTime).TotalHours > 24)
             return Result.Failure(
                 Error.Validation("Task.Comment.EditExpired", "Comments can only be edited within 24 hours"));
 
-        comment.Edit(newContent.Trim());
+        comment.Edit(newContent.Trim(), utcNow);
 
         RaiseDomainEvent(new TaskCommentUpdatedDomainEvent(Id.Value, commentId, requestingUserId, newContent.Trim()));
 
         return Result.Success();
     }
 
-    public Result DeleteComment(Guid commentId, Guid requestingUserId)
+    public Result DeleteComment(Guid commentId, Guid requestingUserId, DateTime utcNow)
     {
         var comment = _comments.FirstOrDefault(c => c.Id == commentId && c.DeletedAt == null);
         if (comment is null)
@@ -241,14 +256,14 @@ public sealed class Task : AggregateRoot<TaskId>
             return Result.Failure(
                 Error.Validation("Task.Comment.Unauthorized", "Only the comment author or task creator can delete it"));
 
-        comment.Delete();
+        comment.Delete(utcNow);
 
         RaiseDomainEvent(new TaskCommentDeletedDomainEvent(Id.Value, commentId, requestingUserId));
 
         return Result.Success();
     }
 
-    public Result AddChecklistItem(string description, Guid requestingUserId)
+    public Result AddChecklistItem(string description, Guid requestingUserId, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(description))
             return Result.Failure(
@@ -262,9 +277,13 @@ public sealed class Task : AggregateRoot<TaskId>
             return Result.Failure(
                 Error.Validation("Task.Cancelled", "Cannot add checklist items to cancelled task"));
 
+        if (_checklistItems.Count >= 50)
+            return Result.Failure(
+                Error.Validation("Task.Checklist.MaxItems", "Checklist cannot exceed 50 items"));
+
         var itemId = Guid.NewGuid();
         var order = _checklistItems.Count + 1;
-        var item = new ChecklistItem(itemId, Id.Value, description.Trim(), order, DateTime.UtcNow);
+        var item = new ChecklistItem(itemId, Id.Value, description.Trim(), order, utcNow);
         _checklistItems.Add(item);
 
         RaiseDomainEvent(new TaskChecklistItemAddedDomainEvent(Id.Value, itemId, description.Trim(), requestingUserId));
@@ -272,7 +291,7 @@ public sealed class Task : AggregateRoot<TaskId>
         return Result.Success();
     }
 
-    public Result ToggleChecklistItem(Guid itemId, Guid requestingUserId)
+    public Result ToggleChecklistItem(Guid itemId, Guid requestingUserId, DateTime utcNow)
     {
         var item = _checklistItems.FirstOrDefault(i => i.Id == itemId);
         if (item is null)
@@ -283,7 +302,7 @@ public sealed class Task : AggregateRoot<TaskId>
             return Result.Failure(
                 Error.Validation("Task.Cancelled", "Cannot modify checklist of cancelled task"));
 
-        item.Toggle(requestingUserId);
+        item.Toggle(requestingUserId, utcNow);
 
         RaiseDomainEvent(new TaskChecklistItemToggledDomainEvent(Id.Value, itemId, item.IsCompleted, requestingUserId));
 
@@ -308,9 +327,9 @@ public sealed class Task : AggregateRoot<TaskId>
         return Result.Success();
     }
 
-    public Result SetReminder(DateTime reminderTime, Guid requestingUserId)
+    public Result SetReminder(DateTime reminderTime, Guid requestingUserId, DateTime utcNow)
     {
-        if (reminderTime <= DateTime.UtcNow)
+        if (reminderTime <= utcNow)
             return Result.Failure(
                 Error.Validation("Task.Reminder.Past", "Reminder time must be in the future"));
 
@@ -341,10 +360,6 @@ public sealed class Task : AggregateRoot<TaskId>
         return Result.Success();
     }
 
-
-
-
-
     public Result Unassign()
     {
         if (Status == TaskStatusEnum.Cancelled || Status == TaskStatusEnum.Done)
@@ -364,13 +379,25 @@ public sealed class Task : AggregateRoot<TaskId>
 
     public Result AddAttachment(Guid fileId)
     {
+        if (Status == TaskStatusEnum.Cancelled)
+            return Result.Failure(
+                Error.Validation("Task.Cancelled", "Cannot add attachments to cancelled task"));
 
-            if (Status == TaskStatusEnum.Cancelled)
-                return Result.Failure(
-                    Error.Validation("Task.Cancelled", "Cannot add attachments to cancelled task"));
+        RaiseDomainEvent(new TaskAttachmentAddedDomainEvent(Id.Value, fileId));
 
-            RaiseDomainEvent(new TaskAttachmentAddedDomainEvent(Id.Value, fileId));
-
-            return Result.Success();
-        }
+        return Result.Success();
     }
+
+    private static bool IsValidStatusTransition(TaskStatusEnum current, TaskStatusEnum next)
+    {
+        return current switch
+        {
+            TaskStatusEnum.ToDo => next is TaskStatusEnum.InProgress or TaskStatusEnum.Cancelled,
+            TaskStatusEnum.InProgress => next is TaskStatusEnum.InReview or TaskStatusEnum.ToDo or TaskStatusEnum.Cancelled,
+            TaskStatusEnum.InReview => next is TaskStatusEnum.Done or TaskStatusEnum.InProgress or TaskStatusEnum.Cancelled,
+            TaskStatusEnum.Done => false,
+            TaskStatusEnum.Cancelled => false,
+            _ => false
+        };
+    }
+}

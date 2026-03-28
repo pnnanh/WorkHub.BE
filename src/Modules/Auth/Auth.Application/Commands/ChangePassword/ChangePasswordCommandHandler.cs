@@ -1,34 +1,24 @@
+using Auth.Application.Services;
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
-using Users.Domain.Aggregates;
-using Users.Domain.Repositories;
+using BuildingBlocks.Results;
 
 namespace Auth.Application.Commands.ChangePassword;
 
 internal sealed class ChangePasswordCommandHandler : ICommandHandler<ChangePasswordCommand, Result>
 {
-    private readonly IUserRepository _userRepository;
+    private readonly IAuthUserLookupService _authUserLookupService;
 
-    public ChangePasswordCommandHandler(IUserRepository userRepository)
+    public ChangePasswordCommandHandler(IAuthUserLookupService authUserLookupService)
     {
-        _userRepository = userRepository;
+        _authUserLookupService = authUserLookupService;
     }
 
     public async Task<Result> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
     {
-        var user = await _userRepository.GetByIdAsync(new UserId(request.UserId), cancellationToken);
-        if (user is null)
-        {
-            return Result.Failure(
-                Error.NotFound("Auth.UserNotFound", "User not found"));
-        }
-
-        var changeResult = user.ChangePassword(request.OldPassword, request.NewPassword);
-        if (changeResult.IsFailure)
-            return changeResult;
-
-        await _userRepository.UpdateAsync(user, cancellationToken);
-
-        return Result.Success();
+        return await _authUserLookupService.ChangePasswordAsync(
+            request.UserId,
+            request.OldPassword,
+            request.NewPassword,
+            cancellationToken);
     }
 }

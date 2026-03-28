@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -11,15 +12,18 @@ internal sealed class CompleteTaskCommandHandler : ICommandHandler<CompleteTaskC
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public CompleteTaskCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(CompleteTaskCommand request, CancellationToken cancellationToken)
@@ -31,10 +35,10 @@ internal sealed class CompleteTaskCommandHandler : ICommandHandler<CompleteTaskC
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var completeResult = task.Complete(currentUserId);
+        var completeResult = task.Complete(currentUserId, _dateTimeProvider.UtcNow);
         if (completeResult.IsFailure)
             return completeResult;
 

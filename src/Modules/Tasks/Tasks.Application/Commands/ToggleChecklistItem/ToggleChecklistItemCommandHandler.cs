@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -11,15 +12,18 @@ internal sealed class ToggleChecklistItemCommandHandler : ICommandHandler<Toggle
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public ToggleChecklistItemCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(ToggleChecklistItemCommand request, CancellationToken cancellationToken)
@@ -31,7 +35,7 @@ internal sealed class ToggleChecklistItemCommandHandler : ICommandHandler<Toggle
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var result = task.ToggleChecklistItem(request.ChecklistItemId, request.RequestingUserId);
+        var result = task.ToggleChecklistItem(request.ChecklistItemId, request.RequestingUserId, _dateTimeProvider.UtcNow);
         if (result.IsFailure)
             return result;
 

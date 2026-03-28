@@ -1,5 +1,5 @@
 using BuildingBlocks.Idempotency;
-using FileStorage.Domain.Events;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
@@ -12,7 +12,7 @@ namespace Notifications.Application.Events;
 /// Handles FileUploadedDomainEvent and notifies user when upload completes
 /// OPTIONAL: Only enable if you want file upload confirmations
 /// </summary>
-public class FileUploadedNotificationHandler : INotificationHandler<FileUploadedDomainEvent>
+public class FileUploadedNotificationHandler : INotificationHandler<FileUploadedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -28,7 +28,7 @@ public class FileUploadedNotificationHandler : INotificationHandler<FileUploaded
         _logger = logger;
     }
 
-    public async Task Handle(FileUploadedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(FileUploadedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(FileUploadedNotificationHandler);
@@ -49,6 +49,7 @@ public class FileUploadedNotificationHandler : INotificationHandler<FileUploaded
                     type: NotificationType.Success,
                     title: "File Upload Complete",
                     message: $"Your file '{notification.OriginalFileName}' has been uploaded successfully",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                     data: null,
                     relatedEntityType: "File",
                     relatedEntityId: notification.FileMetadataId,

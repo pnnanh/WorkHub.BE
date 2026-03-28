@@ -1,6 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
-using Chat.Domain.Repositories;
+using BuildingBlocks.Results;
+using Chat.Application.ReadStores;
 using SharedKernel.Interfaces;
 
 namespace Chat.Application.Queries.GetRooms;
@@ -8,14 +8,14 @@ namespace Chat.Application.Queries.GetRooms;
 internal sealed class GetRoomsQueryHandler
     : IQueryHandler<GetRoomsQuery, Result<List<ChatRoomDto>>>
 {
-    private readonly IChatRoomRepository _chatRoomRepository;
+    private readonly IChatReadStore _readStore;
     private readonly ICurrentUserService _currentUserService;
 
     public GetRoomsQueryHandler(
-        IChatRoomRepository chatRoomRepository,
+        IChatReadStore readStore,
         ICurrentUserService currentUserService)
     {
-        _chatRoomRepository = chatRoomRepository;
+        _readStore = readStore;
         _currentUserService = currentUserService;
     }
 
@@ -23,19 +23,10 @@ internal sealed class GetRoomsQueryHandler
         GetRoomsQuery request,
         CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<List<ChatRoomDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var rooms = await _chatRoomRepository.GetByUserIdAsync(currentUserId, cancellationToken);
-
-        var dtos = rooms.Select(r => new ChatRoomDto(
-            r.Id.Value,
-            r.Name,
-            r.Type,
-            r.CreatorId,
-            r.Members.Count,
-            r.CreatedAt
-        )).ToList();
+        var dtos = await _readStore.GetRoomsByUserAsync(currentUserId, cancellationToken);
 
         return Result<List<ChatRoomDto>>.Success(dtos);
     }

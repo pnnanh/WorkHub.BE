@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Domain.Enums;
 
 namespace Chat.Application.Commands.CreateRoom;

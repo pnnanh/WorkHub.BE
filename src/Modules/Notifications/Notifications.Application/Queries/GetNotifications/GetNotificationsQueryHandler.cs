@@ -1,6 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
-using Notifications.Domain.Repositories;
+using BuildingBlocks.Results;
+using Notifications.Application.ReadStores;
 using SharedKernel.Interfaces;
 
 namespace Notifications.Application.Queries.GetNotifications;
@@ -8,14 +8,14 @@ namespace Notifications.Application.Queries.GetNotifications;
 internal sealed class GetNotificationsQueryHandler
     : IQueryHandler<GetNotificationsQuery, Result<List<NotificationDto>>>
 {
-    private readonly INotificationRepository _notificationRepository;
+    private readonly INotificationReadStore _readStore;
     private readonly ICurrentUserService _currentUserService;
 
     public GetNotificationsQueryHandler(
-        INotificationRepository notificationRepository,
+        INotificationReadStore readStore,
         ICurrentUserService currentUserService)
     {
-        _notificationRepository = notificationRepository;
+        _readStore = readStore;
         _currentUserService = currentUserService;
     }
 
@@ -23,29 +23,15 @@ internal sealed class GetNotificationsQueryHandler
         GetNotificationsQuery request,
         CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<List<NotificationDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var notifications = await _notificationRepository.GetByUserIdAsync(
+        var dtos = await _readStore.GetByUserAsync(
             currentUserId,
             request.OnlyUnread,
             request.PageSize,
             request.PageNumber,
             cancellationToken);
-
-        var dtos = notifications.Select(n => new NotificationDto(
-            n.Id.Value,
-            n.Type,
-            n.Title,
-            n.Message,
-            n.Data,
-            n.RelatedEntityType,
-            n.RelatedEntityId,
-            n.IsRead,
-            n.ReadAt,
-            n.CreatedAt,
-            n.ExpiresAt
-        )).ToList();
 
         return Result<List<NotificationDto>>.Success(dtos);
     }

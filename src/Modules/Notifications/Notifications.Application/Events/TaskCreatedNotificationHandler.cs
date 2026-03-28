@@ -1,10 +1,10 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using SharedKernel.Domain.Enums;
-using Tasks.Domain.Events;
 
 namespace Notifications.Application.Events;
 
@@ -12,7 +12,7 @@ namespace Notifications.Application.Events;
 /// Handles TaskCreatedDomainEvent and creates in-app notification for the assignee
 /// PLAN B - Phase 1: Notifications module as consumer with idempotency
 /// </summary>
-public class TaskCreatedNotificationHandler : INotificationHandler<TaskCreatedDomainEvent>
+public class TaskCreatedNotificationHandler : INotificationHandler<TaskCreatedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -28,7 +28,7 @@ public class TaskCreatedNotificationHandler : INotificationHandler<TaskCreatedDo
         _logger = logger;
     }
 
-    public async Task Handle(TaskCreatedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(TaskCreatedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         // Extract MessageId from domain event
         var messageId = notification.EventId;
@@ -54,6 +54,7 @@ public class TaskCreatedNotificationHandler : INotificationHandler<TaskCreatedDo
                 type: NotificationType.Success,
                 title: "Task Created",
                 message: $"Your task '{notification.Title}' has been created successfully",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "Task",
                 relatedEntityId: notification.TaskId,

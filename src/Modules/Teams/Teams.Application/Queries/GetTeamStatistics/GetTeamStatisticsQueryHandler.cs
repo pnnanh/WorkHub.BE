@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Teams.Application.ReadStores;
 
 namespace Teams.Application.Queries.GetTeamStatistics;

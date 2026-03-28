@@ -1,4 +1,4 @@
-using Infrastructure.Realtime;
+using SharedKernel.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 
 namespace Chat.Application.Commands.EditMessage;
@@ -11,15 +12,18 @@ internal sealed class EditMessageCommandHandler : ICommandHandler<EditMessageCom
     private readonly IMessageRepository _messageRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public EditMessageCommandHandler(
         IMessageRepository messageRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _messageRepository = messageRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(EditMessageCommand request, CancellationToken cancellationToken)
@@ -31,14 +35,14 @@ internal sealed class EditMessageCommandHandler : ICommandHandler<EditMessageCom
         if (message is null)
             return Result.Failure(Error.NotFound("Message.NotFound", "Message not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         if (message.SenderId != currentUserId)
             return Result.Failure(
                 Error.Forbidden("Message.NotSender", "Only the sender can edit the message"));
 
-        var editResult = message.Edit(request.NewContent);
+        var editResult = message.Edit(request.NewContent, _dateTimeProvider.UtcNow);
         if (editResult.IsFailure)
             return editResult;
 

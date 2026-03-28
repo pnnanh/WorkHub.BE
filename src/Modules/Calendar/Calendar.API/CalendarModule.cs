@@ -1,5 +1,7 @@
+using Calendar.Application.ReadStores;
 using Calendar.Domain.Repositories;
 using Calendar.Infrastructure.EF;
+using Calendar.Infrastructure.ReadStores;
 using Calendar.Infrastructure.Repositories;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +35,7 @@ public static class CalendarModule
 
         // Add Repositories
         services.AddScoped<ICalendarEventRepository, CalendarEventRepository>();
+        services.AddScoped<ICalendarUserReadStore, CalendarUserReadStore>();
 
         // Add MediatR
         services.AddMediatR(cfg =>

@@ -1,6 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Pagination;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Interfaces;
 using Teams.Application.ReadStores;
 
@@ -38,8 +38,8 @@ internal sealed class ListTeamsQueryHandler
         else
         {
             // Get teams user is a member of
-            var currentUserId = _currentUserService.UserId
-                ?? throw new InvalidOperationException("User must be authenticated");
+            if (_currentUserService.UserId is not { } currentUserId)
+        return Result<PagedList<TeamListItemDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
             teams = await _readStore.GetUserTeamsAsync(
                 currentUserId,

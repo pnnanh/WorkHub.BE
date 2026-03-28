@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Results;
 using FileStorage.Domain.Events;
 using SharedKernel.Domain.Enums;
 
@@ -7,6 +8,8 @@ namespace FileStorage.Domain.Aggregates;
 
 public sealed class FileMetadata : AggregateRoot<FileMetadataId>
 {
+    private const long MaxFileSizeBytes = 52_428_800; // 50MB
+
     public string FileName { get; private set; } = null!;
     public string OriginalFileName { get; private set; } = null!;
     public string ContentType { get; private set; } = null!;
@@ -28,6 +31,7 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
         long size,
         string storagePath,
         Guid uploadedBy,
+        DateTime utcNow,
         string? relatedEntityType,
         Guid? relatedEntityId,
         FileAccessControl accessControl) : base(id)
@@ -38,7 +42,7 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
         Size = size;
         StoragePath = storagePath;
         UploadedBy = uploadedBy;
-        UploadedAt = DateTime.UtcNow;
+        UploadedAt = utcNow;
         RelatedEntityType = relatedEntityType;
         RelatedEntityId = relatedEntityId;
         AccessControl = accessControl;
@@ -51,6 +55,7 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
         long size,
         string storagePath,
         Guid uploadedBy,
+        DateTime utcNow,
         string? relatedEntityType = null,
         Guid? relatedEntityId = null,
         FileAccessControl accessControl = FileAccessControl.Private)
@@ -71,7 +76,7 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
             return Result<FileMetadata>.Failure(
                 Error.Validation("FileMetadata.InvalidSize", "File size must be greater than 0"));
 
-        if (size > 52428800) // 50MB
+        if (size > MaxFileSizeBytes)
             return Result<FileMetadata>.Failure(
                 Error.Validation("FileMetadata.FileTooLarge", "File size cannot exceed 50MB"));
 
@@ -92,11 +97,12 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
             size,
             storagePath,
             uploadedBy,
+            utcNow,
             relatedEntityType,
             relatedEntityId,
             accessControl);
 
-        fileMetadata.RaiseDomainEvent(new FileUploadedDomainEvent(
+        fileMetadata.RaiseDomainEvent(new FileUploadedIntegrationEvent(
             id.Value,
             originalFileName,
             contentType,

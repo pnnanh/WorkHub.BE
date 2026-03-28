@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 
 namespace Auth.Domain.ValueObjects;
 
@@ -14,18 +14,18 @@ public sealed record ResetToken : ValueObject
         ExpiresAt = expiresAt;
     }
 
-    public static Result<ResetToken> Create(int validityHours = 1)
+    public static Result<ResetToken> Create(DateTime utcNow, int validityHours = 1)
     {
         var token = GenerateSecureToken();
-        var expiresAt = DateTime.UtcNow.AddHours(validityHours);
+        var expiresAt = utcNow.AddHours(validityHours);
         
         return Result<ResetToken>.Success(new ResetToken(token, expiresAt));
     }
 
-    public bool IsExpired() => DateTime.UtcNow > ExpiresAt;
+    public bool IsExpired(DateTime utcNow) => utcNow > ExpiresAt;
 
-    public bool IsValid(string token) => 
-        !IsExpired() && Value.Equals(token, StringComparison.Ordinal);
+    public bool IsValid(string token, DateTime utcNow) => 
+        !IsExpired(utcNow) && Value.Equals(token, StringComparison.Ordinal);
 
     private static string GenerateSecureToken()
     {

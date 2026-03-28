@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Meetings.Domain.Repositories;
 using Meetings.Domain.ValueObjects;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using MeetingAggregate = Meetings.Domain.Aggregates.Meeting;
 
@@ -12,21 +13,24 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
     private readonly IMeetingRepository _meetingRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public CreateMeetingCommandHandler(
         IMeetingRepository meetingRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<Guid>> Handle(CreateMeetingCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var parameters = new CreateMeetingParams(
             OrganizerId: currentUserId,
@@ -39,7 +43,7 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
             AttendeeIds: request.AttendeeIds,
             RequiredAttendees: request.RequiredAttendees);
 
-        var meetingResult = MeetingAggregate.Create(parameters);
+        var meetingResult = MeetingAggregate.Create(parameters, _dateTimeProvider.UtcNow);
 
         if (meetingResult.IsFailure)
             return Result<Guid>.Failure(meetingResult.Error);

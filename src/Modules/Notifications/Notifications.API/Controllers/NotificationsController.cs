@@ -1,3 +1,5 @@
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,9 +44,7 @@ public sealed class NotificationsController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => Ok(value));
     }
 
     [HttpGet]
@@ -57,9 +57,7 @@ public sealed class NotificationsController : ControllerBase
         var query = new GetNotificationsQuery(onlyUnread, pageSize, pageNumber);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPut("{id:guid}/read")]
@@ -68,9 +66,7 @@ public sealed class NotificationsController : ControllerBase
         var command = new MarkAsReadCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("read-all")]
@@ -79,9 +75,7 @@ public sealed class NotificationsController : ControllerBase
         var command = new MarkAllAsReadCommand();
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("{id:guid}")]
@@ -90,9 +84,7 @@ public sealed class NotificationsController : ControllerBase
         var command = new DeleteNotificationCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("unread-count")]
@@ -101,9 +93,7 @@ public sealed class NotificationsController : ControllerBase
         var query = new GetUnreadCountQuery();
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => Ok(value));
     }
 
     [HttpPut("settings")]
@@ -122,9 +112,7 @@ public sealed class NotificationsController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("statistics")]
@@ -135,9 +123,7 @@ public sealed class NotificationsController : ControllerBase
             var query = new GetNotificationStatisticsQuery(userId);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpDelete("clear")]
@@ -146,9 +132,7 @@ public sealed class NotificationsController : ControllerBase
             var command = new ClearOldNotificationsCommand();
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(new { deletedCount = result.Value })
-                : BadRequest(result.Error);
+            return result.ToActionResult(value => Ok(new { deletedCount = value }));
         }
 
         [HttpGet("settings/{userId:guid}")]
@@ -157,8 +141,6 @@ public sealed class NotificationsController : ControllerBase
             var query = new GetNotificationSettingsQuery(userId);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
     }

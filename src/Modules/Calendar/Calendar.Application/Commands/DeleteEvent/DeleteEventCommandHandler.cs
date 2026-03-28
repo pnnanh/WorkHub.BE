@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Calendar.Domain.Aggregates;
 using Calendar.Domain.Repositories;
 using SharedKernel.Interfaces;
@@ -31,8 +31,8 @@ internal sealed class DeleteEventCommandHandler : ICommandHandler<DeleteEventCom
         if (calendarEvent is null)
             return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Only creator can delete
         if (calendarEvent.CreatorId != currentUserId)

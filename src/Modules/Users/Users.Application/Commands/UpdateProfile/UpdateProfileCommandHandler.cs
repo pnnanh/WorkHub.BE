@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Domain.ValueObjects;
 using Users.Domain.Aggregates;
 using Users.Domain.Repositories;
@@ -9,10 +10,12 @@ namespace Users.Application.Commands.UpdateProfile;
 internal sealed class UpdateProfileCommandHandler : ICommandHandler<UpdateProfileCommand, Result>
 {
     private readonly IUserRepository _userRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public UpdateProfileCommandHandler(IUserRepository userRepository)
+    public UpdateProfileCommandHandler(IUserRepository userRepository, IDateTimeProvider dateTimeProvider)
     {
         _userRepository = userRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(UpdateProfileCommand request, CancellationToken cancellationToken)
@@ -39,7 +42,8 @@ internal sealed class UpdateProfileCommandHandler : ICommandHandler<UpdateProfil
             request.LastName,
             phone,
             request.Avatar,
-            request.Bio);
+            request.Bio,
+            _dateTimeProvider.UtcNow);
 
         if (updateResult.IsFailure)
             return updateResult;

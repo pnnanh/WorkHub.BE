@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using SharedKernel.Interfaces;
@@ -28,7 +28,7 @@ internal sealed class MarkAsReadCommandHandler : ICommandHandler<MarkAsReadComma
         if (notification is null)
             return Result.Failure(Error.NotFound("Notification.NotFound", "Notification not found"));
 
-        var markResult = notification.MarkAsRead();
+        var markResult = notification.MarkAsRead(DateTimeOffset.UtcNow.UtcDateTime);
         if (markResult.IsFailure)
             return markResult;
 

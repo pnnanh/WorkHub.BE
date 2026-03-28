@@ -1,6 +1,8 @@
+using FileStorage.Application.ReadStores;
 using FileStorage.Domain.Repositories;
 using FileStorage.Domain.Services;
 using FileStorage.Infrastructure.EF;
+using FileStorage.Infrastructure.ReadStores;
 using FileStorage.Infrastructure.Repositories;
 using FileStorage.Infrastructure.Services;
 using FluentValidation;
@@ -36,17 +38,20 @@ public static class FileStorageModule
         // Add Repositories
         services.AddScoped<IFileMetadataRepository, FileMetadataRepository>();
 
+        // Add ReadStores
+        services.AddScoped<IFileStorageReadStore, FileStorageReadStore>();
+
         // Add File Storage Service
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
         // Add MediatR
         services.AddMediatR(cfg =>
         {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.UploadFileCommand).Assembly);
+            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.UploadFile.UploadFileCommand).Assembly);
         });
 
         // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.UploadFileCommand).Assembly);
+        services.AddValidatorsFromAssembly(typeof(Application.Commands.UploadFile.UploadFileCommand).Assembly);
 
         return services;
     }

@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Meetings.Domain.Aggregates;
 using Meetings.Domain.Repositories;
@@ -11,15 +12,18 @@ internal sealed class CancelMeetingCommandHandler : ICommandHandler<CancelMeetin
     private readonly IMeetingRepository _meetingRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public CancelMeetingCommandHandler(
         IMeetingRepository meetingRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(CancelMeetingCommand request, CancellationToken cancellationToken)
@@ -31,10 +35,10 @@ internal sealed class CancelMeetingCommandHandler : ICommandHandler<CancelMeetin
         if (meeting is null)
             return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var result = meeting.Cancel(currentUserId, request.CancellationReason);
+        var result = meeting.Cancel(currentUserId, _dateTimeProvider.UtcNow, request.CancellationReason);
         if (result.IsFailure)
             return result;
 

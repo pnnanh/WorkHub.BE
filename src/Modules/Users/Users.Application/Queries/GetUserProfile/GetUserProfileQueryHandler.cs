@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Users.Domain.Aggregates;
 using Users.Domain.Repositories;
 

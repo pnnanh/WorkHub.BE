@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Chat.Domain.Entities;
 using Chat.Domain.Events;
 using SharedKernel.Domain.Enums;
@@ -22,19 +22,21 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         ChatRoomId id,
         string? name,
         ChatRoomType type,
-        Guid creatorId) : base(id)
+        Guid creatorId,
+        DateTime utcNow) : base(id)
     {
         Name = name;
         Type = type;
         CreatorId = creatorId;
-        CreatedAt = DateTime.UtcNow;
+        CreatedAt = utcNow;
     }
 
     public static Result<ChatRoom> Create(
         string? name,
         ChatRoomType type,
         Guid creatorId,
-        List<Guid> memberIds)
+        List<Guid> memberIds,
+        DateTime utcNow)
     {
         // Validation
         if (type == ChatRoomType.Direct && memberIds.Count != 2)
@@ -54,14 +56,15 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
                 Error.Validation("ChatRoom.NameTooLong", "Room name cannot exceed 100 characters"));
 
         var id = ChatRoomId.New();
-        var chatRoom = new ChatRoom(id, name, type, creatorId);
+        var chatRoom = new ChatRoom(id, name, type, creatorId, utcNow);
 
         // Add creator as Creator role
         chatRoom._members.Add(new RoomMember(
             Guid.NewGuid(),
             id.Value,
             creatorId,
-            RoomMemberRole.Creator));
+            RoomMemberRole.Creator,
+            utcNow));
 
         // Add other members
         foreach (var memberId in memberIds.Where(m => m != creatorId).Distinct())
@@ -70,7 +73,8 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
                 Guid.NewGuid(),
                 id.Value,
                 memberId,
-                RoomMemberRole.Member));
+                RoomMemberRole.Member,
+                utcNow));
         }
 
         chatRoom.RaiseDomainEvent(new ChatRoomCreatedDomainEvent(
@@ -83,7 +87,7 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         return Result<ChatRoom>.Success(chatRoom);
     }
 
-    public Result AddMember(Guid userId)
+    public Result AddMember(Guid userId, DateTime utcNow)
     {
         if (Type == ChatRoomType.Direct)
             return Result.Failure(
@@ -97,7 +101,8 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
             Guid.NewGuid(),
             Id.Value,
             userId,
-            RoomMemberRole.Member));
+            RoomMemberRole.Member,
+            utcNow));
 
         RaiseDomainEvent(new RoomMemberAddedDomainEvent(Id.Value, userId));
 

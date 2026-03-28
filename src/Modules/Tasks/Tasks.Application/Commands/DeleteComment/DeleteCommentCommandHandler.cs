@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -11,15 +12,18 @@ internal sealed class DeleteCommentCommandHandler : ICommandHandler<DeleteCommen
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public DeleteCommentCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(DeleteCommentCommand request, CancellationToken cancellationToken)
@@ -31,12 +35,12 @@ internal sealed class DeleteCommentCommandHandler : ICommandHandler<DeleteCommen
         if (task is null)
             return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var result = task.DeleteComment(request.CommentId, currentUserId);
-        if (result.IsFailure)
-            return result;
+        var deleteResult = task.DeleteComment(request.CommentId, currentUserId, _dateTimeProvider.UtcNow);
+        if (deleteResult.IsFailure)
+            return deleteResult;
 
         await _taskRepository.UpdateAsync(task, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

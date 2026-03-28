@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [ dev, main ]
+  pull_request:
+    branches: [ dev, main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore WorkHub.BE.sln
+
+      - name: Build WebApi
+        run: dotnet build src/WebApi/WebApi.csproj --no-restore --configuration Release
+
+      - name: Build Outbox Worker
+        run: dotnet build src/WorkHub.OutboxWorker/WorkHub.OutboxWorker.csproj --no-restore --configuration Release
+
+      - name: Unit Tests (includes architecture gates)
+        run: dotnet test tests/UnitTests/UnitTests.csproj --no-build --configuration Release
+
+      - name: Integration Tests
+        run: dotnet test tests/IntegrationTests/IntegrationTests.csproj --configuration Release
+
+      - name: End-to-End Tests
+        run: dotnet test tests/EndToEndTests/EndToEndTests.csproj --configuration Release

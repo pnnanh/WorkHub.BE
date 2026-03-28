@@ -1,10 +1,10 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using SharedKernel.Domain.Enums;
-using Tasks.Domain.Events;
 
 namespace Notifications.Application.Events;
 
@@ -12,7 +12,7 @@ namespace Notifications.Application.Events;
 /// Handles TaskAssignedDomainEvent and notifies the new assignee
 /// PLAN B - Phase 1: Idempotent notification handler pattern
 /// </summary>
-public class TaskAssignedNotificationHandler : INotificationHandler<TaskAssignedDomainEvent>
+public class TaskAssignedNotificationHandler : INotificationHandler<TaskAssignedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -28,7 +28,7 @@ public class TaskAssignedNotificationHandler : INotificationHandler<TaskAssigned
         _logger = logger;
     }
 
-    public async Task Handle(TaskAssignedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(TaskAssignedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(TaskAssignedNotificationHandler);
@@ -50,6 +50,7 @@ public class TaskAssignedNotificationHandler : INotificationHandler<TaskAssigned
                 type: NotificationType.Info,
                 title: "Task Assigned to You",
                 message: $"You have been assigned a task by user {notification.AssignedById}",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "Task",
                 relatedEntityId: notification.TaskId,

@@ -27,15 +27,15 @@ public sealed class TaskComment : Entity<Guid>
         CreatedAt = createdAt;
     }
 
-    internal void Edit(string newContent)
+    internal void Edit(string newContent, DateTime utcNow)
     {
         Content = newContent;
-        EditedAt = DateTime.UtcNow;
+        EditedAt = utcNow;
         IsEdited = true;
     }
 
-    internal new void Delete()
+    internal new void Delete(DateTime utcNow)
     {
-        DeletedAt = DateTime.UtcNow;
+        DeletedAt = utcNow;
     }
 }

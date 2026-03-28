@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Meetings.Domain.Aggregates;
 using Meetings.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 
 namespace Meetings.Application.Commands.UpdateMinutes;
@@ -11,21 +12,24 @@ internal sealed class UpdateMinutesCommandHandler : ICommandHandler<UpdateMinute
     private readonly IMeetingRepository _meetingRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public UpdateMinutesCommandHandler(
         IMeetingRepository meetingRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(UpdateMinutesCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var meeting = await _meetingRepository.GetByIdAsync(
             MeetingId.From(request.MeetingId),
@@ -34,7 +38,7 @@ internal sealed class UpdateMinutesCommandHandler : ICommandHandler<UpdateMinute
         if (meeting is null)
             return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
 
-        var updateResult = meeting.UpdateMinutes(currentUserId, request.Content);
+        var updateResult = meeting.UpdateMinutes(currentUserId, request.Content, _dateTimeProvider.UtcNow);
         if (updateResult.IsFailure)
             return updateResult;
 

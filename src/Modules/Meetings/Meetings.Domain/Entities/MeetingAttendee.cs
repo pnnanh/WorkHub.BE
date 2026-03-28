@@ -27,19 +27,19 @@ public sealed class MeetingAttendee : Entity<Guid>
         ResponseStatus = AttendeeResponseStatus.Pending;
     }
 
-    internal void UpdateResponse(AttendeeResponseStatus status)
+    internal void UpdateResponse(AttendeeResponseStatus status, DateTime utcNow)
     {
         ResponseStatus = status;
-        RespondedAt = DateTime.UtcNow;
+        RespondedAt = utcNow;
     }
 
-    internal void MarkJoined()
+    internal void MarkJoined(DateTime utcNow)
     {
-        JoinedAt = DateTime.UtcNow;
+        JoinedAt = utcNow;
     }
 
-    internal void MarkLeft()
+    internal void MarkLeft(DateTime utcNow)
     {
-        LeftAt = DateTime.UtcNow;
+        LeftAt = utcNow;
     }
 }

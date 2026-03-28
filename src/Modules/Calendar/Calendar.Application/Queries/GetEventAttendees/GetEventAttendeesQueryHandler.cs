@@ -1,22 +1,22 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using Calendar.Application.ReadStores;
 using Calendar.Domain.Aggregates;
 using Calendar.Domain.Repositories;
-using Users.Application.ReadStores;
 
 namespace Calendar.Application.Queries.GetEventAttendees;
 
 internal sealed class GetEventAttendeesQueryHandler : IQueryHandler<GetEventAttendeesQuery, Result<List<EventAttendeeDto>>>
 {
     private readonly ICalendarEventRepository _calendarEventRepository;
-    private readonly IUsersReadStore _usersReadStore;
+    private readonly ICalendarUserReadStore _calendarUserReadStore;
 
     public GetEventAttendeesQueryHandler(
         ICalendarEventRepository calendarEventRepository,
-        IUsersReadStore usersReadStore)
+        ICalendarUserReadStore calendarUserReadStore)
     {
         _calendarEventRepository = calendarEventRepository;
-        _usersReadStore = usersReadStore;
+        _calendarUserReadStore = calendarUserReadStore;
     }
 
     public async Task<Result<List<EventAttendeeDto>>> Handle(
@@ -31,18 +31,14 @@ internal sealed class GetEventAttendeesQueryHandler : IQueryHandler<GetEventAtte
             return Result<List<EventAttendeeDto>>.Failure(
                 Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
 
-        // Get user IDs from attendees
         var userIds = calendarEvent.Attendees.Select(a => a.UserId).ToList();
+        var userNames = await _calendarUserReadStore.GetUserNamesByIdsAsync(userIds, cancellationToken);
 
-        // Load user names from Users module
-        var userNames = await _usersReadStore.GetUserNamesByIdsAsync(userIds, cancellationToken);
-
-        // Map attendees to DTOs with user names
         var attendeesDto = calendarEvent.Attendees
             .Select(a => new EventAttendeeDto(
                 a.Id,
                 a.UserId,
-                userNames.GetValueOrDefault(a.UserId), // Get user name or null if not found
+                userNames.GetValueOrDefault(a.UserId),
                 a.ResponseStatus,
                 a.RespondedAt))
             .ToList();
@@ -50,4 +46,5 @@ internal sealed class GetEventAttendeesQueryHandler : IQueryHandler<GetEventAtte
         return Result<List<EventAttendeeDto>>.Success(attendeesDto);
     }
 }
+
 

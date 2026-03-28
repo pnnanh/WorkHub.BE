@@ -1,10 +1,10 @@
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
-using DomainError = BuildingBlocks.Result.Error;
-using DomainErrorCodes = BuildingBlocks.Result.ErrorCodes;
+using DomainError = BuildingBlocks.Results.Error;
+using DomainErrorCodes = BuildingBlocks.Results.ErrorCodes;
 using KeyNotFound = System.Collections.Generic.KeyNotFoundException;
 
 namespace WebApi.Middlewares;

@@ -1,17 +1,17 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using SharedKernel.Domain.Enums;
-using Users.Domain.Events;
 
 namespace Notifications.Application.Events;
 
 /// <summary>
 /// Handles UserProfileUpdatedDomainEvent and notifies the user
 /// </summary>
-public class UserProfileUpdatedNotificationHandler : INotificationHandler<UserProfileUpdatedDomainEvent>
+public class UserProfileUpdatedNotificationHandler : INotificationHandler<UserProfileUpdatedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class UserProfileUpdatedNotificationHandler : INotificationHandler<UserPr
         _logger = logger;
     }
 
-    public async Task Handle(UserProfileUpdatedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(UserProfileUpdatedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(UserProfileUpdatedNotificationHandler);
@@ -45,6 +45,7 @@ public class UserProfileUpdatedNotificationHandler : INotificationHandler<UserPr
                 type: NotificationType.Success,
                 title: "Profile Updated",
                 message: "Your profile has been updated successfully",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "User",
                 relatedEntityId: notification.UserId,

@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 

@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Teams.Application.ReadStores;
+using Teams.Application.Services;
 using Teams.Domain.Repositories;
 using Teams.Infrastructure.EF;
 using Teams.Infrastructure.ReadStores;
 using Teams.Infrastructure.Repositories;
+using Teams.Infrastructure.Services;
 
 namespace Teams.API;
 
@@ -43,6 +45,9 @@ public static class TeamsModule
         // Add Read Stores (consolidated)
         services.AddScoped<ITeamsReadStore, TeamsReadStore>();
 
+        // Add Team Membership Lookup Service
+        services.AddScoped<ITeamMembershipLookupService, TeamMembershipLookupService>();
+
         // Add UnitOfWork
         services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>
             sp.GetRequiredService<TeamsDbContext>());
@@ -50,3 +55,4 @@ public static class TeamsModule
         return services;
     }
 }
+

@@ -1,17 +1,17 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using SharedKernel.Domain.Enums;
-using Teams.Domain.Events;
 
 namespace Notifications.Application.Events;
 
 /// <summary>
 /// Handles TeamCreatedDomainEvent and notifies the creator
 /// </summary>
-public class TeamCreatedNotificationHandler : INotificationHandler<TeamCreatedDomainEvent>
+public class TeamCreatedNotificationHandler : INotificationHandler<TeamCreatedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -27,7 +27,7 @@ public class TeamCreatedNotificationHandler : INotificationHandler<TeamCreatedDo
         _logger = logger;
     }
 
-    public async Task Handle(TeamCreatedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(TeamCreatedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(TeamCreatedNotificationHandler);
@@ -45,6 +45,7 @@ public class TeamCreatedNotificationHandler : INotificationHandler<TeamCreatedDo
                 type: NotificationType.Success,
                 title: "Team Created",
                 message: $"Your team '{notification.Name}' has been created successfully",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "Team",
                 relatedEntityId: notification.TeamId,

@@ -16,7 +16,6 @@ public sealed class OutboxProcessor
     private readonly IPublisher _publisher;
     private readonly ILogger<OutboxProcessor> _logger;
     private readonly OutboxOptions _options;
-    private readonly SemaphoreSlim _semaphore;
 
     public OutboxProcessor(
         IOutboxRepository outboxRepository,
@@ -28,9 +27,6 @@ public sealed class OutboxProcessor
         _publisher = publisher;
         _options = options.Value;
         _logger = logger;
-        
-        // Limit concurrent processing to avoid overwhelming the system
-        _semaphore = new SemaphoreSlim(_options.MaxDegreeOfParallelism);
     }
 
     /// <summary>
@@ -61,18 +57,7 @@ public sealed class OutboxProcessor
                 MaxDegreeOfParallelism = _options.MaxDegreeOfParallelism,
                 CancellationToken = cancellationToken
             },
-            async (message, ct) =>
-            {
-                await _semaphore.WaitAsync(ct);
-                try
-                {
-                    await ProcessSingleMessageAsync(message, ct);
-                }
-                finally
-                {
-                    _semaphore.Release();
-                }
-            });
+            async (message, ct) => await ProcessSingleMessageAsync(message, ct));
 
         _logger.LogInformation("Completed processing outbox batch");
     }

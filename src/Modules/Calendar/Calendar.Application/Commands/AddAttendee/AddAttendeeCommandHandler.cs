@@ -1,7 +1,8 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Calendar.Domain.Aggregates;
 using Calendar.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 
 namespace Calendar.Application.Commands.AddAttendee;
@@ -10,13 +11,16 @@ internal sealed class AddAttendeeCommandHandler : ICommandHandler<AddAttendeeCom
 {
     private readonly ICalendarEventRepository _calendarEventRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public AddAttendeeCommandHandler(
         ICalendarEventRepository calendarEventRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(AddAttendeeCommand request, CancellationToken cancellationToken)
@@ -28,7 +32,7 @@ internal sealed class AddAttendeeCommandHandler : ICommandHandler<AddAttendeeCom
         if (calendarEvent is null)
             return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
 
-        var addResult = calendarEvent.AddAttendee(request.UserId);
+        var addResult = calendarEvent.AddAttendee(request.UserId, _dateTimeProvider.UtcNow);
         if (addResult.IsFailure)
             return addResult;
 

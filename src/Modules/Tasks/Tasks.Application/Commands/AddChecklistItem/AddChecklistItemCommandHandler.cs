@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using SharedKernel.Application;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -10,13 +11,16 @@ internal sealed class AddChecklistItemCommandHandler : ICommandHandler<AddCheckl
 {
     private readonly ITaskRepository _taskRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public AddChecklistItemCommandHandler(
         ITaskRepository taskRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<Guid>> Handle(AddChecklistItemCommand request, CancellationToken cancellationToken)
@@ -28,7 +32,7 @@ internal sealed class AddChecklistItemCommandHandler : ICommandHandler<AddCheckl
         if (task is null)
             return Result<Guid>.Failure(Error.NotFound("Task.NotFound", "Task not found"));
 
-        var result = task.AddChecklistItem(request.Description, request.RequestingUserId);
+        var result = task.AddChecklistItem(request.Description, request.RequestingUserId, _dateTimeProvider.UtcNow);
         if (result.IsFailure)
             return Result<Guid>.Failure(result.Error);
 

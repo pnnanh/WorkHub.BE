@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Meetings.Application.ReadStores;
 
 namespace Meetings.Application.Queries.GetUpcomingMeetings;

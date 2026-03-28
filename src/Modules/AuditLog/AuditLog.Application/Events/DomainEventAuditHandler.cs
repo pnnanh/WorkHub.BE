@@ -72,6 +72,7 @@ public class GenericDomainEventAuditHandler<TEvent> : INotificationHandler<TEven
                 action: DetermineAction(eventTypeName),
                 entityType: entityType,
                 entityId: entityId,
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 oldValues: null,
                 newValues: eventData,
                 ipAddress: null,

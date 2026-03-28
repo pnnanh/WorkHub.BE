@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using SharedKernel.Interfaces;
 using Users.Application.Queries.GetUserProfile;
 using Users.Domain.Aggregates;

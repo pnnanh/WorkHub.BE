@@ -1,5 +1,5 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using System.Text.RegularExpressions;
 
 namespace SharedKernel.Domain.ValueObjects;

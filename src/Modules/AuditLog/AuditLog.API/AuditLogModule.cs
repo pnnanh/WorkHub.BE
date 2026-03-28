@@ -1,5 +1,7 @@
+using AuditLog.Application.ReadStores;
 using AuditLog.Domain.Repositories;
 using AuditLog.Infrastructure.EF;
+using AuditLog.Infrastructure.ReadStores;
 using AuditLog.Infrastructure.Repositories;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -34,14 +36,17 @@ public static class AuditLogModule
         // Add Repositories
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 
+        // Add ReadStores
+        services.AddScoped<IAuditLogReadStore, AuditLogReadStore>();
+
         // Add MediatR
         services.AddMediatR(cfg =>
         {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.LogActionCommand).Assembly);
+            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.LogAction.LogActionCommand).Assembly);
         });
 
         // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.LogActionCommand).Assembly);
+        services.AddValidatorsFromAssembly(typeof(Application.Commands.LogAction.LogActionCommand).Assembly);
 
         return services;
     }

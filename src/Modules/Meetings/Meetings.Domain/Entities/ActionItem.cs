@@ -28,12 +28,12 @@ public sealed class ActionItem : Entity<Guid>
         Status = ActionItemStatus.Open;
     }
 
-    internal void UpdateStatus(ActionItemStatus status)
+    internal void UpdateStatus(ActionItemStatus status, DateTime utcNow)
     {
         Status = status;
         if (status == ActionItemStatus.Completed)
         {
-            CompletedAt = DateTime.UtcNow;
+            CompletedAt = utcNow;
         }
     }
 

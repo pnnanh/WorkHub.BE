@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Notifications.Domain.Repositories;
 using SharedKernel.Interfaces;
 
@@ -23,8 +23,8 @@ internal sealed class ClearOldNotificationsCommandHandler : ICommandHandler<Clea
 
     public async Task<Result<int>> Handle(ClearOldNotificationsCommand request, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result<int>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         // Clear read notifications older than 30 days
         var cutoffDate = DateTime.UtcNow.AddDays(-30);

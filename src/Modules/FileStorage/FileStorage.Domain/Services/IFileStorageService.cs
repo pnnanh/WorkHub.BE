@@ -1,4 +1,4 @@
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 
 namespace FileStorage.Domain.Services;
 

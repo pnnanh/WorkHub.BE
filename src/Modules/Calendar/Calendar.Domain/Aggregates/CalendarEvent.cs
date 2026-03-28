@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Results;
 using Calendar.Domain.Entities;
 using Calendar.Domain.Events;
 using Calendar.Domain.ValueObjects;
@@ -41,13 +42,13 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         IsAllDay = isAllDay;
     }
 
-    public static Result<CalendarEvent> Create(CreateCalendarEventParams parameters)
+    public static Result<CalendarEvent> Create(CreateCalendarEventParams parameters, DateTime utcNow)
     {
         var titleResult = EventTitle.Create(parameters.Title);
         if (titleResult.IsFailure)
             return Result<CalendarEvent>.Failure(titleResult.Error);
 
-        var timeRangeResult = DateTimeRange.Create(parameters.StartTime, parameters.EndTime);
+        var timeRangeResult = DateTimeRange.Create(parameters.StartTime, parameters.EndTime, utcNow);
         if (timeRangeResult.IsFailure)
             return Result<CalendarEvent>.Failure(timeRangeResult.Error);
 
@@ -73,7 +74,7 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
                         Guid.NewGuid(),
                         id.Value,
                         attendeeId,
-                        DateTime.UtcNow);
+                        utcNow);
                     calendarEvent._attendees.Add(attendee);
                 }
             }
@@ -88,6 +89,15 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
             parameters.EventType,
             parameters.AttendeeIds ?? new List<Guid>()));
 
+        calendarEvent.RaiseDomainEvent(new CalendarEventCreatedIntegrationEvent(
+            id.Value,
+            parameters.CreatorId,
+            titleResult.Value.Value,
+            parameters.StartTime,
+            parameters.EndTime,
+            parameters.EventType.ToString(),
+            parameters.AttendeeIds ?? new List<Guid>()));
+
         return Result<CalendarEvent>.Success(calendarEvent);
     }
 
@@ -97,13 +107,14 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         DateTime startTime,
         DateTime endTime,
         string? location,
-        bool isAllDay)
+        bool isAllDay,
+        DateTime utcNow)
     {
         var titleResult = EventTitle.Create(title);
         if (titleResult.IsFailure)
             return Result.Failure(titleResult.Error);
 
-        var timeRangeResult = DateTimeRange.Create(startTime, endTime);
+        var timeRangeResult = DateTimeRange.Create(startTime, endTime, utcNow);
         if (timeRangeResult.IsFailure)
             return Result.Failure(timeRangeResult.Error);
 
@@ -120,12 +131,19 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
             endTime,
             _attendees.Select(a => a.UserId).ToList()));
 
+        RaiseDomainEvent(new CalendarEventUpdatedIntegrationEvent(
+            Id.Value,
+            title,
+            startTime,
+            endTime,
+            _attendees.Select(a => a.UserId).ToList()));
+
         return Result.Success();
     }
 
-    public Result AddAttendee(Guid userId)
+    public Result AddAttendee(Guid userId, DateTime utcNow)
     {
-        if (TimeRange.StartTime < DateTime.UtcNow)
+        if (TimeRange.StartTime < utcNow)
             return Result.Failure(
                 Error.Validation("CalendarEvent.EventStarted", "Cannot add attendees to past or ongoing events"));
 
@@ -141,7 +159,7 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
             Guid.NewGuid(),
             Id.Value,
             userId,
-            DateTime.UtcNow);
+            utcNow);
 
         _attendees.Add(attendee);
 
@@ -150,9 +168,9 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         return Result.Success();
     }
 
-    public Result RemoveAttendee(Guid userId)
+    public Result RemoveAttendee(Guid userId, DateTime utcNow)
     {
-        if (TimeRange.StartTime < DateTime.UtcNow)
+        if (TimeRange.StartTime < utcNow)
             return Result.Failure(
                 Error.Validation("CalendarEvent.EventStarted", "Cannot remove attendees from past or ongoing events"));
 
@@ -168,7 +186,7 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         return Result.Success();
     }
 
-    public Result RespondToEvent(Guid userId, AttendeeResponseStatus status)
+    public Result RespondToEvent(Guid userId, AttendeeResponseStatus status, DateTime utcNow)
     {
         // Verify user is an attendee
         var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
@@ -177,7 +195,7 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
                 Error.Validation("CalendarEvent.NotAnAttendee", "User is not an attendee of this event"));
 
         // Cannot respond to past events
-        if (TimeRange.EndTime < DateTime.UtcNow)
+        if (TimeRange.EndTime < utcNow)
             return Result.Failure(
                 Error.Validation("CalendarEvent.EventEnded", "Cannot respond to past events"));
 
@@ -187,7 +205,7 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
                 Error.Validation("CalendarEvent.CreatorCannotRespond", "Event creator cannot respond to their own event"));
 
         // Update response
-        attendee.UpdateResponse(status);
+        attendee.UpdateResponse(status, utcNow);
 
         RaiseDomainEvent(new AttendeeRespondedDomainEvent(Id.Value, userId, status));
 

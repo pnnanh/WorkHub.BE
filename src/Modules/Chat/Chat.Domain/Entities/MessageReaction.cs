@@ -16,11 +16,12 @@ public sealed class MessageReaction : Entity<Guid>
         Guid id,
         Guid messageId,
         Guid userId,
-        Reaction reaction) : base(id)
+        Reaction reaction,
+        DateTime utcNow) : base(id)
     {
         MessageId = messageId;
         UserId = userId;
         Reaction = reaction;
-        CreatedAt = DateTime.UtcNow;
+        CreatedAt = utcNow;
     }
 }

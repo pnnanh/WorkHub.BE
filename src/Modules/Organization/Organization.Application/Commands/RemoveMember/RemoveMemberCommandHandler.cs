@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 using Organization.Domain.Aggregates;
 using Organization.Domain.Repositories;
 using SharedKernel.Interfaces;
@@ -31,8 +31,8 @@ internal sealed class RemoveMemberCommandHandler : ICommandHandler<RemoveMemberC
         if (organization is null)
             return Result.Failure(Error.NotFound("Organization.NotFound", "Organization not found"));
 
-        var currentUserId = _currentUserService.UserId 
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
         var removeResult = organization.RemoveMember(request.UserId, currentUserId);
         if (removeResult.IsFailure)

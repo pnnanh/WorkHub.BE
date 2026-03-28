@@ -35,6 +35,7 @@ public static class AuthModule
         // Services
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddScoped<IAuthUserLookupService, AuthUserLookupService>();
 
         // MediatR handlers from Auth.Application
         services.AddMediatR(cfg => 
@@ -46,3 +47,4 @@ public static class AuthModule
         return services;
     }
 }
+

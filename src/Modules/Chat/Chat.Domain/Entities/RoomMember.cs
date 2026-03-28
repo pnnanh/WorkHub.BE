@@ -17,12 +17,13 @@ public sealed class RoomMember : Entity<Guid>
         Guid id,
         Guid chatRoomId,
         Guid userId,
-        RoomMemberRole role) : base(id)
+        RoomMemberRole role,
+        DateTime utcNow) : base(id)
     {
         ChatRoomId = chatRoomId;
         UserId = userId;
         Role = role;
-        JoinedAt = DateTime.UtcNow;
+        JoinedAt = utcNow;
     }
 
     internal void UpdateLastRead(Guid messageId)

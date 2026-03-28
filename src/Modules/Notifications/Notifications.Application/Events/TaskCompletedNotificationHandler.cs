@@ -1,10 +1,10 @@
 using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using SharedKernel.Domain.Enums;
-using Tasks.Domain.Events;
 
 namespace Notifications.Application.Events;
 
@@ -12,7 +12,7 @@ namespace Notifications.Application.Events;
 /// Handles TaskCompletedDomainEvent and notifies task creator
 /// PLAN B - Phase 1: Example of idempotent notification handler
 /// </summary>
-public class TaskCompletedNotificationHandler : INotificationHandler<TaskCompletedDomainEvent>
+public class TaskCompletedNotificationHandler : INotificationHandler<TaskCompletedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
     private readonly IIdempotencyStore _idempotency;
@@ -28,7 +28,7 @@ public class TaskCompletedNotificationHandler : INotificationHandler<TaskComplet
         _logger = logger;
     }
 
-    public async Task Handle(TaskCompletedDomainEvent notification, CancellationToken cancellationToken)
+    public async Task Handle(TaskCompletedIntegrationEvent notification, CancellationToken cancellationToken)
     {
         var messageId = notification.EventId;
         var handlerType = nameof(TaskCompletedNotificationHandler);
@@ -52,6 +52,7 @@ public class TaskCompletedNotificationHandler : INotificationHandler<TaskComplet
                 type: NotificationType.Success,
                 title: "Task Completed",
                 message: $"Task has been marked as completed on {notification.CompletedAt:g}",
+                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
                 data: null,
                 relatedEntityType: "Task",
                 relatedEntityId: notification.TaskId,

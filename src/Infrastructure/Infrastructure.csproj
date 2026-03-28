@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Elastic.Clients.Elasticsearch" Version="9.3.2" />
+    <PackageReference Include="Elastic.Clients.Elasticsearch" Version="9.3.3" />
     <PackageReference Include="MediatR" Version="14.1.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.5" />
     <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.5" />
@@ -27,12 +27,4 @@
     <PackageReference Include="RabbitMQ.Client" Version="7.2.1" />
     <PackageReference Include="SendGrid" Version="9.29.3" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Analytics\" />
-    <Folder Include="Database\" />
-    <Folder Include="FileStorage\" />
-    <Folder Include="Services\" />
-  </ItemGroup>
-
 </Project>

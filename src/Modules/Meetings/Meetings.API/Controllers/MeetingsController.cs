@@ -1,3 +1,5 @@
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using MediatR;
 using Meetings.API.Requests;
 using Meetings.Application.Commands.AddAgendaItem;
@@ -54,9 +56,7 @@ public sealed class MeetingsController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetMeetingDetails), new { id = result.Value }, result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetMeetingDetails), new { id = value }, value));
     }
 
     [HttpGet("{id:guid}")]
@@ -65,9 +65,7 @@ public sealed class MeetingsController : ControllerBase
         var query = new GetMeetingDetailsQuery(id);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : NotFound(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPut("{id:guid}/reschedule")]
@@ -76,9 +74,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new RescheduleMeetingCommand(id, request.NewStartTime, request.NewEndTime);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/start")]
@@ -87,9 +83,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new StartMeetingCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/end")]
@@ -98,9 +92,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new EndMeetingCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/attendees")]
@@ -109,9 +101,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new AddAttendeeCommand(id, request.UserId, request.IsRequired);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/agenda")]
@@ -120,9 +110,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new AddAgendaItemCommand(id, request.Title, request.Description, request.DurationMinutes);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/minutes")]
@@ -135,9 +123,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new AddMinutesCommand(id, request.Content, actionItems);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet]
@@ -150,9 +136,7 @@ public sealed class MeetingsController : ControllerBase
         var query = new ListMeetingsQuery(startDate, endDate, status);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpPut("{id:guid}/respond")]
@@ -161,9 +145,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new RespondToMeetingCommand(id, request.Response);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPost("{id:guid}/cancel")]
@@ -172,9 +154,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new CancelMeetingCommand(id, request.CancellationReason);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpPut("{id:guid}/agenda/{agendaItemId:guid}")]
@@ -193,9 +173,7 @@ public sealed class MeetingsController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpDelete("{id:guid}/agenda/{agendaItemId:guid}")]
@@ -207,9 +185,7 @@ public sealed class MeetingsController : ControllerBase
         var command = new DeleteAgendaItemCommand(id, agendaItemId);
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 
     [HttpGet("search")]
@@ -229,9 +205,7 @@ public sealed class MeetingsController : ControllerBase
 
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpGet("upcoming")]
@@ -244,9 +218,7 @@ public sealed class MeetingsController : ControllerBase
         var query = new GetUpcomingMeetingsQuery(organizationId, userId, daysAhead > 0 ? daysAhead : 7);
         var result = await _sender.Send(query, cancellationToken);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : BadRequest(result.Error);
+        return result.ToActionResult(Ok);
     }
 
     [HttpDelete("{id:guid}/attendees/{userId:guid}")]
@@ -258,9 +230,7 @@ public sealed class MeetingsController : ControllerBase
             var command = new RemoveAttendeeCommand(id, userId);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
 
         [HttpPut("{id:guid}/minutes")]
@@ -272,9 +242,7 @@ public sealed class MeetingsController : ControllerBase
             var command = new UpdateMinutesCommand(id, request.Content);
             var result = await _sender.Send(command, cancellationToken);
 
-            return result.IsSuccess
-                ? NoContent()
-                : BadRequest(result.Error);
+            return result.ToActionResult(NoContent());
         }
 
         [HttpGet("{id:guid}/attendees")]
@@ -283,9 +251,7 @@ public sealed class MeetingsController : ControllerBase
             var query = new GetMeetingAttendeesQuery(id);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
         [HttpGet("{id:guid}/agenda")]
@@ -294,9 +260,7 @@ public sealed class MeetingsController : ControllerBase
             var query = new GetMeetingAgendaQuery(id);
             var result = await _sender.Send(query, cancellationToken);
 
-            return result.IsSuccess
-                ? Ok(result.Value)
-                : BadRequest(result.Error);
+            return result.ToActionResult(Ok);
         }
 
     [HttpPut("{id:guid}")]
@@ -313,8 +277,6 @@ public sealed class MeetingsController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.Error);
+        return result.ToActionResult(NoContent());
     }
 }

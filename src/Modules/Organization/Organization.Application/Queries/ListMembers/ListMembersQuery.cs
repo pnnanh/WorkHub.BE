@@ -1,6 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Pagination;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 
 namespace Organization.Application.Queries.ListMembers;
 

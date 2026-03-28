@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
-using BuildingBlocks.Result;
+using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Results;
 using Chat.Domain.Entities;
 using Chat.Domain.Events;
 using Chat.Domain.ValueObjects;
@@ -27,19 +28,21 @@ public sealed class Message : AggregateRoot<MessageId>
         Guid chatRoomId,
         Guid senderId,
         MessageContent content,
-        List<string>? attachmentUrls) : base(id)
+        List<string>? attachmentUrls,
+        DateTime utcNow) : base(id)
     {
         ChatRoomId = chatRoomId;
         SenderId = senderId;
         Content = content;
         AttachmentUrls = attachmentUrls ?? new List<string>();
-        SentAt = DateTime.UtcNow;
+        SentAt = utcNow;
     }
 
     public static Result<Message> Create(
         Guid chatRoomId,
         Guid senderId,
         string content,
+        DateTime utcNow,
         List<string>? attachmentUrls = null)
     {
         var contentResult = MessageContent.Create(content);
@@ -56,9 +59,16 @@ public sealed class Message : AggregateRoot<MessageId>
             chatRoomId,
             senderId,
             contentResult.Value,
-            attachmentUrls);
+            attachmentUrls,
+            utcNow);
 
         message.RaiseDomainEvent(new MessageSentDomainEvent(
+            id.Value,
+            chatRoomId,
+            senderId,
+            content));
+
+        message.RaiseDomainEvent(new MessageSentIntegrationEvent(
             id.Value,
             chatRoomId,
             senderId,
@@ -67,13 +77,13 @@ public sealed class Message : AggregateRoot<MessageId>
         return Result<Message>.Success(message);
     }
 
-    public Result Edit(string newContent)
+    public Result Edit(string newContent, DateTime utcNow)
     {
         if (IsDeleted)
             return Result.Failure(
                 Error.Validation("Message.CannotEditDeleted", "Cannot edit deleted message"));
 
-        if ((DateTime.UtcNow - SentAt).TotalHours > 1)
+        if ((utcNow - SentAt).TotalHours > 1)
             return Result.Failure(
                 Error.Validation("Message.EditTimeExpired", "Cannot edit message after 1 hour"));
 
@@ -82,20 +92,20 @@ public sealed class Message : AggregateRoot<MessageId>
             return Result.Failure(contentResult.Error);
 
         Content = contentResult.Value;
-        EditedAt = DateTime.UtcNow;
+        EditedAt = utcNow;
 
         RaiseDomainEvent(new MessageEditedDomainEvent(Id.Value, newContent));
 
         return Result.Success();
     }
 
-    public Result DeleteMessage()
+    public Result DeleteMessage(DateTime utcNow)
     {
         if (IsDeleted)
             return Result.Failure(
                 Error.Validation("Message.AlreadyDeleted", "Message is already deleted"));
 
-        if ((DateTime.UtcNow - SentAt).TotalHours > 24)
+        if ((utcNow - SentAt).TotalHours > 24)
             return Result.Failure(
                 Error.Validation("Message.DeleteTimeExpired", "Cannot delete message after 24 hours"));
 
@@ -106,7 +116,7 @@ public sealed class Message : AggregateRoot<MessageId>
         return Result.Success();
     }
 
-    public Result AddReaction(Guid userId, Reaction reaction)
+    public Result AddReaction(Guid userId, Reaction reaction, DateTime utcNow)
     {
         if (IsDeleted)
             return Result.Failure(
@@ -124,7 +134,8 @@ public sealed class Message : AggregateRoot<MessageId>
             Guid.NewGuid(),
             Id.Value,
             userId,
-            reaction));
+            reaction,
+            utcNow));
 
         RaiseDomainEvent(new MessageReactedDomainEvent(Id.Value, userId, reaction));
 

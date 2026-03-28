@@ -1,27 +1,27 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
+using Organization.Application.Services;
 using Organization.Domain.Aggregates;
 using Organization.Domain.Repositories;
 using SharedKernel.Interfaces;
-using Users.Domain.Repositories;
 
 namespace Organization.Application.Commands.AddMember;
 
 internal sealed class AddMemberCommandHandler : ICommandHandler<AddMemberCommand, Result>
 {
     private readonly IOrganizationRepository _organizationRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly IOrganizationUserLookupService _organizationUserLookupService;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
 
     public AddMemberCommandHandler(
         IOrganizationRepository organizationRepository,
-        IUserRepository userRepository,
+        IOrganizationUserLookupService organizationUserLookupService,
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork)
     {
         _organizationRepository = organizationRepository;
-        _userRepository = userRepository;
+        _organizationUserLookupService = organizationUserLookupService;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
     }
@@ -35,18 +35,14 @@ internal sealed class AddMemberCommandHandler : ICommandHandler<AddMemberCommand
         if (organization is null)
             return Result.Failure(Error.NotFound("Organization.NotFound", "Organization not found"));
 
-        // Check if user exists
-        var user = await _userRepository.GetByIdAsync(
-            new Users.Domain.Aggregates.UserId(request.UserId), 
-            cancellationToken);
-
-        if (user is null)
+        var userExists = await _organizationUserLookupService.ExistsAsync(request.UserId, cancellationToken);
+        if (!userExists)
             return Result.Failure(Error.NotFound("User.NotFound", "User not found"));
 
-        var currentUserId = _currentUserService.UserId 
-            ?? throw new InvalidOperationException("User must be authenticated");
+        if (_currentUserService.UserId is not { } currentUserId)
+        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
 
-        var addResult = organization.AddMember(request.UserId, request.Role, currentUserId);
+        var addResult = organization.AddMember(request.UserId, request.Role, currentUserId, DateTimeOffset.UtcNow.UtcDateTime);
         if (addResult.IsFailure)
             return addResult;
 

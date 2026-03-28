@@ -1,5 +1,5 @@
 using BuildingBlocks.Cqrs;
-using BuildingBlocks.Result;
+using BuildingBlocks.Results;
 
 namespace Chat.Application.Commands.RemoveRoomMember;
 
