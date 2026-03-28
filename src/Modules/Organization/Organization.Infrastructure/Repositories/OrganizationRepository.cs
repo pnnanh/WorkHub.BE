@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Organization.Domain.Aggregates;
 using Organization.Domain.Repositories;
 using Organization.Infrastructure.EF;
@@ -6,14 +7,9 @@ using OrganizationAggregate = Organization.Domain.Aggregates.Organization;
 
 namespace Organization.Infrastructure.Repositories;
 
-public sealed class OrganizationRepository : IOrganizationRepository
+public sealed class OrganizationRepository : EfRepositoryBase<OrganizationAggregate, OrganizationDbContext>, IOrganizationRepository
 {
-    private readonly OrganizationDbContext _context;
-
-    public OrganizationRepository(OrganizationDbContext context)
-    {
-        _context = context;
-    }
+    public OrganizationRepository(OrganizationDbContext context) : base(context) { }
 
     public async Task<OrganizationAggregate?> GetByIdAsync(
         OrganizationId id, 
@@ -43,20 +39,15 @@ public sealed class OrganizationRepository : IOrganizationRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task AddAsync(
+    public Task AddAsync(
         OrganizationAggregate organization, 
         CancellationToken cancellationToken = default)
-    {
-        await _context.Organizations.AddAsync(organization, cancellationToken);
-    }
+        => AddEntityAsync(organization, cancellationToken);
 
     public Task UpdateAsync(
         OrganizationAggregate organization, 
         CancellationToken cancellationToken = default)
-    {
-        _context.Organizations.Update(organization);
-        return Task.CompletedTask;
-    }
+        => UpdateEntityAsync(organization);
 
     public async Task<bool> ExistsByNameAsync(
         string name, 

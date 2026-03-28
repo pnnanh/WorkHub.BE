@@ -40,17 +40,12 @@ public class UserPresenceController : ControllerBase
     [HttpPost("bulk")]
     public async Task<IActionResult> GetBulkPresence([FromBody] List<Guid> userIds)
     {
-        var result = new List<object>();
-
-        foreach (var userId in userIds)
+        var statuses = await _connectionTracker.GetOnlineStatusesAsync(userIds.Select(static id => id.ToString()));
+        var result = userIds.Select(userId => new
         {
-            var isOnline = await _connectionTracker.IsUserOnlineAsync(userId.ToString());
-            result.Add(new
-            {
-                UserId = userId,
-                IsOnline = isOnline
-            });
-        }
+            UserId = userId,
+            IsOnline = statuses.TryGetValue(userId.ToString(), out var isOnline) && isOnline
+        });
 
         return Ok(result);
     }

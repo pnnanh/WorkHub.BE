@@ -1,6 +1,5 @@
 using BuildingBlocks.Idempotency;
 using BuildingBlocks.IntegrationEvents;
-using MediatR;
 using Microsoft.Extensions.Logging;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
@@ -12,72 +11,50 @@ namespace Notifications.Application.Events;
 /// Handles FileUploadedDomainEvent and notifies user when upload completes
 /// OPTIONAL: Only enable if you want file upload confirmations
 /// </summary>
-public class FileUploadedNotificationHandler : INotificationHandler<FileUploadedIntegrationEvent>
+public class FileUploadedNotificationHandler : IdempotentDomainEventHandler<FileUploadedIntegrationEvent>
 {
     private readonly INotificationRepository _repository;
-    private readonly IIdempotencyStore _idempotency;
-    private readonly ILogger<FileUploadedNotificationHandler> _logger;
 
     public FileUploadedNotificationHandler(
         INotificationRepository repository,
         IIdempotencyStore idempotency,
         ILogger<FileUploadedNotificationHandler> logger)
+        : base(idempotency, logger)
     {
         _repository = repository;
-        _idempotency = idempotency;
-        _logger = logger;
     }
 
-    public async Task Handle(FileUploadedIntegrationEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(FileUploadedIntegrationEvent notification, CancellationToken cancellationToken)
     {
-        var messageId = notification.EventId;
-        var handlerType = nameof(FileUploadedNotificationHandler);
-
-        try
+        if (notification.Size <= 10 * 1024 * 1024)
         {
-            if (await _idempotency.HasProcessedAsync(messageId, handlerType, cancellationToken))
-            {
-                _logger.LogInformation("Duplicate FileUploaded event {MessageId}, skipping", messageId);
-                return;
-            }
+            Logger.LogInformation(
+                "Processed FileUploaded event for file {FileMetadataId} without notification",
+                notification.FileMetadataId);
+            return $"FileMetadataId: {notification.FileMetadataId}, NotificationSkipped: true";
+        }
 
-            // Only notify for large files (> 10MB) to avoid notification spam
-            if (notification.Size > 10 * 1024 * 1024)
-            {
-                var notificationResult = Notification.Create(
-                    userId: notification.UploadedBy,
-                    type: NotificationType.Success,
-                    title: "File Upload Complete",
-                    message: $"Your file '{notification.OriginalFileName}' has been uploaded successfully",
-                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
-                    data: null,
-                    relatedEntityType: "File",
-                    relatedEntityId: notification.FileMetadataId,
-                    expiresAt: DateTime.UtcNow.AddDays(7));
+        var notificationResult = Notification.Create(
+            userId: notification.UploadedBy,
+            type: NotificationType.Success,
+            title: "File Upload Complete",
+            message: $"Your file '{notification.OriginalFileName}' has been uploaded successfully",
+            utcNow: DateTimeOffset.UtcNow.UtcDateTime,
+            data: null,
+            relatedEntityType: "File",
+            relatedEntityId: notification.FileMetadataId,
+            expiresAt: DateTime.UtcNow.AddDays(7));
 
-                if (notificationResult.IsSuccess)
-                {
-                    await _repository.AddAsync(notificationResult.Value, cancellationToken);
-                }
-            }
-
-            await _idempotency.MarkAsProcessedAsync(
-                messageId,
-                handlerType,
-                $"FileMetadataId: {notification.FileMetadataId}",
-                cancellationToken);
-
-            _logger.LogInformation(
+        if (notificationResult.IsSuccess)
+        {
+            await _repository.AddAsync(notificationResult.Value, cancellationToken);
+            Logger.LogInformation(
                 "Processed FileUploaded event for file {FileMetadataId}",
                 notification.FileMetadataId);
+            return $"NotificationId: {notificationResult.Value.Id.Value}";
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex,
-                "Failed to process FileUploaded event, MessageId {MessageId}",
-                messageId);
 
-            await _idempotency.MarkAsFailedAsync(messageId, handlerType, ex.Message, cancellationToken);
-        }
+        Logger.LogWarning("Skipped file uploaded notification for file {FileMetadataId}", notification.FileMetadataId);
+        return $"FileMetadataId: {notification.FileMetadataId}, NotificationSkipped: true";
     }
 }

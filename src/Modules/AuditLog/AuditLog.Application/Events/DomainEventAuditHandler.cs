@@ -2,7 +2,7 @@ using AuditLog.Domain.Aggregates;
 using AuditLog.Domain.Repositories;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Idempotency;
-using MediatR;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.Extensions.Logging;
 using SharedKernel.Domain.Enums;
 using System.Reflection;
@@ -18,102 +18,65 @@ namespace AuditLog.Application.Events;
 /// In production, you would register specific handlers for each event type
 /// or use a pipeline behavior to intercept all INotification<T>
 /// </summary>
-public class GenericDomainEventAuditHandler<TEvent> : INotificationHandler<TEvent>
+public class GenericDomainEventAuditHandler<TEvent> : IdempotentDomainEventHandler<TEvent>
     where TEvent : IDomainEvent
 {
     private readonly IAuditLogRepository _repository;
-    private readonly IIdempotencyStore _idempotency;
-    private readonly ILogger<GenericDomainEventAuditHandler<TEvent>> _logger;
 
     public GenericDomainEventAuditHandler(
         IAuditLogRepository repository,
         IIdempotencyStore idempotency,
         ILogger<GenericDomainEventAuditHandler<TEvent>> logger)
+        : base(idempotency, logger)
     {
         _repository = repository;
-        _idempotency = idempotency;
-        _logger = logger;
     }
 
-    public async Task Handle(TEvent notification, CancellationToken cancellationToken)
+    protected override string GetHandlerKey(TEvent notification) => $"GenericAudit_{typeof(TEvent).Name}";
+
+    protected override async Task<string> HandleCoreAsync(TEvent notification, CancellationToken cancellationToken)
     {
-        // Extract MessageId from event's EventId
-        // In PLAN A completion, this should come from OutboxMessage context
-        var messageId = notification.EventId;
         var eventTypeName = typeof(TEvent).Name;
 
-        try
+        var (entityType, entityId, userId, userEmail) = ExtractEventMetadata(notification);
+
+        var eventData = JsonSerializer.Serialize(notification, new JsonSerializerOptions
         {
-            // ? STEP 1: Idempotency check (CRITICAL!)
-            if (await _idempotency.HasProcessedAsync(
-                messageId, 
-                $"GenericAudit_{eventTypeName}", 
-                cancellationToken))
-            {
-                _logger.LogInformation(
-                    "Duplicate {EventType} event, MessageId {MessageId} - skipping audit",
-                    eventTypeName, messageId);
-                return;
-            }
+            WriteIndented = false,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
 
-            // ? STEP 2: Extract event metadata
-            var (entityType, entityId, userId, userEmail) = ExtractEventMetadata(notification);
+        var auditLogResult = AuditLogEntry.Create(
+            userId: userId,
+            userEmail: userEmail,
+            action: DetermineAction(eventTypeName),
+            entityType: entityType,
+            entityId: entityId,
+            utcNow: DateTimeOffset.UtcNow.UtcDateTime,
+            oldValues: null,
+            newValues: eventData,
+            ipAddress: null,
+            userAgent: null,
+            additionalData: $"EventType: {eventTypeName}, EventId: {notification.EventId}, OccurredOn: {notification.OccurredOn}");
 
-            // ? STEP 3: Create audit log entry
-            var eventData = JsonSerializer.Serialize(notification, new JsonSerializerOptions
-            {
-                WriteIndented = false,
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-            });
-
-            var auditLogResult = AuditLogEntry.Create(
-                userId: userId,
-                userEmail: userEmail,
-                action: DetermineAction(eventTypeName),
-                entityType: entityType,
-                entityId: entityId,
-                utcNow: DateTimeOffset.UtcNow.UtcDateTime,
-                oldValues: null,
-                newValues: eventData,
-                ipAddress: null,
-                userAgent: null,
-                additionalData: $"EventType: {eventTypeName}, EventId: {notification.EventId}, OccurredOn: {notification.OccurredOn}");
-
-            if (auditLogResult.IsFailure)
-            {
-                _logger.LogWarning(
-                    "Failed to create audit log entry for {EventType}: {Error}",
-                    eventTypeName, auditLogResult.Error);
-                return;
-            }
-
-            // ? STEP 4: Save to repository
-            await _repository.AddAsync(auditLogResult.Value, cancellationToken);
-
-            // ? STEP 5: Mark as processed (prevents duplicates)
-            await _idempotency.MarkAsProcessedAsync(
-                messageId,
-                $"GenericAudit_{eventTypeName}",
-                $"AuditLogId: {auditLogResult.Value.Id.Value}",
-                cancellationToken);
-
-            _logger.LogInformation(
-                "Audited {EventType} for {EntityType} {EntityId} with MessageId {MessageId}",
-                eventTypeName, entityType, entityId, messageId);
-        }
-        catch (Exception ex)
+        if (auditLogResult.IsFailure)
         {
-            // ? STEP 6: Log error but don't throw (OutboxProcessor will retry)
-            _logger.LogError(ex,
-                "Failed to audit {EventType}, MessageId {MessageId}",
-                eventTypeName, messageId);
-
-            await _idempotency.MarkAsFailedAsync(
-                messageId,
-                $"GenericAudit_{eventTypeName}",
-                ex.Message,
-                cancellationToken);
+            Logger.LogWarning(
+                "Failed to create audit log entry for {EventType}: {Error}",
+                eventTypeName,
+                auditLogResult.Error);
+            return $"EventType: {eventTypeName}, AuditSkipped: true";
         }
+
+        await _repository.AddAsync(auditLogResult.Value, cancellationToken);
+
+        Logger.LogInformation(
+            "Audited {EventType} for {EntityType} {EntityId}",
+            eventTypeName,
+            entityType,
+            entityId);
+
+        return $"AuditLogId: {auditLogResult.Value.Id.Value}";
     }
 
     /// <summary>

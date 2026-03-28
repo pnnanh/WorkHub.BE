@@ -156,12 +156,8 @@ public sealed class TasksReadStore : ITasksReadStore
             dbQuery = dbQuery.Where(t => t.Title.Value.Contains(query.SearchTerm) ||
                                     (t.Description != null && t.Description.Contains(query.SearchTerm)));
 
-        var totalCount = await dbQuery.CountAsync(cancellationToken);
-
-        var tasks = await dbQuery
+        var projectedQuery = dbQuery
             .OrderByDescending(t => t.CreatedAt)
-            .Skip((query.PageNumber - 1) * query.PageSize)
-            .Take(query.PageSize)
             .Select(t => new TaskSearchResultDto(
                 t.Id.Value,
                 t.Title.Value,
@@ -174,14 +170,18 @@ public sealed class TasksReadStore : ITasksReadStore
                 null, // TeamName - would need join with Teams
                 t.DueDate,
                 t.CreatedAt
-            ))
-            .ToListAsync(cancellationToken);
+            ));
+
+        var pagedTasks = await projectedQuery.ToPagedListAsync(
+            query.PageNumber,
+            query.PageSize,
+            cancellationToken);
 
         return new SearchTasksResponse(
-            tasks,
-            totalCount,
-            query.PageNumber,
-            query.PageSize
+            pagedTasks.Items,
+            pagedTasks.TotalCount,
+            pagedTasks.PageNumber,
+            pagedTasks.PageSize
         );
     }
 

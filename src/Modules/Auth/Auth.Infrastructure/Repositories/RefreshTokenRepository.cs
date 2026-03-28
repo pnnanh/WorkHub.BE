@@ -1,18 +1,14 @@
 using Auth.Domain.Aggregates;
 using Auth.Domain.Repositories;
 using Auth.Infrastructure.EF;
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Auth.Infrastructure.Repositories;
 
-public sealed class RefreshTokenRepository : IRefreshTokenRepository
+public sealed class RefreshTokenRepository : EfRepositoryBase<RefreshToken, AuthDbContext>, IRefreshTokenRepository
 {
-    private readonly AuthDbContext _context;
-
-    public RefreshTokenRepository(AuthDbContext context)
-    {
-        _context = context;
-    }
+    public RefreshTokenRepository(AuthDbContext context) : base(context) { }
 
     public async Task<RefreshToken?> GetByTokenAsync(string token, CancellationToken cancellationToken = default)
     {
@@ -33,16 +29,11 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task AddAsync(RefreshToken refreshToken, CancellationToken cancellationToken = default)
-    {
-        await _context.RefreshTokens.AddAsync(refreshToken, cancellationToken);
-    }
+    public Task AddAsync(RefreshToken refreshToken, CancellationToken cancellationToken = default)
+        => AddEntityAsync(refreshToken, cancellationToken);
 
     public Task UpdateAsync(RefreshToken refreshToken, CancellationToken cancellationToken = default)
-    {
-        _context.RefreshTokens.Update(refreshToken);
-        return Task.CompletedTask;
-    }
+        => UpdateEntityAsync(refreshToken);
 
     public async Task RevokeAllByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
     {

@@ -39,14 +39,8 @@ public sealed class UsersReadStore : IUsersReadStore
             query = query.Where(u => u.Status.ToString() == statusFilter);
         }
 
-        // Get total count
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        // Apply pagination
-        var users = await query
+        var projected = query
             .OrderByDescending(u => u.CreatedAt)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
             .Select(u => new UserListItemDto(
                 u.Id.Value,
                 u.Email.Value,
@@ -54,13 +48,9 @@ public sealed class UsersReadStore : IUsersReadStore
                 u.LastName,
                 u.Status.ToString(),
                 u.CreatedAt))
-            .ToListAsync(cancellationToken);
+            .AsQueryable();
 
-        return new PagedList<UserListItemDto>(
-            users,
-            pageNumber,
-            pageSize,
-            totalCount);
+        return await projected.ToPagedListAsync(pageNumber, pageSize, cancellationToken);
     }
 
     public async Task<Dictionary<Guid, string>> GetUserNamesByIdsAsync(

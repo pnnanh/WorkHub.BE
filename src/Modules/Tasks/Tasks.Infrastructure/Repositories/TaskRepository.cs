@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
 using Tasks.Infrastructure.EF;
@@ -6,14 +7,9 @@ using TaskAggregate = Tasks.Domain.Aggregates.Task;
 
 namespace Tasks.Infrastructure.Repositories;
 
-public sealed class TaskRepository : ITaskRepository
+public sealed class TaskRepository : EfRepositoryBase<TaskAggregate, TasksDbContext>, ITaskRepository
 {
-    private readonly TasksDbContext _context;
-
-    public TaskRepository(TasksDbContext context)
-    {
-        _context = context;
-    }
+    public TaskRepository(TasksDbContext context) : base(context) { }
 
     public async System.Threading.Tasks.Task<TaskAggregate?> GetByIdAsync(
         TaskId id,
@@ -52,20 +48,15 @@ public sealed class TaskRepository : ITaskRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async System.Threading.Tasks.Task AddAsync(
+    public System.Threading.Tasks.Task AddAsync(
         TaskAggregate task,
         CancellationToken cancellationToken = default)
-    {
-        await _context.Tasks.AddAsync(task, cancellationToken);
-    }
+        => AddEntityAsync(task, cancellationToken);
 
     public System.Threading.Tasks.Task UpdateAsync(
         TaskAggregate task,
         CancellationToken cancellationToken = default)
-    {
-        _context.Tasks.Update(task);
-        return System.Threading.Tasks.Task.CompletedTask;
-    }
+        => UpdateEntityAsync(task);
 
     public async System.Threading.Tasks.Task<bool> ExistsByTitleAsync(
         Guid organizationId,

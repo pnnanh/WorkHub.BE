@@ -1,6 +1,7 @@
 using Meetings.Application.Queries.GetUpcomingMeetings;
 using Meetings.Application.Queries.SearchMeetings;
 using Meetings.Application.ReadStores;
+using BuildingBlocks.Pagination;
 using Meetings.Infrastructure.EF;
 using Microsoft.EntityFrameworkCore;
 using MeetingStatusEnum = SharedKernel.Domain.Enums.MeetingStatus;
@@ -38,12 +39,8 @@ public sealed class MeetingReadStore : IMeetingReadStore
             dbQuery = dbQuery.Where(m => m.Title.Value.Contains(query.SearchTerm) ||
                                     (m.Description != null && m.Description.Contains(query.SearchTerm)));
 
-        var totalCount = await dbQuery.CountAsync(cancellationToken);
-
-        var meetings = await dbQuery
+        var projectedQuery = dbQuery
             .OrderBy(m => m.StartTime)
-            .Skip((query.PageNumber - 1) * query.PageSize)
-            .Take(query.PageSize)
             .Select(m => new MeetingSearchResultDto(
                 m.Id.Value,
                 m.Title.Value,
@@ -54,14 +51,18 @@ public sealed class MeetingReadStore : IMeetingReadStore
                 query.OrganizationId, // Pass through from query since entity doesn't have it
                 m.Attendees.Count,
                 m.CreatedAt
-            ))
-            .ToListAsync(cancellationToken);
+            ));
+
+        var pagedMeetings = await projectedQuery.ToPagedListAsync(
+            query.PageNumber,
+            query.PageSize,
+            cancellationToken);
 
         return new SearchMeetingsResponse(
-            meetings,
-            totalCount,
-            query.PageNumber,
-            query.PageSize
+            pagedMeetings.Items,
+            pagedMeetings.TotalCount,
+            pagedMeetings.PageNumber,
+            pagedMeetings.PageSize
         );
     }
 

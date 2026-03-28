@@ -1,18 +1,14 @@
 using FileStorage.Domain.Aggregates;
 using FileStorage.Domain.Repositories;
 using FileStorage.Infrastructure.EF;
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace FileStorage.Infrastructure.Repositories;
 
-public sealed class FileMetadataRepository : IFileMetadataRepository
+public sealed class FileMetadataRepository : EfRepositoryBase<FileMetadata, FileStorageDbContext>, IFileMetadataRepository
 {
-    private readonly FileStorageDbContext _context;
-
-    public FileMetadataRepository(FileStorageDbContext context)
-    {
-        _context = context;
-    }
+    public FileMetadataRepository(FileStorageDbContext context) : base(context) { }
 
     public async System.Threading.Tasks.Task<FileMetadata?> GetByIdAsync(
         FileMetadataId id,
@@ -47,20 +43,15 @@ public sealed class FileMetadataRepository : IFileMetadataRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async System.Threading.Tasks.Task AddAsync(
+    public System.Threading.Tasks.Task AddAsync(
         FileMetadata fileMetadata,
         CancellationToken cancellationToken = default)
-    {
-        await _context.FileMetadata.AddAsync(fileMetadata, cancellationToken);
-    }
+        => AddEntityAsync(fileMetadata, cancellationToken);
 
     public System.Threading.Tasks.Task UpdateAsync(
         FileMetadata fileMetadata,
         CancellationToken cancellationToken = default)
-    {
-        _context.FileMetadata.Update(fileMetadata);
-        return System.Threading.Tasks.Task.CompletedTask;
-    }
+        => UpdateEntityAsync(fileMetadata);
 
     public System.Threading.Tasks.Task DeleteAsync(
             FileMetadata fileMetadata,

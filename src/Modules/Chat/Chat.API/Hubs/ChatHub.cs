@@ -5,12 +5,16 @@ using Microsoft.Extensions.Logging;
 using SharedKernel.Interfaces;
 using System.Security.Claims;
 using Chat.Application.Commands.SendMessage;
+using System.Collections.Concurrent;
 
 namespace Chat.API.Hubs;
 
 [Authorize]
 public sealed class ChatHub : Hub
 {
+    private static readonly TimeSpan TypingDebounceInterval = TimeSpan.FromSeconds(3);
+    private static readonly ConcurrentDictionary<string, DateTime> LastTypingSignals = new(StringComparer.Ordinal);
+
     private readonly IConnectionTracker _connectionTracker;
     private readonly IMediator _mediator;
     private readonly ILogger<ChatHub> _logger;
@@ -36,13 +40,17 @@ public sealed class ChatHub : Hub
                     userId,
                     Context.ConnectionId);
 
-                // Broadcast user online to all clients
-                await Clients.All.SendAsync("UserOnline", new
+                // Broadcast online state only when this is the user's first active connection.
+                var connections = await _connectionTracker.GetConnectionsAsync(userId);
+                if (connections.Count == 1)
                 {
-                    UserId = userId,
-                    ConnectionId = Context.ConnectionId,
-                    Timestamp = DateTime.UtcNow
-                });
+                    await Clients.Others.SendAsync("UserOnline", new
+                    {
+                        UserId = userId,
+                        ConnectionId = Context.ConnectionId,
+                        Timestamp = DateTime.UtcNow
+                    });
+                }
 
                 _logger.LogInformation(
                     "User {UserId} connected with connection {ConnectionId}",
@@ -75,7 +83,7 @@ public sealed class ChatHub : Hub
                 if (!isOnline)
                 {
                     // Broadcast user offline
-                    await Clients.All.SendAsync("UserOffline", new
+                    await Clients.Others.SendAsync("UserOffline", new
                     {
                         UserId = userId,
                         Timestamp = DateTime.UtcNow,
@@ -207,6 +215,21 @@ public sealed class ChatHub : Hub
     {
         try
         {
+            var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return;
+            }
+
+            var throttleKey = $"{roomId}:{userId}";
+            var now = DateTime.UtcNow;
+            if (LastTypingSignals.TryGetValue(throttleKey, out var lastSignalAt)
+                && now - lastSignalAt < TypingDebounceInterval)
+            {
+                return;
+            }
+
+            LastTypingSignals[throttleKey] = now;
             var userName = Context.User?.Identity?.Name ?? "Unknown";
             
             await Clients.OthersInGroup(roomId).SendAsync("UserTyping", new

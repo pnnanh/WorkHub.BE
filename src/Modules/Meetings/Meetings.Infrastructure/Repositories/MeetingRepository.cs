@@ -1,19 +1,15 @@
 using Meetings.Domain.Aggregates;
 using Meetings.Domain.Repositories;
 using Meetings.Infrastructure.EF;
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using MeetingAggregate = Meetings.Domain.Aggregates.Meeting;
 
 namespace Meetings.Infrastructure.Repositories;
 
-public sealed class MeetingRepository : IMeetingRepository
+public sealed class MeetingRepository : EfRepositoryBase<MeetingAggregate, MeetingsDbContext>, IMeetingRepository
 {
-    private readonly MeetingsDbContext _context;
-
-    public MeetingRepository(MeetingsDbContext context)
-    {
-        _context = context;
-    }
+    public MeetingRepository(MeetingsDbContext context) : base(context) { }
 
     public async System.Threading.Tasks.Task<MeetingAggregate?> GetByIdAsync(
         MeetingId id,
@@ -60,18 +56,13 @@ public sealed class MeetingRepository : IMeetingRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async System.Threading.Tasks.Task AddAsync(
+    public System.Threading.Tasks.Task AddAsync(
         MeetingAggregate meeting,
         CancellationToken cancellationToken = default)
-    {
-        await _context.Meetings.AddAsync(meeting, cancellationToken);
-    }
+        => AddEntityAsync(meeting, cancellationToken);
 
     public System.Threading.Tasks.Task UpdateAsync(
         MeetingAggregate meeting,
         CancellationToken cancellationToken = default)
-    {
-        _context.Meetings.Update(meeting);
-        return System.Threading.Tasks.Task.CompletedTask;
-    }
+        => UpdateEntityAsync(meeting);
 }
