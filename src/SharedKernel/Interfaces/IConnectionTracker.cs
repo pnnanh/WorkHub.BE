@@ -11,6 +11,7 @@ public interface IConnectionTracker
     Task RemoveConnectionAsync(string userId, string connectionId, CancellationToken ct = default);
     Task<List<string>> GetConnectionsAsync(string userId, CancellationToken ct = default);
     Task<bool> IsUserOnlineAsync(string userId, CancellationToken ct = default);
+    Task<Dictionary<string, bool>> GetOnlineStatusesAsync(IEnumerable<string> userIds, CancellationToken ct = default);
     Task<Dictionary<string, int>> GetOnlineUsersCountAsync(CancellationToken ct = default);
     Task<List<string>> GetAllOnlineUserIdsAsync(CancellationToken ct = default);
 }

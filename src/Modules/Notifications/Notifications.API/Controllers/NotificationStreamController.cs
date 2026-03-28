@@ -49,10 +49,12 @@ public class NotificationStreamController : ControllerBase
             return;
         }
 
-        var channel = Channel.CreateUnbounded<NotificationData>(new UnboundedChannelOptions
+        // Bound per-connection queue to avoid unbounded memory growth for slow clients.
+        var channel = Channel.CreateBounded<NotificationData>(new BoundedChannelOptions(100)
         {
             SingleReader = true,
-            SingleWriter = false
+            SingleWriter = false,
+            FullMode = BoundedChannelFullMode.DropOldest
         });
 
         try
@@ -70,15 +72,15 @@ public class NotificationStreamController : ControllerBase
             }, ct);
 
             // Subscribe to notifications
-            var subscribeTask = _pushService.SubscribeAsync(
+            _ = _pushService.SubscribeAsync(
                 userId,
                 channel.Writer,
                 ct);
 
             // Send heartbeat every 30 seconds to keep connection alive
-            var heartbeatTimer = new PeriodicTimer(TimeSpan.FromSeconds(30));
-            var heartbeatTask = Task.Run(async () =>
+            _ = Task.Run(async () =>
             {
+                using var heartbeatTimer = new PeriodicTimer(TimeSpan.FromSeconds(30));
                 while (await heartbeatTimer.WaitForNextTickAsync(ct))
                 {
                     try

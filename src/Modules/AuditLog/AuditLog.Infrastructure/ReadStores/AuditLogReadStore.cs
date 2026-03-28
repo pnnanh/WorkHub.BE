@@ -1,5 +1,6 @@
 using AuditLog.Application.DTOs;
 using AuditLog.Application.ReadStores;
+using BuildingBlocks.Pagination;
 using AuditLog.Infrastructure.EF;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Domain.Enums;
@@ -48,8 +49,7 @@ public sealed class AuditLogReadStore : IAuditLogReadStore
 
         return await query
             .OrderByDescending(a => a.Timestamp)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .ApplyPaging(pageNumber, pageSize)
             .Select(a => new AuditLogDto(
                 a.Id.Value,
                 a.UserId,
@@ -76,8 +76,7 @@ public sealed class AuditLogReadStore : IAuditLogReadStore
         return await _context.AuditLogs
             .Where(a => a.EntityType == entityType && a.EntityId == entityId)
             .OrderByDescending(a => a.Timestamp)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .ApplyPaging(pageNumber, pageSize)
             .Select(a => new AuditLogDto(
                 a.Id.Value,
                 a.UserId,
@@ -113,8 +112,7 @@ public sealed class AuditLogReadStore : IAuditLogReadStore
 
         return await query
             .OrderByDescending(a => a.Timestamp)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .ApplyPaging(pageNumber, pageSize)
             .Select(a => new AuditLogDto(
                 a.Id.Value,
                 a.UserId,

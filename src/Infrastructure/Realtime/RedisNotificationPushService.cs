@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using System.Text.Json;
+using System.Collections.Concurrent;
 using StackExchange.Redis;
 using Microsoft.Extensions.Logging;
 
@@ -35,9 +36,11 @@ public sealed class RedisNotificationPushService : INotificationPushService
     private readonly IConnectionMultiplexer _redis;
     private readonly ILogger<RedisNotificationPushService> _logger;
 
-    // Local subscribers (this server instance only)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, List<ChannelWriter<NotificationData>>>
-        _localSubscriptions = new();
+    // Local subscribers (this server instance only): user -> writerId -> writer.
+    private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<string, ChannelWriter<NotificationData>>> _localSubscriptions = new();
+
+    // Tracks which users have active Redis subscriptions on this server instance.
+    private readonly ConcurrentDictionary<Guid, byte> _redisSubscribedUsers = new();
 
     public RedisNotificationPushService(
         IConnectionMultiplexer redis,
@@ -52,45 +55,71 @@ public sealed class RedisNotificationPushService : INotificationPushService
         ChannelWriter<NotificationData> writer,
         CancellationToken ct = default)
     {
+        var writerId = Guid.NewGuid().ToString("N");
+
         try
         {
-            // Add to local subscriptions
-            _localSubscriptions.AddOrUpdate(
+            var writers = _localSubscriptions.GetOrAdd(
                 userId,
-                _ => new List<ChannelWriter<NotificationData>> { writer },
-                (_, list) =>
-                {
-                    list.Add(writer);
-                    return list;
-                });
+                _ => new ConcurrentDictionary<string, ChannelWriter<NotificationData>>());
 
-            // Subscribe to Redis Pub/Sub for this user
-            var subscriber = _redis.GetSubscriber();
-            var channel = GetNotificationChannel(userId);
+            writers[writerId] = writer;
 
-            await subscriber.SubscribeAsync(
-                RedisChannel.Literal(channel),
-                async (redisChannel, message) =>
-                {
-                    try
+            if (_redisSubscribedUsers.TryAdd(userId, 1))
+            {
+                var subscriber = _redis.GetSubscriber();
+                var channel = GetNotificationChannel(userId);
+
+                await subscriber.SubscribeAsync(
+                    RedisChannel.Literal(channel),
+                    async (redisChannel, message) =>
                     {
-                        var notification = JsonSerializer.Deserialize<NotificationData>(message.ToString());
-                        if (notification != null)
+                        try
                         {
-                            await writer.WriteAsync(notification, ct);
-                            
+                            var notification = JsonSerializer.Deserialize<NotificationData>(message.ToString());
+                            if (notification == null)
+                            {
+                                return;
+                            }
+
+                            if (!_localSubscriptions.TryGetValue(userId, out var currentWriters))
+                            {
+                                return;
+                            }
+
+                            foreach (var entry in currentWriters.ToArray())
+                            {
+                                try
+                                {
+                                    if (!entry.Value.TryWrite(notification))
+                                    {
+                                        await entry.Value.WriteAsync(notification, CancellationToken.None);
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    _logger.LogWarning(ex,
+                                        "Failed to deliver Redis notification to local writer {WriterId} for user {UserId}",
+                                        entry.Key,
+                                        userId);
+
+                                    currentWriters.TryRemove(entry.Key, out _);
+                                }
+                            }
+
                             _logger.LogDebug(
                                 "Pushed notification {NotificationId} to user {UserId} via Redis",
-                                notification.Id, userId);
+                                notification.Id,
+                                userId);
                         }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex,
-                            "Error processing Redis notification for user {UserId}",
-                            userId);
-                    }
-                });
+                        catch (Exception ex)
+                        {
+                            _logger.LogError(ex,
+                                "Error processing Redis notification for user {UserId}",
+                                userId);
+                        }
+                    });
+            }
 
             _logger.LogInformation(
                 "User {UserId} subscribed to notifications (Redis Pub/Sub)",
@@ -99,7 +128,7 @@ public sealed class RedisNotificationPushService : INotificationPushService
             // Cleanup on cancellation
             ct.Register(() =>
             {
-                CleanupSubscription(userId, writer);
+                CleanupSubscription(userId, writerId);
             });
         }
         catch (Exception ex)
@@ -107,6 +136,12 @@ public sealed class RedisNotificationPushService : INotificationPushService
             _logger.LogError(ex,
                 "Failed to subscribe user {UserId} to notifications",
                 userId);
+
+            if (_localSubscriptions.TryGetValue(userId, out var writers))
+            {
+                writers.TryRemove(writerId, out _);
+            }
+
             throw;
         }
     }
@@ -118,41 +153,12 @@ public sealed class RedisNotificationPushService : INotificationPushService
     {
         try
         {
-            // 1. Publish to Redis (for other server instances)
-            var subscriber = _redis.GetSubscriber();
-            var channel = GetNotificationChannel(userId);
             var message = JsonSerializer.Serialize(notification);
-
-            await subscriber.PublishAsync(RedisChannel.Literal(channel), message);
+            await PublishToUserChannelAsync(userId, message);
 
             _logger.LogInformation(
                 "Published notification {NotificationId} to Redis for user {UserId}",
                 notification.Id, userId);
-
-            // 2. Push to local subscribers (this server)
-            if (_localSubscriptions.TryGetValue(userId, out var writers))
-            {
-                foreach (var writer in writers.ToList()) // ToList to avoid modification during iteration
-                {
-                    try
-                    {
-                        await writer.WriteAsync(notification, ct);
-                        
-                        _logger.LogDebug(
-                            "Pushed notification {NotificationId} to local subscriber for user {UserId}",
-                            notification.Id, userId);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex,
-                            "Failed to write to local channel for user {UserId}, removing writer",
-                            userId);
-
-                        // Remove failed writer
-                        writers.Remove(writer);
-                    }
-                }
-            }
         }
         catch (Exception ex)
         {
@@ -168,27 +174,48 @@ public sealed class RedisNotificationPushService : INotificationPushService
         NotificationData notification,
         CancellationToken ct = default)
     {
-        var tasks = userIds.Select(userId =>
-            PushToUserAsync(userId, notification, ct));
+        var message = JsonSerializer.Serialize(notification);
+        var userIdList = userIds as IList<Guid> ?? userIds.ToList();
 
+        if (userIdList.Count == 0)
+        {
+            return;
+        }
+
+        var db = _redis.GetDatabase();
+        var batch = db.CreateBatch();
+        var tasks = new List<Task<RedisResult>>(userIdList.Count);
+
+        foreach (var userId in userIdList)
+        {
+            tasks.Add(batch.ExecuteAsync("PUBLISH", GetNotificationChannel(userId), message));
+        }
+
+        batch.Execute();
         await Task.WhenAll(tasks);
 
         _logger.LogInformation(
             "Pushed notification {NotificationId} to {UserCount} users",
-            notification.Id, userIds.Count());
+            notification.Id, userIdList.Count);
     }
 
-    private void CleanupSubscription(Guid userId, ChannelWriter<NotificationData> writer)
+    private void CleanupSubscription(Guid userId, string writerId)
     {
         try
         {
             if (_localSubscriptions.TryGetValue(userId, out var writers))
             {
-                writers.Remove(writer);
+                writers.TryRemove(writerId, out _);
 
                 if (writers.Count == 0)
                 {
                     _localSubscriptions.TryRemove(userId, out _);
+
+                    if (_redisSubscribedUsers.TryRemove(userId, out _))
+                    {
+                        var subscriber = _redis.GetSubscriber();
+                        _ = subscriber.UnsubscribeAsync(RedisChannel.Literal(GetNotificationChannel(userId)));
+                    }
                     
                     _logger.LogInformation(
                         "User {UserId} unsubscribed from notifications (no more connections)",
@@ -202,6 +229,13 @@ public sealed class RedisNotificationPushService : INotificationPushService
                 "Error cleaning up subscription for user {UserId}",
                 userId);
         }
+    }
+
+    private async Task PublishToUserChannelAsync(Guid userId, string serializedNotification)
+    {
+        var subscriber = _redis.GetSubscriber();
+        var channel = GetNotificationChannel(userId);
+        await subscriber.PublishAsync(RedisChannel.Literal(channel), serializedNotification);
     }
 
     private static string GetNotificationChannel(Guid userId)

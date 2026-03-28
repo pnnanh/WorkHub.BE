@@ -1,4 +1,5 @@
 using FluentValidation;
+using SharedKernel.Validation;
 
 namespace Chat.Application.Commands.SendMessage;
 
@@ -7,7 +8,7 @@ public sealed class SendMessageCommandValidator : AbstractValidator<SendMessageC
     public SendMessageCommandValidator()
     {
         RuleFor(x => x.RoomId)
-            .NotEmpty().WithMessage("Room ID is required");
+            .RuleForGuidId("Room ID");
 
         RuleFor(x => x.Content)
             .NotEmpty().WithMessage("Message content is required")

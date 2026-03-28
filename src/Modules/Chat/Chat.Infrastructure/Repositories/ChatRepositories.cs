@@ -1,20 +1,16 @@
 using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
 using Chat.Infrastructure.EF;
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using ChatRoomAggregate = Chat.Domain.Aggregates.ChatRoom;
 using MessageAggregate = Chat.Domain.Aggregates.Message;
 
 namespace Chat.Infrastructure.Repositories;
 
-public sealed class ChatRoomRepository : IChatRoomRepository
+public sealed class ChatRoomRepository : EfRepositoryBase<ChatRoomAggregate, ChatDbContext>, IChatRoomRepository
 {
-    private readonly ChatDbContext _context;
-
-    public ChatRoomRepository(ChatDbContext context)
-    {
-        _context = context;
-    }
+    public ChatRoomRepository(ChatDbContext context) : base(context) { }
 
     public async System.Threading.Tasks.Task<ChatRoomAggregate?> GetByIdAsync(
         ChatRoomId id,
@@ -52,30 +48,20 @@ public sealed class ChatRoomRepository : IChatRoomRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async System.Threading.Tasks.Task AddAsync(
+    public System.Threading.Tasks.Task AddAsync(
         ChatRoomAggregate chatRoom,
         CancellationToken cancellationToken = default)
-    {
-        await _context.ChatRooms.AddAsync(chatRoom, cancellationToken);
-    }
+        => AddEntityAsync(chatRoom, cancellationToken);
 
     public System.Threading.Tasks.Task UpdateAsync(
         ChatRoomAggregate chatRoom,
         CancellationToken cancellationToken = default)
-    {
-        _context.ChatRooms.Update(chatRoom);
-        return System.Threading.Tasks.Task.CompletedTask;
-    }
+        => UpdateEntityAsync(chatRoom);
 }
 
-public sealed class MessageRepository : IMessageRepository
+public sealed class MessageRepository : EfRepositoryBase<MessageAggregate, ChatDbContext>, IMessageRepository
 {
-    private readonly ChatDbContext _context;
-
-    public MessageRepository(ChatDbContext context)
-    {
-        _context = context;
-    }
+    public MessageRepository(ChatDbContext context) : base(context) { }
 
     public async System.Threading.Tasks.Task<MessageAggregate?> GetByIdAsync(
         MessageId id,
@@ -150,18 +136,13 @@ public sealed class MessageRepository : IMessageRepository
                     return (messages, totalCount);
                 }
 
-                public async System.Threading.Tasks.Task AddAsync(
+                public System.Threading.Tasks.Task AddAsync(
                     MessageAggregate message,
                     CancellationToken cancellationToken = default)
-                {
-                    await _context.Messages.AddAsync(message, cancellationToken);
-                }
+                    => AddEntityAsync(message, cancellationToken);
 
                 public System.Threading.Tasks.Task UpdateAsync(
                     MessageAggregate message,
                     CancellationToken cancellationToken = default)
-                {
-                    _context.Messages.Update(message);
-                    return System.Threading.Tasks.Task.CompletedTask;
-                }
+                    => UpdateEntityAsync(message);
             }

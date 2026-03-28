@@ -1,19 +1,16 @@
 using AuditLog.Domain.Aggregates;
 using AuditLog.Domain.Repositories;
 using AuditLog.Infrastructure.EF;
+using BuildingBlocks.Pagination;
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Domain.Enums;
 
 namespace AuditLog.Infrastructure.Repositories;
 
-public sealed class AuditLogRepository : IAuditLogRepository
+public sealed class AuditLogRepository : EfRepositoryBase<AuditLogEntry, AuditLogDbContext>, IAuditLogRepository
 {
-    private readonly AuditLogDbContext _context;
-
-    public AuditLogRepository(AuditLogDbContext context)
-    {
-        _context = context;
-    }
+    public AuditLogRepository(AuditLogDbContext context) : base(context) { }
 
     public async System.Threading.Tasks.Task<AuditLogEntry?> GetByIdAsync(
         AuditLogId id,
@@ -33,8 +30,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
         return await _context.AuditLogs
             .Where(a => a.EntityType == entityType && a.EntityId == entityId)
             .OrderByDescending(a => a.Timestamp)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .ApplyPaging(pageNumber, pageSize)
             .ToListAsync(cancellationToken);
     }
 
@@ -57,8 +53,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         return await query
             .OrderByDescending(a => a.Timestamp)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .ApplyPaging(pageNumber, pageSize)
             .ToListAsync(cancellationToken);
     }
 
@@ -95,17 +90,14 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         return await query
             .OrderByDescending(a => a.Timestamp)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .ApplyPaging(pageNumber, pageSize)
             .ToListAsync(cancellationToken);
     }
 
-    public async System.Threading.Tasks.Task AddAsync(
+    public System.Threading.Tasks.Task AddAsync(
         AuditLogEntry auditLog,
         CancellationToken cancellationToken = default)
-    {
-        await _context.AuditLogs.AddAsync(auditLog, cancellationToken);
-    }
+        => AddEntityAsync(auditLog, cancellationToken);
 
     public async System.Threading.Tasks.Task<int> CountAsync(
         string? entityType = null,

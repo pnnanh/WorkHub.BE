@@ -1,4 +1,5 @@
 using FluentValidation;
+using SharedKernel.Validation;
 
 namespace Meetings.Application.Commands.AddMinutes;
 
@@ -7,7 +8,7 @@ public sealed class AddMinutesCommandValidator : AbstractValidator<AddMinutesCom
     public AddMinutesCommandValidator()
     {
         RuleFor(x => x.MeetingId)
-            .NotEmpty().WithMessage("Meeting ID is required");
+            .RuleForGuidId("Meeting ID");
 
         RuleFor(x => x.Content)
             .NotEmpty().WithMessage("Minutes content is required")

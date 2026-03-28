@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using Notifications.Infrastructure.EF;
@@ -6,14 +7,9 @@ using NotificationAggregate = Notifications.Domain.Aggregates.Notification;
 
 namespace Notifications.Infrastructure.Repositories;
 
-public sealed class NotificationRepository : INotificationRepository
+public sealed class NotificationRepository : EfRepositoryBase<NotificationAggregate, NotificationsDbContext>, INotificationRepository
 {
-    private readonly NotificationsDbContext _context;
-
-    public NotificationRepository(NotificationsDbContext context)
-    {
-        _context = context;
-    }
+    public NotificationRepository(NotificationsDbContext context) : base(context) { }
 
     public async System.Threading.Tasks.Task<NotificationAggregate?> GetByIdAsync(
         NotificationId id,
@@ -68,20 +64,15 @@ public sealed class NotificationRepository : INotificationRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async System.Threading.Tasks.Task AddAsync(
+    public System.Threading.Tasks.Task AddAsync(
         NotificationAggregate notification,
         CancellationToken cancellationToken = default)
-    {
-        await _context.Notifications.AddAsync(notification, cancellationToken);
-    }
+        => AddEntityAsync(notification, cancellationToken);
 
     public System.Threading.Tasks.Task UpdateAsync(
         NotificationAggregate notification,
         CancellationToken cancellationToken = default)
-    {
-        _context.Notifications.Update(notification);
-        return System.Threading.Tasks.Task.CompletedTask;
-    }
+        => UpdateEntityAsync(notification);
 
     public System.Threading.Tasks.Task DeleteAsync(
         NotificationAggregate notification,

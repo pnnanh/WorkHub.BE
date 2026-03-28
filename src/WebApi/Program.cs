@@ -13,7 +13,7 @@ builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));
 
 // ── Kestrel ───────────────────────────────────────────────────────────────
-builder.WebHost.ConfigureKestrelOptions();
+builder.WebHost.ConfigureKestrelOptions(builder.Configuration);
 
 // ── Response Compression ──────────────────────────────────────────────────
 builder.Services.AddResponseCompressionOptions();

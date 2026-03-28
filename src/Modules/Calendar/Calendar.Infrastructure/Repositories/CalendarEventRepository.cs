@@ -2,19 +2,15 @@ using Calendar.Domain.Aggregates;
 using Calendar.Domain.Repositories;
 using Calendar.Domain.ValueObjects;
 using Calendar.Infrastructure.EF;
+using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using CalendarEventAggregate = Calendar.Domain.Aggregates.CalendarEvent;
 
 namespace Calendar.Infrastructure.Repositories;
 
-public sealed class CalendarEventRepository : ICalendarEventRepository
+public sealed class CalendarEventRepository : EfRepositoryBase<CalendarEventAggregate, CalendarDbContext>, ICalendarEventRepository
 {
-    private readonly CalendarDbContext _context;
-
-    public CalendarEventRepository(CalendarDbContext context)
-    {
-        _context = context;
-    }
+    public CalendarEventRepository(CalendarDbContext context) : base(context) { }
 
     public async System.Threading.Tasks.Task<CalendarEventAggregate?> GetByIdAsync(
         CalendarEventId id,
@@ -55,20 +51,15 @@ public sealed class CalendarEventRepository : ICalendarEventRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async System.Threading.Tasks.Task AddAsync(
+    public System.Threading.Tasks.Task AddAsync(
         CalendarEventAggregate calendarEvent,
         CancellationToken cancellationToken = default)
-    {
-        await _context.CalendarEvents.AddAsync(calendarEvent, cancellationToken);
-    }
+        => AddEntityAsync(calendarEvent, cancellationToken);
 
     public System.Threading.Tasks.Task UpdateAsync(
         CalendarEventAggregate calendarEvent,
         CancellationToken cancellationToken = default)
-    {
-        _context.CalendarEvents.Update(calendarEvent);
-        return System.Threading.Tasks.Task.CompletedTask;
-    }
+        => UpdateEntityAsync(calendarEvent);
 
     public async System.Threading.Tasks.Task<bool> HasOverlapAsync(
         Guid userId,

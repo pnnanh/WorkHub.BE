@@ -3,6 +3,7 @@ using Chat.Application.Queries.GetRoomMembers;
 using Chat.Application.Queries.GetRooms;
 using Chat.Application.Queries.SearchMessages;
 using Chat.Application.ReadStores;
+using BuildingBlocks.Pagination;
 using Chat.Infrastructure.EF;
 using Microsoft.EntityFrameworkCore;
 
@@ -80,21 +81,18 @@ public sealed class ChatReadStore : IChatReadStore
             .Where(m => m.ChatRoomId == roomId && !m.IsDeleted)
             .Where(m => m.Content.Value.Contains(searchTerm));
 
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        var messages = await query
+        var projectedQuery = query
             .OrderByDescending(m => m.SentAt)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
             .Select(m => new SearchMessageDto(
                 m.Id.Value,
                 m.SenderId,
                 "Unknown",
                 m.Content.Value,
-                m.SentAt))
-            .ToListAsync(cancellationToken);
+                m.SentAt));
 
-        return (messages, totalCount);
+        var pagedMessages = await projectedQuery.ToPagedListAsync(pageNumber, pageSize, cancellationToken);
+
+        return (pagedMessages.Items, pagedMessages.TotalCount);
     }
 
     public async Task<List<RoomMemberDto>> GetRoomMembersAsync(

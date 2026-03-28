@@ -132,8 +132,10 @@ public sealed class RedisConnectionTracker : IConnectionTracker
     {
         try
         {
-            var connections = await GetConnectionsAsync(userId, ct);
-            return connections.Any();
+            var db = _redis.GetDatabase();
+            var userConnectionsKey = GetUserConnectionsKey(userId);
+            var connectionCount = await db.SetLengthAsync(userConnectionsKey);
+            return connectionCount > 0;
         }
         catch (Exception ex)
         {
@@ -141,6 +143,45 @@ public sealed class RedisConnectionTracker : IConnectionTracker
                 "Failed to check online status for user {UserId}",
                 userId);
             return false;
+        }
+    }
+
+    public async Task<Dictionary<string, bool>> GetOnlineStatusesAsync(
+        IEnumerable<string> userIds,
+        CancellationToken ct = default)
+    {
+        var userIdList = userIds
+            .Where(static id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (userIdList.Count == 0)
+        {
+            return new Dictionary<string, bool>(StringComparer.Ordinal);
+        }
+
+        try
+        {
+            var db = _redis.GetDatabase();
+            var tasks = userIdList.ToDictionary(
+                userId => userId,
+                userId => db.SetLengthAsync(GetUserConnectionsKey(userId)),
+                StringComparer.Ordinal);
+
+            await Task.WhenAll(tasks.Values);
+
+            var result = new Dictionary<string, bool>(userIdList.Count, StringComparer.Ordinal);
+            foreach (var userId in userIdList)
+            {
+                result[userId] = tasks[userId].Result > 0;
+            }
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get online statuses in batch");
+            return userIdList.ToDictionary(static id => id, static _ => false, StringComparer.Ordinal);
         }
     }
 

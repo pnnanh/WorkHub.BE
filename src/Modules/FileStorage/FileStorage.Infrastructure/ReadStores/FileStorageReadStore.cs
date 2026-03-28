@@ -2,6 +2,7 @@ using FileStorage.Application.DTOs;
 using FileStorage.Application.Queries.GetFileStatistics;
 using FileStorage.Application.Queries.GetRecentFiles;
 using FileStorage.Application.ReadStores;
+using BuildingBlocks.Pagination;
 using FileStorage.Infrastructure.EF;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,8 +26,7 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
         return await _context.FileMetadata
             .Where(f => f.UploadedBy == userId)
             .OrderByDescending(f => f.UploadedAt)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .ApplyPaging(pageNumber, pageSize)
             .Select(f => new FileMetadataDto(
                 f.Id.Value,
                 f.FileName,
@@ -50,12 +50,8 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
         var query = _context.FileMetadata
             .Where(f => f.UploadedBy == userId);
 
-        var totalCount = await query.CountAsync(cancellationToken);
-
-        var files = await query
+        var projectedQuery = query
             .OrderByDescending(f => f.UploadedAt)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
             .Select(f => new FileMetadataDto(
                 f.Id.Value,
                 f.FileName,
@@ -66,10 +62,11 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
                 f.UploadedAt,
                 f.RelatedEntityType,
                 f.RelatedEntityId,
-                f.AccessControl))
-            .ToListAsync(cancellationToken);
+                f.AccessControl));
 
-        return (files, totalCount);
+        var pagedFiles = await projectedQuery.ToPagedListAsync(pageNumber, pageSize, cancellationToken);
+
+        return (pagedFiles.Items, pagedFiles.TotalCount);
     }
 
     public async Task<FileMetadataDto?> GetByIdAsync(

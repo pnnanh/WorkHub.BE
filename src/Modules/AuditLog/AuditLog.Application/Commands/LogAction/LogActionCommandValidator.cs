@@ -1,4 +1,5 @@
 using FluentValidation;
+using SharedKernel.Validation;
 
 namespace AuditLog.Application.Commands.LogAction;
 
@@ -7,11 +8,10 @@ public sealed class LogActionCommandValidator : AbstractValidator<LogActionComma
     public LogActionCommandValidator()
     {
         RuleFor(x => x.UserId)
-            .NotEmpty().WithMessage("User ID is required");
+            .RuleForGuidId("User ID");
 
         RuleFor(x => x.UserEmail)
-            .NotEmpty().WithMessage("User email is required")
-            .EmailAddress().WithMessage("Invalid email format");
+            .RuleForEmail();
 
         RuleFor(x => x.Action)
             .IsInEnum().WithMessage("Invalid audit action");
@@ -21,6 +21,6 @@ public sealed class LogActionCommandValidator : AbstractValidator<LogActionComma
             .MaximumLength(100).WithMessage("Entity type cannot exceed 100 characters");
 
         RuleFor(x => x.EntityId)
-            .NotEmpty().WithMessage("Entity ID is required");
+            .RuleForGuidId("Entity ID");
     }
 }

@@ -1,18 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Users.Domain.Aggregates;
 using Users.Domain.Repositories;
 using Users.Infrastructure.EF;
 
 namespace Users.Infrastructure.Repositories;
 
-public sealed class UserRepository : IUserRepository
+public sealed class UserRepository : EfRepositoryBase<User, UsersDbContext>, IUserRepository
 {
-    private readonly UsersDbContext _context;
-
-    public UserRepository(UsersDbContext context)
-    {
-        _context = context;
-    }
+    public UserRepository(UsersDbContext context) : base(context) { }
 
     public async Task<User?> GetByIdAsync(UserId id, CancellationToken cancellationToken = default)
     {
@@ -45,15 +41,10 @@ public sealed class UserRepository : IUserRepository
             .AnyAsync(u => u.Email.Value == email, cancellationToken);
     }
 
-    public async Task AddAsync(User user, CancellationToken cancellationToken = default)
-    {
-        await _context.Users.AddAsync(user, cancellationToken);
-    }
+    public Task AddAsync(User user, CancellationToken cancellationToken = default)
+        => AddEntityAsync(user, cancellationToken);
 
     public Task UpdateAsync(User user, CancellationToken cancellationToken = default)
-    {
-        _context.Users.Update(user);
-        return Task.CompletedTask;
-    }
+        => UpdateEntityAsync(user);
 }
 

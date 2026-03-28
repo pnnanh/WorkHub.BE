@@ -1,4 +1,5 @@
 using FluentValidation;
+using SharedKernel.Validation;
 
 namespace Chat.Application.Commands.CreateRoom;
 
@@ -9,9 +10,8 @@ public sealed class CreateRoomCommandValidator : AbstractValidator<CreateRoomCom
         RuleFor(x => x.Type)
             .IsInEnum().WithMessage("Invalid room type");
 
-        RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Group/Channel name is required")
-            .MaximumLength(100).WithMessage("Name cannot exceed 100 characters")
+        RuleFor(x => x.Name!)
+            .RuleForTitle("Group/Channel name", 100)
             .When(x => x.Type != SharedKernel.Domain.Enums.ChatRoomType.Direct);
 
         RuleFor(x => x.MemberIds)

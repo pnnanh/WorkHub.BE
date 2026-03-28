@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Teams.Domain.Aggregates;
 using Teams.Domain.Repositories;
 using Teams.Infrastructure.EF;
@@ -6,14 +7,9 @@ using TeamAggregate = Teams.Domain.Aggregates.Team;
 
 namespace Teams.Infrastructure.Repositories;
 
-public sealed class TeamRepository : ITeamRepository
+public sealed class TeamRepository : EfRepositoryBase<TeamAggregate, TeamsDbContext>, ITeamRepository
 {
-    private readonly TeamsDbContext _context;
-
-    public TeamRepository(TeamsDbContext context)
-    {
-        _context = context;
-    }
+    public TeamRepository(TeamsDbContext context) : base(context) { }
 
     public async Task<TeamAggregate?> GetByIdAsync(
         TeamId id,
@@ -54,20 +50,15 @@ public sealed class TeamRepository : ITeamRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task AddAsync(
+    public Task AddAsync(
         TeamAggregate team,
         CancellationToken cancellationToken = default)
-    {
-        await _context.Teams.AddAsync(team, cancellationToken);
-    }
+        => AddEntityAsync(team, cancellationToken);
 
     public Task UpdateAsync(
         TeamAggregate team,
         CancellationToken cancellationToken = default)
-    {
-        _context.Teams.Update(team);
-        return Task.CompletedTask;
-    }
+        => UpdateEntityAsync(team);
 
     public async Task<bool> ExistsByNameAsync(
             Guid organizationId,

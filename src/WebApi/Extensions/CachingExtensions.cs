@@ -1,4 +1,6 @@
 using StackExchange.Redis;
+using Microsoft.AspNetCore.SignalR;
+using WebApi.Realtime;
 
 namespace WebApi.Extensions;
 
@@ -9,6 +11,8 @@ public static class CachingExtensions
         IConfiguration configuration,
         ILoggingBuilder logging)
     {
+        services.AddSingleton<IHubFilter, HubRateLimitingFilter>();
+
         var redisConnection = configuration.GetConnectionString("Redis");
 
         if (!string.IsNullOrEmpty(redisConnection))
@@ -45,7 +49,13 @@ public static class CachingExtensions
                 return multiplexer;
             });
 
-            services.AddSignalR()
+            services.AddSignalR(options =>
+                {
+                    options.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
+                    options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+                    options.MaximumReceiveMessageSize = 64 * 1024;
+                    options.StreamBufferCapacity = 20;
+                })
                 .AddStackExchangeRedis(redisConnection, options =>
                 {
                     options.Configuration.ChannelPrefix = RedisChannel.Literal("WorkHub");
@@ -54,7 +64,13 @@ public static class CachingExtensions
         else
         {
             services.AddDistributedMemoryCache();
-            services.AddSignalR();
+            services.AddSignalR(options =>
+            {
+                options.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
+                options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+                options.MaximumReceiveMessageSize = 64 * 1024;
+                options.StreamBufferCapacity = 20;
+            });
             logging.AddConsole().SetMinimumLevel(LogLevel.Warning);
             logging.AddDebug();
         }
