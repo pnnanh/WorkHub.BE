@@ -11,13 +11,13 @@ internal sealed class ReactToMessageCommandHandler : ICommandHandler<ReactToMess
 {
     private readonly IMessageRepository _messageRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IChatUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public ReactToMessageCommandHandler(
         IMessageRepository messageRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork,
+        IChatUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _messageRepository = messageRepository;

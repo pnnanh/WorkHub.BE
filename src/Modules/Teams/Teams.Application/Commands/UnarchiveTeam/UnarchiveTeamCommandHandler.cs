@@ -10,12 +10,12 @@ internal sealed class UnarchiveTeamCommandHandler : ICommandHandler<UnarchiveTea
 {
     private readonly ITeamRepository _teamRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITeamsUnitOfWork _unitOfWork;
 
     public UnarchiveTeamCommandHandler(
         ITeamRepository teamRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        ITeamsUnitOfWork unitOfWork)
     {
         _teamRepository = teamRepository;
         _currentUserService = currentUserService;

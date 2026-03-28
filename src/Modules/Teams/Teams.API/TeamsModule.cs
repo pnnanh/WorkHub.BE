@@ -1,7 +1,7 @@
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Teams.Application;
 using Teams.Application.ReadStores;
 using Teams.Application.Services;
 using Teams.Domain.Repositories;
@@ -18,39 +18,20 @@ public static class TeamsModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Add MediatR
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.CreateTeam.CreateTeamCommand).Assembly);
-        });
+        // DbContext + UnitOfWork
+        services.AddModuleDbContext<TeamsDbContext, ITeamsUnitOfWork>(configuration, "teams");
 
-        // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.CreateTeam.CreateTeamCommand).Assembly);
-
-        // Add DbContext
-        services.AddDbContext<TeamsDbContext>(options =>
-        {
-            var connectionString = configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found");
-            options.UseSqlServer(connectionString, sqlOptions =>
-                sqlOptions.EnableRetryOnFailure(
-                    maxRetryCount: 3,
-                    maxRetryDelay: TimeSpan.FromSeconds(5),
-                    errorNumbersToAdd: null));
-        });
-
-        // Add Repositories
+        // Repositories
         services.AddScoped<ITeamRepository, TeamRepository>();
 
-        // Add Read Stores (consolidated)
+        // Read Stores
         services.AddScoped<ITeamsReadStore, TeamsReadStore>();
 
-        // Add Team Membership Lookup Service
+        // Services
         services.AddScoped<ITeamMembershipLookupService, TeamMembershipLookupService>();
 
-        // Add UnitOfWork
-        services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>
-            sp.GetRequiredService<TeamsDbContext>());
+        // MediatR + FluentValidation
+        services.AddModuleMediatR<TeamsApplicationMarker>();
 
         return services;
     }

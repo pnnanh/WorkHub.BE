@@ -10,12 +10,12 @@ internal sealed class RemoveRoomMemberCommandHandler : ICommandHandler<RemoveRoo
 {
     private readonly IChatRoomRepository _chatRoomRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IChatUnitOfWork _unitOfWork;
 
     public RemoveRoomMemberCommandHandler(
         IChatRoomRepository chatRoomRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IChatUnitOfWork unitOfWork)
     {
         _chatRoomRepository = chatRoomRepository;
         _currentUserService = currentUserService;

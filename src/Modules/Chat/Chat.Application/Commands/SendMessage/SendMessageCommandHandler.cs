@@ -13,14 +13,14 @@ internal sealed class SendMessageCommandHandler : ICommandHandler<SendMessageCom
     private readonly IChatRoomRepository _chatRoomRepository;
     private readonly IMessageRepository _messageRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IChatUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public SendMessageCommandHandler(
         IChatRoomRepository chatRoomRepository,
         IMessageRepository messageRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork,
+        IChatUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _chatRoomRepository = chatRoomRepository;

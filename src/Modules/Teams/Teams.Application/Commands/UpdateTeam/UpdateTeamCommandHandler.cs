@@ -9,11 +9,11 @@ namespace Teams.Application.Commands.UpdateTeam;
 internal sealed class UpdateTeamCommandHandler : ICommandHandler<UpdateTeamCommand, Result>
 {
     private readonly ITeamRepository _teamRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITeamsUnitOfWork _unitOfWork;
 
     public UpdateTeamCommandHandler(
         ITeamRepository teamRepository,
-        IUnitOfWork unitOfWork)
+        ITeamsUnitOfWork unitOfWork)
     {
         _teamRepository = teamRepository;
         _unitOfWork = unitOfWork;

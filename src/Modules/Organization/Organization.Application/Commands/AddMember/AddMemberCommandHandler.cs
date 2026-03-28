@@ -12,13 +12,13 @@ internal sealed class AddMemberCommandHandler : ICommandHandler<AddMemberCommand
     private readonly IOrganizationRepository _organizationRepository;
     private readonly IOrganizationUserLookupService _organizationUserLookupService;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IOrganizationUnitOfWork _unitOfWork;
 
     public AddMemberCommandHandler(
         IOrganizationRepository organizationRepository,
         IOrganizationUserLookupService organizationUserLookupService,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IOrganizationUnitOfWork unitOfWork)
     {
         _organizationRepository = organizationRepository;
         _organizationUserLookupService = organizationUserLookupService;

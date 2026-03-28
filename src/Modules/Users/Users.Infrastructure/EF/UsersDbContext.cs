@@ -1,11 +1,12 @@
 using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
+using Users.Application;
 using Users.Domain.Aggregates;
 
 namespace Users.Infrastructure.EF;
 
-public class UsersDbContext : DbContext, IUnitOfWork
+public class UsersDbContext : DbContext, IUsersUnitOfWork
 {
     public DbSet<User> Users => Set<User>();
 

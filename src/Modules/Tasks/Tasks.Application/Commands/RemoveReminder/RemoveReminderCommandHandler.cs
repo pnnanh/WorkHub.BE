@@ -9,11 +9,11 @@ namespace Tasks.Application.Commands.RemoveReminder;
 internal sealed class RemoveReminderCommandHandler : ICommandHandler<RemoveReminderCommand, Result>
 {
     private readonly ITaskRepository _taskRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
 
     public RemoveReminderCommandHandler(
         ITaskRepository taskRepository,
-        IUnitOfWork unitOfWork)
+        ITasksUnitOfWork unitOfWork)
     {
         _taskRepository = taskRepository;
         _unitOfWork = unitOfWork;

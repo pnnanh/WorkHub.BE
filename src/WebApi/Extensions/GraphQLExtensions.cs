@@ -4,9 +4,10 @@ public static class GraphQLExtensions
 {
     public static IServiceCollection AddWorkHubGraphQL(
         this IServiceCollection services,
-        IHostEnvironment environment)
+        IHostEnvironment environment,
+        IConfiguration configuration)
     {
-        services
+        var graphQlBuilder = services
             .AddGraphQLServer()
             .AddQueryType<WebApi.GraphQL.Queries.Query>()
             .AddMutationType<WebApi.GraphQL.Mutations.Mutation>()
@@ -35,12 +36,22 @@ public static class GraphQLExtensions
             .AddFiltering()
             .AddSorting()
             .AddProjections()
-            .AddInMemorySubscriptions()
             .ModifyRequestOptions(opt =>
             {
                 opt.IncludeExceptionDetails = environment.IsDevelopment();
                 opt.ExecutionTimeout = TimeSpan.FromSeconds(30);
             });
+
+        var redisConnection = configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnection))
+        {
+            graphQlBuilder.AddRedisSubscriptions(_ =>
+                StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection));
+        }
+        else
+        {
+            graphQlBuilder.AddInMemorySubscriptions();
+        }
 
         services.AddScoped<WebApi.GraphQL.Subscriptions.IGraphQLEventPublisher,
             WebApi.GraphQL.Subscriptions.GraphQLEventPublisher>();

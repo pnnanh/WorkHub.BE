@@ -11,13 +11,13 @@ internal sealed class AddRoomMemberCommandHandler : ICommandHandler<AddRoomMembe
 {
     private readonly IChatRoomRepository _chatRoomRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IChatUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public AddRoomMemberCommandHandler(
         IChatRoomRepository chatRoomRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork,
+        IChatUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _chatRoomRepository = chatRoomRepository;

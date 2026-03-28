@@ -134,7 +134,8 @@ public class ElasticsearchHealthCheck : IHealthCheck
     {
         try
         {
-            var elasticsearchUrl = _configuration["Elasticsearch:Url"];
+            var elasticsearchUrl = _configuration["Elasticsearch:Uri"]
+                ?? _configuration["Elasticsearch:Url"];
             
             if (string.IsNullOrEmpty(elasticsearchUrl))
             {

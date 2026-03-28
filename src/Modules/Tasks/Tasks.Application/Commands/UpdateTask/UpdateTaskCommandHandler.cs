@@ -10,12 +10,12 @@ namespace Tasks.Application.Commands.UpdateTask;
 internal sealed class UpdateTaskCommandHandler : ICommandHandler<UpdateTaskCommand, Result>
 {
     private readonly ITaskRepository _taskRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public UpdateTaskCommandHandler(
         ITaskRepository taskRepository,
-        IUnitOfWork unitOfWork,
+        ITasksUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;

@@ -10,12 +10,12 @@ internal sealed class TransferLeadCommandHandler : ICommandHandler<TransferLeadC
 {
     private readonly ITeamRepository _teamRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITeamsUnitOfWork _unitOfWork;
 
     public TransferLeadCommandHandler(
         ITeamRepository teamRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        ITeamsUnitOfWork unitOfWork)
     {
         _teamRepository = teamRepository;
         _currentUserService = currentUserService;

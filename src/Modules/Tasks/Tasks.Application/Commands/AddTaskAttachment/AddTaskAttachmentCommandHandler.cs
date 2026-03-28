@@ -10,12 +10,12 @@ internal sealed class AddTaskAttachmentCommandHandler : ICommandHandler<AddTaskA
 {
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
 
     public AddTaskAttachmentCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        ITasksUnitOfWork unitOfWork)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;

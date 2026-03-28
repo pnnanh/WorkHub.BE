@@ -13,14 +13,14 @@ internal sealed class UploadFileCommandHandler : ICommandHandler<UploadFileComma
     private readonly IFileStorageService _fileStorageService;
     private readonly IFileMetadataRepository _fileMetadataRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IFileStorageUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public UploadFileCommandHandler(
         IFileStorageService fileStorageService,
         IFileMetadataRepository fileMetadataRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork,
+        IFileStorageUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _fileStorageService = fileStorageService;

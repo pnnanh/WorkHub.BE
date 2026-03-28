@@ -10,12 +10,12 @@ internal sealed class RemoveReactionCommandHandler : ICommandHandler<RemoveReact
 {
     private readonly IMessageRepository _messageRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IChatUnitOfWork _unitOfWork;
 
     public RemoveReactionCommandHandler(
         IMessageRepository messageRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IChatUnitOfWork unitOfWork)
     {
         _messageRepository = messageRepository;
         _currentUserService = currentUserService;

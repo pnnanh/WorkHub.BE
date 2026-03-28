@@ -75,6 +75,11 @@ if (sessionEnabled)
 builder.Services.AddReadReplicaSupport(builder.Configuration);
 builder.Services.AddSearchServices(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
+var rabbitMqOptions = builder.Configuration.GetSection("RabbitMQ").Get<Infrastructure.Messaging.RabbitMqOptions>();
+if (rabbitMqOptions?.Enabled == true)
+{
+    builder.Services.AddRabbitMqMessaging(builder.Configuration);
+}
 builder.Services.AddScoped<WebApi.Analytics.IAnalyticsService, WebApi.Analytics.AnalyticsService>();
 builder.Services.AddHostedService<Infrastructure.Caching.CacheWarmupHostedService>();
 builder.Services.AddScheduledJobScheduling();
@@ -86,7 +91,7 @@ builder.Services.AddWorkHubOpenTelemetry(builder.Configuration, builder.Environm
 builder.Services.AddAllModules(builder.Configuration);
 
 // ── GraphQL ───────────────────────────────────────────────────────────────
-builder.Services.AddWorkHubGraphQL(builder.Environment);
+builder.Services.AddWorkHubGraphQL(builder.Environment, builder.Configuration);
 
 // ── Request / Response Logging ────────────────────────────────────────────
 builder.Services.AddRequestResponseLogging(options =>

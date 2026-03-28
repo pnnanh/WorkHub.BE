@@ -12,17 +12,20 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAuthUserLookupService _authUserLookupService;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IAuthUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAuthUserLookupService authUserLookupService,
         IJwtTokenGenerator jwtTokenGenerator,
+        IAuthUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _refreshTokenRepository = refreshTokenRepository;
         _authUserLookupService = authUserLookupService;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
     }
 
@@ -65,6 +68,7 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
             return Result<RefreshTokenResponse>.Failure(newRefreshTokenResult.Error);
 
         await _refreshTokenRepository.AddAsync(newRefreshTokenResult.Value, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         var response = new RefreshTokenResponse(
             accessToken,

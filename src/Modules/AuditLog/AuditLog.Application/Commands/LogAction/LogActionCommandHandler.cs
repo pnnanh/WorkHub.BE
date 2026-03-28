@@ -9,11 +9,11 @@ namespace AuditLog.Application.Commands.LogAction;
 internal sealed class LogActionCommandHandler : ICommandHandler<LogActionCommand, Result<Guid>>
 {
     private readonly IAuditLogRepository _auditLogRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IAuditLogUnitOfWork _unitOfWork;
 
     public LogActionCommandHandler(
         IAuditLogRepository auditLogRepository,
-        IUnitOfWork unitOfWork)
+        IAuditLogUnitOfWork unitOfWork)
     {
         _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;

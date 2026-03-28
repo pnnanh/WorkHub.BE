@@ -1,8 +1,8 @@
-using FluentValidation;
+using BuildingBlocks.Persistence;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Notifications.Application;
 using Notifications.Application.ReadStores;
 using Notifications.Domain.Repositories;
 using Notifications.Infrastructure.EF;
@@ -17,39 +17,17 @@ public static class NotificationsModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Add DbContext
-        services.AddDbContext<NotificationsDbContext>(options =>
-            options.UseSqlServer(
-                configuration.GetConnectionString("DefaultConnection"),
-                sqlOptions =>
-                {
-                    sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "notifications");
-                    sqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 3,
-                        maxRetryDelay: TimeSpan.FromSeconds(5),
-                        errorNumbersToAdd: null);
-                }));
+        // DbContext + UnitOfWork
+        services.AddModuleDbContext<NotificationsDbContext, INotificationsUnitOfWork>(configuration, "notifications");
 
-        // Add UnitOfWork
-        services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>
-            sp.GetRequiredService<NotificationsDbContext>());
-
-        // Add Repositories
+        // Repositories
         services.AddScoped<INotificationRepository, NotificationRepository>();
 
-        // Add ReadStores
+        // Read Stores
         services.AddScoped<INotificationReadStore, NotificationReadStore>();
 
-        // Add MediatR
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.SendNotification.SendNotificationCommand).Assembly);
-        });
-
-        // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.SendNotification.SendNotificationCommand).Assembly);
-
-        // SignalR is registered globally in WebApi
+        // MediatR + FluentValidation
+        services.AddModuleMediatR<NotificationsApplicationMarker>();
 
         return services;
     }

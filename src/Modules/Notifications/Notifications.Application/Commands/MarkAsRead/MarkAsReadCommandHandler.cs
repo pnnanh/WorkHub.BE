@@ -9,11 +9,11 @@ namespace Notifications.Application.Commands.MarkAsRead;
 internal sealed class MarkAsReadCommandHandler : ICommandHandler<MarkAsReadCommand, Result>
 {
     private readonly INotificationRepository _notificationRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationsUnitOfWork _unitOfWork;
 
     public MarkAsReadCommandHandler(
         INotificationRepository notificationRepository,
-        IUnitOfWork unitOfWork)
+        INotificationsUnitOfWork unitOfWork)
     {
         _notificationRepository = notificationRepository;
         _unitOfWork = unitOfWork;

@@ -1,7 +1,7 @@
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Organization.Application;
 using Organization.Application.ReadStores;
 using Organization.Application.Services;
 using Organization.Domain.Repositories;
@@ -18,39 +18,20 @@ public static class OrganizationModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Add MediatR
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.CreateOrganization.CreateOrganizationCommand).Assembly);
-        });
+        // DbContext + UnitOfWork
+        services.AddModuleDbContext<OrganizationDbContext, IOrganizationUnitOfWork>(configuration, "organization");
 
-        // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.CreateOrganization.CreateOrganizationCommand).Assembly);
-
-        // Add DbContext
-        services.AddDbContext<OrganizationDbContext>(options =>
-        {
-            var connectionString = configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found");
-            options.UseSqlServer(connectionString, sqlOptions =>
-                sqlOptions.EnableRetryOnFailure(
-                    maxRetryCount: 3,
-                    maxRetryDelay: TimeSpan.FromSeconds(5),
-                    errorNumbersToAdd: null));
-        });
-
-        // Add Repositories
+        // Repositories
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
-        
-        // Add Read Stores
+
+        // Read Stores
         services.AddScoped<IOrganizationReadStore, OrganizationReadStore>();
 
-        // Add lookup services
+        // Services
         services.AddScoped<IOrganizationUserLookupService, OrganizationUserLookupService>();
 
-        // Add UnitOfWork
-        services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp => 
-            sp.GetRequiredService<OrganizationDbContext>());
+        // MediatR + FluentValidation
+        services.AddModuleMediatR<OrganizationApplicationMarker>();
 
         return services;
     }
