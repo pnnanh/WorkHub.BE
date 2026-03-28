@@ -1,8 +1,7 @@
 using BuildingBlocks.Persistence;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Tasks.Application;
 using Tasks.Application.ReadStores;
 using Tasks.Domain.Repositories;
 using Tasks.Infrastructure.EF;
@@ -17,42 +16,17 @@ public static class TasksModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        
-        // Add DbContext with OutboxInterceptor
-        services.AddDbContext<TasksDbContext>((sp, options) =>
-        {
-            var interceptor = sp.GetRequiredService<OutboxInterceptor>();
-            options.UseSqlServer(
-                configuration.GetConnectionString("DefaultConnection"),
-                sqlOptions =>
-                {
-                    sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "tasks");
-                    sqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 3,
-                        maxRetryDelay: TimeSpan.FromSeconds(5),
-                        errorNumbersToAdd: null);
-                })
-            .AddInterceptors(interceptor); // PLAN A: Automatic outbox message creation
-        });
+        // DbContext + UnitOfWork
+        services.AddModuleDbContext<TasksDbContext, ITasksUnitOfWork>(configuration, "tasks");
 
-        // Add UnitOfWork
-        services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>
-            sp.GetRequiredService<TasksDbContext>());
-
-        // Add Repositories
+        // Repositories
         services.AddScoped<ITaskRepository, TaskRepository>();
 
-        // Add Read Stores (consolidated)
+        // Read Stores
         services.AddScoped<ITasksReadStore, TasksReadStore>();
 
-        // Add MediatR
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.CreateTask.CreateTaskCommand).Assembly);
-        });
-
-        // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.CreateTask.CreateTaskCommand).Assembly);
+        // MediatR + FluentValidation
+        services.AddModuleMediatR<TasksApplicationMarker>();
 
         return services;
     }

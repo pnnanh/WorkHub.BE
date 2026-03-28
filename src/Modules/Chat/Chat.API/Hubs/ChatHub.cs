@@ -4,6 +4,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using SharedKernel.Interfaces;
 using System.Security.Claims;
+using Chat.Application.Commands.SendMessage;
 
 namespace Chat.API.Hubs;
 
@@ -146,11 +147,30 @@ public sealed class ChatHub : Hub
                 return;
             }
 
-            // TODO: Persist message via CQRS command (to be implemented)
-            // For now, just broadcast the message
-            // In production, you should persist first, then broadcast
+            var result = await _mediator.Send(
+                new SendMessageCommand(
+                    request.RoomId,
+                    request.Content,
+                    null));
 
-            var messageId = Guid.NewGuid();
+            if (result.IsFailure)
+            {
+                await Clients.Caller.SendAsync("MessageFailed", new
+                {
+                    Error = result.Error.Message,
+                    Code = result.Error.Code,
+                    TemporaryId = request.TemporaryId
+                });
+
+                _logger.LogWarning(
+                    "Failed to persist message in room {RoomId} by user {UserId}. ErrorCode: {ErrorCode}",
+                    request.RoomId,
+                    userId,
+                    result.Error.Code);
+                return;
+            }
+
+            var messageId = result.Value;
             var timestamp = DateTime.UtcNow;
 
             // Broadcast to room

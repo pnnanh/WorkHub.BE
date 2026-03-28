@@ -1,7 +1,7 @@
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Users.Application;
 using Users.Application.ReadStores;
 using Users.Domain.Repositories;
 using Users.Infrastructure.EF;
@@ -16,29 +16,17 @@ public static class UsersModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Database
-        services.AddDbContext<UsersDbContext>(options =>
-            options.UseSqlServer(
-                configuration.GetConnectionString("DefaultConnection"),
-                sqlOptions =>
-                {
-                    sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "users");
-                    sqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 3,
-                        maxRetryDelay: TimeSpan.FromSeconds(5),
-                        errorNumbersToAdd: null);
-                }));
+        // DbContext + UnitOfWork
+        services.AddModuleDbContext<UsersDbContext, IUsersUnitOfWork>(configuration, "users");
 
         // Repositories
         services.AddScoped<IUserRepository, UserRepository>();
+
+        // Read Stores
         services.AddScoped<IUsersReadStore, UsersReadStore>();
 
-        // MediatR handlers from Users.Application
-        services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(Users.Application.UsersApplicationMarker).Assembly));
-
-        // FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Users.Application.UsersApplicationMarker).Assembly);
+        // MediatR + FluentValidation
+        services.AddModuleMediatR<UsersApplicationMarker>();
 
         return services;
     }

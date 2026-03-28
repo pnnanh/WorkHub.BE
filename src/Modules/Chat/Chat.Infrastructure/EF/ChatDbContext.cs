@@ -1,4 +1,5 @@
 using BuildingBlocks.Persistence;
+using Chat.Application;
 using Chat.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
@@ -7,7 +8,7 @@ using MessageAggregate = Chat.Domain.Aggregates.Message;
 
 namespace Chat.Infrastructure.EF;
 
-public sealed class ChatDbContext : DbContext, IUnitOfWork
+public sealed class ChatDbContext : DbContext, IChatUnitOfWork
 {
     public DbSet<ChatRoomAggregate> ChatRooms => Set<ChatRoomAggregate>();
     public DbSet<MessageAggregate> Messages => Set<MessageAggregate>();

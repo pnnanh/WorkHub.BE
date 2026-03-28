@@ -11,13 +11,13 @@ internal sealed class AddCommentCommandHandler : ICommandHandler<AddCommentComma
 {
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public AddCommentCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork,
+        ITasksUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;

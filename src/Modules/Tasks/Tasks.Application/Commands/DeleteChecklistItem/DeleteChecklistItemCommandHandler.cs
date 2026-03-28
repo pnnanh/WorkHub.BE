@@ -9,11 +9,11 @@ namespace Tasks.Application.Commands.DeleteChecklistItem;
 internal sealed class DeleteChecklistItemCommandHandler : ICommandHandler<DeleteChecklistItemCommand, Result>
 {
     private readonly ITaskRepository _taskRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
 
     public DeleteChecklistItemCommandHandler(
         ITaskRepository taskRepository,
-        IUnitOfWork unitOfWork)
+        ITasksUnitOfWork unitOfWork)
     {
         _taskRepository = taskRepository;
         _unitOfWork = unitOfWork;

@@ -9,11 +9,11 @@ namespace Meetings.Application.Commands.DeleteAgendaItem;
 internal sealed class DeleteAgendaItemCommandHandler : ICommandHandler<DeleteAgendaItemCommand, Result>
 {
     private readonly IMeetingRepository _meetingRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMeetingsUnitOfWork _unitOfWork;
 
     public DeleteAgendaItemCommandHandler(
         IMeetingRepository meetingRepository,
-        IUnitOfWork unitOfWork)
+        IMeetingsUnitOfWork unitOfWork)
     {
         _meetingRepository = meetingRepository;
         _unitOfWork = unitOfWork;

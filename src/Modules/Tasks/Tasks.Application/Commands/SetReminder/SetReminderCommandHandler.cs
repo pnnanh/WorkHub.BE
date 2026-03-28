@@ -10,12 +10,12 @@ namespace Tasks.Application.Commands.SetReminder;
 internal sealed class SetReminderCommandHandler : ICommandHandler<SetReminderCommand, Result>
 {
     private readonly ITaskRepository _taskRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public SetReminderCommandHandler(
         ITaskRepository taskRepository,
-        IUnitOfWork unitOfWork,
+        ITasksUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;

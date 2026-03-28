@@ -12,13 +12,13 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
 {
     private readonly ICalendarEventRepository _calendarEventRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICalendarUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public CreateEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork,
+        ICalendarUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;

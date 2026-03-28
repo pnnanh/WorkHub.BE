@@ -10,12 +10,12 @@ namespace Meetings.Application.Commands.RescheduleMeeting;
 internal sealed class RescheduleMeetingCommandHandler : ICommandHandler<RescheduleMeetingCommand, Result>
 {
     private readonly IMeetingRepository _meetingRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMeetingsUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public RescheduleMeetingCommandHandler(
         IMeetingRepository meetingRepository,
-        IUnitOfWork unitOfWork,
+        IMeetingsUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _meetingRepository = meetingRepository;

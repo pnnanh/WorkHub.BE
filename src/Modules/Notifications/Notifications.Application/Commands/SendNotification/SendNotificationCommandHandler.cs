@@ -9,11 +9,11 @@ namespace Notifications.Application.Commands.SendNotification;
 internal sealed class SendNotificationCommandHandler : ICommandHandler<SendNotificationCommand, Result<Guid>>
 {
     private readonly INotificationRepository _notificationRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationsUnitOfWork _unitOfWork;
 
     public SendNotificationCommandHandler(
         INotificationRepository notificationRepository,
-        IUnitOfWork unitOfWork)
+        INotificationsUnitOfWork unitOfWork)
     {
         _notificationRepository = notificationRepository;
         _unitOfWork = unitOfWork;

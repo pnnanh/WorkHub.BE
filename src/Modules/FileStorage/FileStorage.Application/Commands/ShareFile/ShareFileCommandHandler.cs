@@ -12,13 +12,13 @@ internal sealed class ShareFileCommandHandler : ICommandHandler<ShareFileCommand
     private readonly IFileMetadataRepository _fileMetadataRepository;
     private readonly IFileStorageService _fileStorageService;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IFileStorageUnitOfWork _unitOfWork;
 
     public ShareFileCommandHandler(
         IFileMetadataRepository fileMetadataRepository,
         IFileStorageService fileStorageService,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IFileStorageUnitOfWork unitOfWork)
     {
         _fileMetadataRepository = fileMetadataRepository;
         _fileStorageService = fileStorageService;

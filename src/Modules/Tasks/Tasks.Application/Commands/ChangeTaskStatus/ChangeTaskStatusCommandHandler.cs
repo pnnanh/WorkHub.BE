@@ -11,13 +11,13 @@ internal sealed class ChangeTaskStatusCommandHandler : ICommandHandler<ChangeTas
 {
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public ChangeTaskStatusCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork,
+        ITasksUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;

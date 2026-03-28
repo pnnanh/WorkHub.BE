@@ -1,11 +1,12 @@
 using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Notifications.Application;
 using SharedKernel.Interfaces;
 using NotificationAggregate = Notifications.Domain.Aggregates.Notification;
 
 namespace Notifications.Infrastructure.EF;
 
-public sealed class NotificationsDbContext : DbContext, IUnitOfWork
+public sealed class NotificationsDbContext : DbContext, INotificationsUnitOfWork
 {
     public DbSet<NotificationAggregate> Notifications => Set<NotificationAggregate>();
 

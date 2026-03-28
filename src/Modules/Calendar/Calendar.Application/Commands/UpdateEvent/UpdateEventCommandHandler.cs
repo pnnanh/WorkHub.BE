@@ -10,12 +10,12 @@ namespace Calendar.Application.Commands.UpdateEvent;
 internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCommand, Result>
 {
     private readonly ICalendarEventRepository _calendarEventRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICalendarUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public UpdateEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
-        IUnitOfWork unitOfWork,
+        ICalendarUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;

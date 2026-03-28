@@ -9,11 +9,11 @@ namespace Meetings.Application.Commands.AddMinutes;
 internal sealed class AddMinutesCommandHandler : ICommandHandler<AddMinutesCommand, Result>
 {
     private readonly IMeetingRepository _meetingRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMeetingsUnitOfWork _unitOfWork;
 
     public AddMinutesCommandHandler(
         IMeetingRepository meetingRepository,
-        IUnitOfWork unitOfWork)
+        IMeetingsUnitOfWork unitOfWork)
     {
         _meetingRepository = meetingRepository;
         _unitOfWork = unitOfWork;

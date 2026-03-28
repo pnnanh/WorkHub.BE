@@ -1,12 +1,13 @@
 using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Organization.Application;
 using Organization.Domain.Entities;
 using SharedKernel.Interfaces;
 using OrganizationAggregate = Organization.Domain.Aggregates.Organization;
 
 namespace Organization.Infrastructure.EF;
 
-public sealed class OrganizationDbContext : DbContext, IUnitOfWork
+public sealed class OrganizationDbContext : DbContext, IOrganizationUnitOfWork
 {
     public DbSet<OrganizationAggregate> Organizations => Set<OrganizationAggregate>();
     public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();

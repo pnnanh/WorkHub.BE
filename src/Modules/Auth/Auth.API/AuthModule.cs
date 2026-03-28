@@ -1,10 +1,10 @@
+using Auth.Application;
 using Auth.Application.Services;
 using Auth.Domain.Repositories;
 using Auth.Infrastructure.EF;
 using Auth.Infrastructure.Repositories;
 using Auth.Infrastructure.Services;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
+using BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,18 +16,8 @@ public static class AuthModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Database
-        services.AddDbContext<AuthDbContext>(options =>
-            options.UseSqlServer(
-                configuration.GetConnectionString("DefaultConnection"),
-                sqlOptions =>
-                {
-                    sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "auth");
-                    sqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 3,
-                        maxRetryDelay: TimeSpan.FromSeconds(5),
-                        errorNumbersToAdd: null);
-                }));
+        // DbContext + UnitOfWork
+        services.AddModuleDbContext<AuthDbContext, IAuthUnitOfWork>(configuration, "auth");
 
         // Repositories
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
@@ -37,12 +27,8 @@ public static class AuthModule
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IAuthUserLookupService, AuthUserLookupService>();
 
-        // MediatR handlers from Auth.Application
-        services.AddMediatR(cfg => 
-            cfg.RegisterServicesFromAssembly(typeof(Auth.Application.AuthApplicationMarker).Assembly));
-
-        // FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Auth.Application.AuthApplicationMarker).Assembly);
+        // MediatR + FluentValidation
+        services.AddModuleMediatR<AuthApplicationMarker>();
 
         return services;
     }

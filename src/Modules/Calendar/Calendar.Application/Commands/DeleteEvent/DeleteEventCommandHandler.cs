@@ -10,12 +10,12 @@ internal sealed class DeleteEventCommandHandler : ICommandHandler<DeleteEventCom
 {
     private readonly ICalendarEventRepository _calendarEventRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICalendarUnitOfWork _unitOfWork;
 
     public DeleteEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        ICalendarUnitOfWork unitOfWork)
     {
         _calendarEventRepository = calendarEventRepository;
         _currentUserService = currentUserService;

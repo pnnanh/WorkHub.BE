@@ -12,13 +12,13 @@ internal sealed class CreateTeamCommandHandler : ICommandHandler<CreateTeamComma
     private readonly ITeamRepository _teamRepository;
     private readonly ITeamMembershipLookupService _teamMembershipLookupService;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITeamsUnitOfWork _unitOfWork;
 
     public CreateTeamCommandHandler(
         ITeamRepository teamRepository,
         ITeamMembershipLookupService teamMembershipLookupService,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        ITeamsUnitOfWork unitOfWork)
     {
         _teamRepository = teamRepository;
         _teamMembershipLookupService = teamMembershipLookupService;

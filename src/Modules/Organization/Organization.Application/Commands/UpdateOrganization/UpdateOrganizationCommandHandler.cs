@@ -9,11 +9,11 @@ namespace Organization.Application.Commands.UpdateOrganization;
 internal sealed class UpdateOrganizationCommandHandler : ICommandHandler<UpdateOrganizationCommand, Result>
 {
     private readonly IOrganizationRepository _organizationRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IOrganizationUnitOfWork _unitOfWork;
 
     public UpdateOrganizationCommandHandler(
         IOrganizationRepository organizationRepository,
-        IUnitOfWork unitOfWork)
+        IOrganizationUnitOfWork unitOfWork)
     {
         _organizationRepository = organizationRepository;
         _unitOfWork = unitOfWork;

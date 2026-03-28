@@ -2,6 +2,7 @@ using Auth.Application.Services;
 using BuildingBlocks.Results;
 using SharedKernel.Application;
 using SharedKernel.Domain.ValueObjects;
+using Users.Application;
 using Users.Domain.Aggregates;
 using Users.Domain.Repositories;
 
@@ -10,11 +11,16 @@ namespace Auth.Infrastructure.Services;
 public sealed class AuthUserLookupService : IAuthUserLookupService
 {
     private readonly IUserRepository _userRepository;
+    private readonly IUsersUnitOfWork _usersUnitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
-    public AuthUserLookupService(IUserRepository userRepository, IDateTimeProvider dateTimeProvider)
+    public AuthUserLookupService(
+        IUserRepository userRepository,
+        IUsersUnitOfWork usersUnitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _userRepository = userRepository;
+        _usersUnitOfWork = usersUnitOfWork;
         _dateTimeProvider = dateTimeProvider;
     }
 
@@ -70,6 +76,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
             return Result<Guid>.Failure(userResult.Error);
 
         await _userRepository.AddAsync(userResult.Value, cancellationToken);
+        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<Guid>.Success(userResult.Value.Id.Value);
     }
@@ -92,6 +99,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
             return changeResult;
 
         await _userRepository.UpdateAsync(user, cancellationToken);
+        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }
@@ -109,6 +117,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
             return new PasswordResetRequestResult(true, false, user.Id.Value);
 
         await _userRepository.UpdateAsync(user, cancellationToken);
+        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
 
         return new PasswordResetRequestResult(true, true, user.Id.Value);
     }
@@ -130,6 +139,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
             return resetResult;
 
         await _userRepository.UpdateAsync(user, cancellationToken);
+        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }
@@ -151,6 +161,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
             return verifyResult;
 
         await _userRepository.UpdateAsync(user, cancellationToken);
+        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }

@@ -9,11 +9,11 @@ namespace Meetings.Application.Commands.AddAgendaItem;
 internal sealed class AddAgendaItemCommandHandler : ICommandHandler<AddAgendaItemCommand, Result>
 {
     private readonly IMeetingRepository _meetingRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMeetingsUnitOfWork _unitOfWork;
 
     public AddAgendaItemCommandHandler(
         IMeetingRepository meetingRepository,
-        IUnitOfWork unitOfWork)
+        IMeetingsUnitOfWork unitOfWork)
     {
         _meetingRepository = meetingRepository;
         _unitOfWork = unitOfWork;

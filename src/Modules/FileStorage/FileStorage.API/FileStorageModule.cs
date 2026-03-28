@@ -1,3 +1,5 @@
+using BuildingBlocks.Persistence;
+using FileStorage.Application;
 using FileStorage.Application.ReadStores;
 using FileStorage.Domain.Repositories;
 using FileStorage.Domain.Services;
@@ -5,8 +7,6 @@ using FileStorage.Infrastructure.EF;
 using FileStorage.Infrastructure.ReadStores;
 using FileStorage.Infrastructure.Repositories;
 using FileStorage.Infrastructure.Services;
-using FluentValidation;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,40 +18,20 @@ public static class FileStorageModule
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Add DbContext
-        services.AddDbContext<FileStorageDbContext>(options =>
-            options.UseSqlServer(
-                configuration.GetConnectionString("DefaultConnection"),
-                sqlOptions =>
-                {
-                    sqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "filestorage");
-                    sqlOptions.EnableRetryOnFailure(
-                        maxRetryCount: 3,
-                        maxRetryDelay: TimeSpan.FromSeconds(5),
-                        errorNumbersToAdd: null);
-                }));
+        // DbContext + UnitOfWork
+        services.AddModuleDbContext<FileStorageDbContext, IFileStorageUnitOfWork>(configuration, "filestorage");
 
-        // Add UnitOfWork
-        services.AddScoped<SharedKernel.Interfaces.IUnitOfWork>(sp =>
-            sp.GetRequiredService<FileStorageDbContext>());
-
-        // Add Repositories
+        // Repositories
         services.AddScoped<IFileMetadataRepository, FileMetadataRepository>();
 
-        // Add ReadStores
+        // Read Stores
         services.AddScoped<IFileStorageReadStore, FileStorageReadStore>();
 
-        // Add File Storage Service
+        // Services
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
-        // Add MediatR
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssembly(typeof(Application.Commands.UploadFile.UploadFileCommand).Assembly);
-        });
-
-        // Add FluentValidation
-        services.AddValidatorsFromAssembly(typeof(Application.Commands.UploadFile.UploadFileCommand).Assembly);
+        // MediatR + FluentValidation
+        services.AddModuleMediatR<FileStorageApplicationMarker>();
 
         return services;
     }

@@ -9,12 +9,12 @@ internal sealed class ChangeMemberRoleCommandHandler : ICommandHandler<ChangeMem
 {
     private readonly IChatRoomRepository _chatRoomRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IChatUnitOfWork _unitOfWork;
 
     public ChangeMemberRoleCommandHandler(
         IChatRoomRepository chatRoomRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IChatUnitOfWork unitOfWork)
     {
         _chatRoomRepository = chatRoomRepository;
         _currentUserService = currentUserService;

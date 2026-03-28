@@ -10,12 +10,12 @@ namespace Tasks.Application.Commands.AddChecklistItem;
 internal sealed class AddChecklistItemCommandHandler : ICommandHandler<AddChecklistItemCommand, Result<Guid>>
 {
     private readonly ITaskRepository _taskRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public AddChecklistItemCommandHandler(
         ITaskRepository taskRepository,
-        IUnitOfWork unitOfWork,
+        ITasksUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;

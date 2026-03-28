@@ -10,12 +10,12 @@ internal sealed class UnassignTaskCommandHandler : ICommandHandler<UnassignTaskC
 {
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ITasksUnitOfWork _unitOfWork;
 
     public UnassignTaskCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        ITasksUnitOfWork unitOfWork)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;

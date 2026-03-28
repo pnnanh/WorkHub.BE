@@ -10,12 +10,12 @@ internal sealed class TransferOwnershipCommandHandler : ICommandHandler<Transfer
 {
     private readonly IOrganizationRepository _organizationRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IOrganizationUnitOfWork _unitOfWork;
 
     public TransferOwnershipCommandHandler(
         IOrganizationRepository organizationRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IOrganizationUnitOfWork unitOfWork)
     {
         _organizationRepository = organizationRepository;
         _currentUserService = currentUserService;

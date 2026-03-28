@@ -10,11 +10,16 @@ namespace Users.Application.Commands.UpdateProfile;
 internal sealed class UpdateProfileCommandHandler : ICommandHandler<UpdateProfileCommand, Result>
 {
     private readonly IUserRepository _userRepository;
+    private readonly IUsersUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
-    public UpdateProfileCommandHandler(IUserRepository userRepository, IDateTimeProvider dateTimeProvider)
+    public UpdateProfileCommandHandler(
+        IUserRepository userRepository,
+        IUsersUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _userRepository = userRepository;
+        _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
     }
 
@@ -49,6 +54,7 @@ internal sealed class UpdateProfileCommandHandler : ICommandHandler<UpdateProfil
             return updateResult;
 
         await _userRepository.UpdateAsync(user, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }

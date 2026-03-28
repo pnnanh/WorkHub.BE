@@ -12,13 +12,13 @@ internal sealed class DeleteFileCommandHandler : ICommandHandler<DeleteFileComma
     private readonly IFileStorageService _fileStorageService;
     private readonly IFileMetadataRepository _fileMetadataRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IFileStorageUnitOfWork _unitOfWork;
 
     public DeleteFileCommandHandler(
         IFileStorageService fileStorageService,
         IFileMetadataRepository fileMetadataRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IFileStorageUnitOfWork unitOfWork)
     {
         _fileStorageService = fileStorageService;
         _fileMetadataRepository = fileMetadataRepository;

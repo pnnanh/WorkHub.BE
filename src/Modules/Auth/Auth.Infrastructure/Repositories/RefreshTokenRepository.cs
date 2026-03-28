@@ -36,13 +36,12 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
     public async Task AddAsync(RefreshToken refreshToken, CancellationToken cancellationToken = default)
     {
         await _context.RefreshTokens.AddAsync(refreshToken, cancellationToken);
-        await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task UpdateAsync(RefreshToken refreshToken, CancellationToken cancellationToken = default)
+    public Task UpdateAsync(RefreshToken refreshToken, CancellationToken cancellationToken = default)
     {
         _context.RefreshTokens.Update(refreshToken);
-        await _context.SaveChangesAsync(cancellationToken);
+        return Task.CompletedTask;
     }
 
     public async Task RevokeAllByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -53,7 +52,5 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
         {
             token.Revoke(DateTime.UtcNow);
         }
-
-        await _context.SaveChangesAsync(cancellationToken);
     }
 }

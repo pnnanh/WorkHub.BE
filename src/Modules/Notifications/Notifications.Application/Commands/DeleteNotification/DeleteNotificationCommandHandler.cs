@@ -9,11 +9,11 @@ namespace Notifications.Application.Commands.DeleteNotification;
 internal sealed class DeleteNotificationCommandHandler : ICommandHandler<DeleteNotificationCommand, Result>
 {
     private readonly INotificationRepository _notificationRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationsUnitOfWork _unitOfWork;
 
     public DeleteNotificationCommandHandler(
         INotificationRepository notificationRepository,
-        IUnitOfWork unitOfWork)
+        INotificationsUnitOfWork unitOfWork)
     {
         _notificationRepository = notificationRepository;
         _unitOfWork = unitOfWork;

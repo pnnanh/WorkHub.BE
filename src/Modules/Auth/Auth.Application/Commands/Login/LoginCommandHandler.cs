@@ -13,17 +13,20 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
     private readonly IAuthUserLookupService _authUserLookupService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IAuthUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public LoginCommandHandler(
         IAuthUserLookupService authUserLookupService,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtTokenGenerator jwtTokenGenerator,
+        IAuthUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _authUserLookupService = authUserLookupService;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
     }
 
@@ -52,6 +55,7 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
             return Result<LoginResponse>.Failure(refreshTokenResult.Error);
 
         await _refreshTokenRepository.AddAsync(refreshTokenResult.Value, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         var response = new LoginResponse(
             accessToken,

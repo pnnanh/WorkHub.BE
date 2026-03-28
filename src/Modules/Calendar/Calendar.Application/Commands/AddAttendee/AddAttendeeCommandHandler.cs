@@ -10,12 +10,12 @@ namespace Calendar.Application.Commands.AddAttendee;
 internal sealed class AddAttendeeCommandHandler : ICommandHandler<AddAttendeeCommand, Result>
 {
     private readonly ICalendarEventRepository _calendarEventRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly ICalendarUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public AddAttendeeCommandHandler(
         ICalendarEventRepository calendarEventRepository,
-        IUnitOfWork unitOfWork,
+        ICalendarUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _calendarEventRepository = calendarEventRepository;

@@ -9,11 +9,11 @@ namespace Meetings.Application.Commands.AddAttendee;
 internal sealed class AddAttendeeCommandHandler : ICommandHandler<AddAttendeeCommand, Result>
 {
     private readonly IMeetingRepository _meetingRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMeetingsUnitOfWork _unitOfWork;
 
     public AddAttendeeCommandHandler(
         IMeetingRepository meetingRepository,
-        IUnitOfWork unitOfWork)
+        IMeetingsUnitOfWork unitOfWork)
     {
         _meetingRepository = meetingRepository;
         _unitOfWork = unitOfWork;

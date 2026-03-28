@@ -9,12 +9,12 @@ internal sealed class ClearOldNotificationsCommandHandler : ICommandHandler<Clea
 {
     private readonly INotificationRepository _notificationRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationsUnitOfWork _unitOfWork;
 
     public ClearOldNotificationsCommandHandler(
         INotificationRepository notificationRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        INotificationsUnitOfWork unitOfWork)
     {
         _notificationRepository = notificationRepository;
         _currentUserService = currentUserService;

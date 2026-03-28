@@ -10,12 +10,12 @@ internal sealed class RemoveAttendeeCommandHandler : ICommandHandler<RemoveAtten
 {
     private readonly IMeetingRepository _meetingRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMeetingsUnitOfWork _unitOfWork;
 
     public RemoveAttendeeCommandHandler(
         IMeetingRepository meetingRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IMeetingsUnitOfWork unitOfWork)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;

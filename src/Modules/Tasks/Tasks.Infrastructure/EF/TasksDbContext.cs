@@ -1,12 +1,13 @@
 using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
+using Tasks.Application;
 using Tasks.Domain.Entities;
 using TaskAggregate = Tasks.Domain.Aggregates.Task;
 
 namespace Tasks.Infrastructure.EF;
 
-public sealed class TasksDbContext : DbContext, IUnitOfWork
+public sealed class TasksDbContext : DbContext, ITasksUnitOfWork
 {
     public DbSet<TaskAggregate> Tasks => Set<TaskAggregate>();
     public DbSet<ChecklistItem> ChecklistItems => Set<ChecklistItem>();

@@ -1,4 +1,5 @@
 using BuildingBlocks.Persistence;
+using Meetings.Application;
 using Meetings.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
@@ -6,7 +7,7 @@ using MeetingAggregate = Meetings.Domain.Aggregates.Meeting;
 
 namespace Meetings.Infrastructure.EF;
 
-public sealed class MeetingsDbContext : DbContext, IUnitOfWork
+public sealed class MeetingsDbContext : DbContext, IMeetingsUnitOfWork
 {
     public DbSet<MeetingAggregate> Meetings => Set<MeetingAggregate>();
     public DbSet<MeetingAttendee> MeetingAttendees => Set<MeetingAttendee>();

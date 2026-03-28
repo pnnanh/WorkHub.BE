@@ -1,3 +1,4 @@
+using Auth.Application;
 using Auth.Domain.Aggregates;
 using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -5,7 +6,7 @@ using SharedKernel.Interfaces;
 
 namespace Auth.Infrastructure.EF;
 
-public class AuthDbContext : DbContext, IUnitOfWork
+public class AuthDbContext : DbContext, IAuthUnitOfWork
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 

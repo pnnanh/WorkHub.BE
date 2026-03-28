@@ -1,3 +1,4 @@
+using AuditLog.Application;
 using AuditLog.Domain.Aggregates;
 using BuildingBlocks.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -5,7 +6,7 @@ using SharedKernel.Interfaces;
 
 namespace AuditLog.Infrastructure.EF;
 
-public sealed class AuditLogDbContext : DbContext, IUnitOfWork
+public sealed class AuditLogDbContext : DbContext, IAuditLogUnitOfWork
 {
     public DbSet<AuditLogEntry> AuditLogs => Set<AuditLogEntry>();
 

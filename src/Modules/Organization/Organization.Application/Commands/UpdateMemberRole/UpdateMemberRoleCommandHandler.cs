@@ -10,12 +10,12 @@ internal sealed class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMem
 {
     private readonly IOrganizationRepository _organizationRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IOrganizationUnitOfWork _unitOfWork;
 
     public UpdateMemberRoleCommandHandler(
         IOrganizationRepository organizationRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IOrganizationUnitOfWork unitOfWork)
     {
         _organizationRepository = organizationRepository;
         _currentUserService = currentUserService;

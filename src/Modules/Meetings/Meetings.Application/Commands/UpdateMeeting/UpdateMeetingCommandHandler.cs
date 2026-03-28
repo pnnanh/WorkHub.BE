@@ -9,11 +9,11 @@ namespace Meetings.Application.Commands.UpdateMeeting;
 internal sealed class UpdateMeetingCommandHandler : ICommandHandler<UpdateMeetingCommand, Result>
 {
     private readonly IMeetingRepository _meetingRepository;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMeetingsUnitOfWork _unitOfWork;
 
     public UpdateMeetingCommandHandler(
         IMeetingRepository meetingRepository,
-        IUnitOfWork unitOfWork)
+        IMeetingsUnitOfWork unitOfWork)
     {
         _meetingRepository = meetingRepository;
         _unitOfWork = unitOfWork;

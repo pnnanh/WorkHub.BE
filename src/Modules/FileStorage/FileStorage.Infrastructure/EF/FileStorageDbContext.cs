@@ -1,11 +1,12 @@
 using BuildingBlocks.Persistence;
+using FileStorage.Application;
 using FileStorage.Domain.Aggregates;
 using Microsoft.EntityFrameworkCore;
 using SharedKernel.Interfaces;
 
 namespace FileStorage.Infrastructure.EF;
 
-public sealed class FileStorageDbContext : DbContext, IUnitOfWork
+public sealed class FileStorageDbContext : DbContext, IFileStorageUnitOfWork
 {
     public DbSet<FileMetadata> FileMetadata => Set<FileMetadata>();
 

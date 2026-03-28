@@ -11,13 +11,13 @@ internal sealed class UpdateMinutesCommandHandler : ICommandHandler<UpdateMinute
 {
     private readonly IMeetingRepository _meetingRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMeetingsUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public UpdateMinutesCommandHandler(
         IMeetingRepository meetingRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork,
+        IMeetingsUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _meetingRepository = meetingRepository;

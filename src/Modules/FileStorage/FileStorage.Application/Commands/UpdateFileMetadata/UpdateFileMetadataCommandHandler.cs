@@ -10,12 +10,12 @@ internal sealed class UpdateFileMetadataCommandHandler : ICommandHandler<UpdateF
 {
     private readonly IFileMetadataRepository _fileMetadataRepository;
     private readonly ICurrentUserService _currentUserService;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IFileStorageUnitOfWork _unitOfWork;
 
     public UpdateFileMetadataCommandHandler(
         IFileMetadataRepository fileMetadataRepository,
         ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+        IFileStorageUnitOfWork unitOfWork)
     {
         _fileMetadataRepository = fileMetadataRepository;
         _currentUserService = currentUserService;

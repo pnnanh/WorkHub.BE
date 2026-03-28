@@ -8,13 +8,16 @@ namespace Auth.Application.Commands.Logout;
 internal sealed class LogoutCommandHandler : ICommandHandler<LogoutCommand, Result>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAuthUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public LogoutCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
+        IAuthUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _refreshTokenRepository = refreshTokenRepository;
+        _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
     }
 
@@ -38,6 +41,7 @@ internal sealed class LogoutCommandHandler : ICommandHandler<LogoutCommand, Resu
             return revokeResult;
 
         await _refreshTokenRepository.UpdateAsync(token, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }
