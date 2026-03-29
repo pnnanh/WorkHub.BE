@@ -1,20 +1,20 @@
-using MediatR;
+using BuildingBlocks.Domain;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
 namespace BuildingBlocks.Outbox;
 
 /// <summary>
-/// Publishes outbox messages as domain events through MediatR
+/// Publishes outbox messages as domain events through the internal event publisher abstraction
 /// </summary>
 public sealed class OutboxPublisher
 {
-    private readonly IPublisher _publisher;
+    private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<OutboxPublisher> _logger;
 
-    public OutboxPublisher(IPublisher publisher, ILogger<OutboxPublisher> logger)
+    public OutboxPublisher(IEventPublisher eventPublisher, ILogger<OutboxPublisher> logger)
     {
-        _publisher = publisher;
+        _eventPublisher = eventPublisher;
         _logger = logger;
     }
 
@@ -41,8 +41,14 @@ public sealed class OutboxPublisher
                     $"Failed to deserialize event data for type '{message.EventType}'");
             }
 
-            // Publish through MediatR
-            await _publisher.Publish(domainEvent, cancellationToken);
+            if (domainEvent is not IDomainEvent typedDomainEvent)
+            {
+                throw new InvalidOperationException(
+                    $"Deserialized event '{message.EventType}' does not implement {nameof(IDomainEvent)}.");
+            }
+
+            // Publish through the internal abstraction
+            await _eventPublisher.Publish(typedDomainEvent, cancellationToken);
 
             _logger.LogDebug(
                 "Published outbox message {MessageId} of type {EventType}",

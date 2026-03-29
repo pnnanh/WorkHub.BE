@@ -1,6 +1,6 @@
 using HotChocolate;
 using HotChocolate.Types;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Tasks.Application.Queries.ListTasks;
 using Tasks.Application.Queries.SearchTasks;
 using Users.Application.Queries.GetUserProfile;
@@ -23,7 +23,7 @@ public class Query
     /// Get paginated list of tasks with optional filters
     /// </summary>
     public async Task<PagedTasksResult> GetTasks(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         GetTasksInput? input = null,
         CancellationToken cancellationToken = default)
     {
@@ -39,7 +39,7 @@ public class Query
             PageSize = input.PageSize
         };
 
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -59,7 +59,7 @@ public class Query
     /// Get user's assigned tasks
     /// </summary>
     public async Task<PagedTasksResult> GetMyTasks(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         [Service] SharedKernel.Interfaces.ICurrentUserService currentUser,
         TaskStatusEnum? status = null,
         int pageNumber = 1,
@@ -76,7 +76,7 @@ public class Query
             PageSize = pageSize
         };
 
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -96,7 +96,7 @@ public class Query
     /// Search tasks with full-text search
     /// </summary>
     public async Task<SearchTasksResult> SearchTasks(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         SearchTasksInput input,
         CancellationToken cancellationToken = default)
     {
@@ -112,7 +112,7 @@ public class Query
             input.PageNumber,
             input.PageSize);
 
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -134,12 +134,12 @@ public class Query
     /// Get user profile by ID
     /// </summary>
     public async Task<UserProfileDto?> GetUser(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         Guid id,
         CancellationToken cancellationToken = default)
     {
         var query = new GetUserProfileQuery(id);
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -153,7 +153,7 @@ public class Query
     /// Get current authenticated user profile
     /// </summary>
     public async Task<UserProfileDto?> GetMe(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         [Service] SharedKernel.Interfaces.ICurrentUserService currentUser,
         CancellationToken cancellationToken = default)
     {
@@ -161,7 +161,7 @@ public class Query
             ?? throw GraphQLResultExtensions.AuthenticationRequired();
 
         var query = new GetUserProfileQuery(userId);
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -179,12 +179,12 @@ public class Query
     /// Get team details by ID
     /// </summary>
     public async Task<TeamDetailsDto?> GetTeam(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         Guid id,
         CancellationToken cancellationToken = default)
     {
         var query = new GetTeamDetailsQuery(id);
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -202,12 +202,12 @@ public class Query
     /// Get meeting details by ID
     /// </summary>
     public async Task<MeetingDetailsDto?> GetMeeting(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         Guid id,
         CancellationToken cancellationToken = default)
     {
         var query = new GetMeetingDetailsQuery(id);
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -221,7 +221,7 @@ public class Query
     /// Get upcoming meetings for a user
     /// </summary>
     public async Task<List<UpcomingMeetingDto>> GetUpcomingMeetings(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         [Service] SharedKernel.Interfaces.ICurrentUserService currentUser,
         Guid organizationId,
         int days = 7,
@@ -231,7 +231,7 @@ public class Query
             ?? throw GraphQLResultExtensions.AuthenticationRequired();
 
         var query = new GetUpcomingMeetingsQuery(organizationId, userId, days);
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -249,12 +249,12 @@ public class Query
     /// Get organization details by ID
     /// </summary>
     public async Task<Organization.Application.Queries.GetOrganizationDetails.OrganizationDetailsDto?> GetOrganization(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         Guid id,
         CancellationToken cancellationToken = default)
     {
         var query = new Organization.Application.Queries.GetOrganizationDetails.GetOrganizationDetailsQuery(id);
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -268,13 +268,13 @@ public class Query
     /// Get current user's organizations
     /// </summary>
     public async Task<List<Organization.Application.Queries.ListOrganizations.OrganizationListItemDto>> GetMyOrganizations(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         int pageNumber = 1,
         int pageSize = 50,
         CancellationToken cancellationToken = default)
     {
         var query = new Organization.Application.Queries.ListOrganizations.ListOrganizationsQuery(pageNumber, pageSize);
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -292,12 +292,12 @@ public class Query
     /// Get task details by ID
     /// </summary>
     public async Task<Tasks.Application.Queries.GetTaskDetails.TaskDetailsDto?> GetTask(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         Guid id,
         CancellationToken cancellationToken = default)
     {
         var query = new Tasks.Application.Queries.GetTaskDetails.GetTaskDetailsQuery(id);
-        var result = await mediator.Send(query, cancellationToken);
+        var result = await sender.Send(query, cancellationToken);
 
         if (result.IsFailure)
         {

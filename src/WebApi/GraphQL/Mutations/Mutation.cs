@@ -1,6 +1,6 @@
 using HotChocolate;
 using HotChocolate.Types;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Tasks.Application.Commands.CreateTask;
 using Users.Application.Commands.UpdateProfile;
 using Teams.Application.Commands.CreateTeam;
@@ -20,7 +20,7 @@ public class Mutation
     /// Create a new task
     /// </summary>
     public async Task<TaskMutationResult> CreateTask(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         CreateTaskInput input,
         CancellationToken cancellationToken)
     {
@@ -32,7 +32,7 @@ public class Mutation
             input.Priority,
             input.DueDate);
 
-        var result = await mediator.Send(command, cancellationToken);
+        var result = await sender.Send(command, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -58,7 +58,7 @@ public class Mutation
     /// Update user profile
     /// </summary>
     public async Task<UserMutationResult> UpdateProfile(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         [Service] SharedKernel.Interfaces.ICurrentUserService currentUser,
         UpdateProfileInput input,
         CancellationToken cancellationToken)
@@ -74,7 +74,7 @@ public class Mutation
             input.Avatar,
             input.Bio);
 
-        var result = await mediator.Send(command, cancellationToken);
+        var result = await sender.Send(command, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -100,7 +100,7 @@ public class Mutation
     /// Create a new team
     /// </summary>
     public async Task<TeamMutationResult> CreateTeam(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         CreateTeamInput input,
         CancellationToken cancellationToken)
     {
@@ -109,7 +109,7 @@ public class Mutation
             input.Name,
             input.Description);
 
-        var result = await mediator.Send(command, cancellationToken);
+        var result = await sender.Send(command, cancellationToken);
 
         if (result.IsFailure)
         {
@@ -135,7 +135,7 @@ public class Mutation
     /// Create a new meeting
     /// </summary>
     public async Task<MeetingMutationResult> CreateMeeting(
-        [Service] IMediator mediator,
+        [Service] IRequestSender sender,
         CreateMeetingInput input,
         CancellationToken cancellationToken)
     {
@@ -149,7 +149,7 @@ public class Mutation
             input.AttendeeIds,
             input.RequiredAttendees);
 
-        var result = await mediator.Send(command, cancellationToken);
+        var result = await sender.Send(command, cancellationToken);
 
         if (result.IsFailure)
         {

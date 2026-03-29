@@ -1,4 +1,4 @@
-using BuildingBlocks.Persistence;
+﻿using BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Organization.Application;
@@ -30,9 +30,10 @@ public static class OrganizationModule
         // Services
         services.AddScoped<IOrganizationUserLookupService, OrganizationUserLookupService>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<OrganizationApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<OrganizationApplicationMarker>();
 
         return services;
     }
 }
+

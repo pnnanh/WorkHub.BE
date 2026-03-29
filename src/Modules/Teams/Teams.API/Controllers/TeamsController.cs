@@ -1,7 +1,7 @@
-using BuildingBlocks.Api;
+﻿using BuildingBlocks.Api;
 using BuildingBlocks.Pagination;
 using BuildingBlocks.Results;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -25,9 +25,9 @@ namespace Teams.API.Controllers;
 [Authorize]
 public sealed class TeamsController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public TeamsController(ISender sender)
+    public TeamsController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -208,3 +208,4 @@ public sealed class TeamsController : ControllerBase
             return result.ToActionResult(NoContent());
         }
     }
+

@@ -9,6 +9,7 @@ using Calendar.Application.Commands.UpdateEvent;
 using Chat.Application.Commands.SendMessage;
 using FileStorage.Application.Commands.UploadFile;
 using FluentAssertions;
+using IntegrationTests.Testing;
 using Meetings.Application.Commands.CreateMeeting;
 using Notifications.Application.Queries.GetUnreadCount;
 using Organization.Application.Commands.AddMember;
@@ -38,7 +39,7 @@ public class MvpP0IntegrationScenarios
             : Result<Guid>.Failure(Error.Validation("Unexpected", "Unexpected command")));
 
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/register", new
         {
             email = "register.p0@workhub.local",
             password = "StrongPass1",
@@ -46,7 +47,7 @@ public class MvpP0IntegrationScenarios
             lastName = "P0"
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         body.Should().Contain(userId.ToString());
     }
@@ -59,7 +60,7 @@ public class MvpP0IntegrationScenarios
             : Result<Guid>.Failure(Error.Validation("Unexpected", "Unexpected command")));
 
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/auth/register", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/register", new
         {
             email = "existing@workhub.local",
             password = "StrongPass1",
@@ -67,7 +68,7 @@ public class MvpP0IntegrationScenarios
             lastName = "User"
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Auth.EmailAlreadyExists");
     }
@@ -80,13 +81,13 @@ public class MvpP0IntegrationScenarios
             : Result<LoginResponse>.Failure(Error.Validation("Unexpected", "Unexpected command")));
 
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "pending@workhub.local",
             password = "StrongPass1"
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Auth.AccountNotActive");
     }
@@ -99,13 +100,13 @@ public class MvpP0IntegrationScenarios
             : Result<LoginResponse>.Failure(Error.Validation("Unexpected", "Unexpected command")));
 
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "locked@workhub.local",
             password = "WrongPass1"
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Auth.AccountLocked");
     }
@@ -119,7 +120,7 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var userId = Guid.NewGuid();
-        var response = await client.PutAsJsonAsync("/api/v1/auth/change-password", new
+        var response = await client.PutAsJsonAsyncCt("/api/v1/auth/change-password", new
         {
             userId,
             oldPassword = "StrongPass1",
@@ -137,7 +138,7 @@ public class MvpP0IntegrationScenarios
             : Result.Failure(Error.Validation("Unexpected", "Unexpected command")));
 
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/auth/forgot-password", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/forgot-password", new
         {
             email = "unknown@workhub.local"
         });
@@ -166,8 +167,8 @@ public class MvpP0IntegrationScenarios
             : Result<UserProfileDto>.Failure(Error.Validation("Unexpected", "Unexpected query")));
 
         using var client = factory.CreateClient();
-        var response = await client.GetAsync($"/api/v1/users/{userId}");
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.GetAsyncCt($"/api/v1/users/{userId}");
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         body.Should().Contain("profile@workhub.local");
@@ -182,7 +183,7 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var userId = Guid.NewGuid();
-        var response = await client.PutAsJsonAsync($"/api/v1/users/{userId}/profile", new
+        var response = await client.PutAsJsonAsyncCt($"/api/v1/users/{userId}/profile", new
         {
             userId,
             firstName = "Updated",
@@ -204,8 +205,8 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var userId = Guid.NewGuid();
-        var response = await client.PutAsync($"/api/v1/users/{userId}/activate", null);
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.PutAsyncCt($"/api/v1/users/{userId}/activate", null);
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         body.Should().Contain("User.Forbidden");
@@ -220,14 +221,14 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var orgId = Guid.NewGuid();
-        var response = await client.PostAsJsonAsync($"/api/v1/organizations/{orgId}/members", new
+        var response = await client.PostAsJsonAsyncCt($"/api/v1/organizations/{orgId}/members", new
         {
             organizationId = orgId,
             userId = Guid.NewGuid(),
             role = OrganizationMemberRole.Member
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Organization.MemberAlreadyExists");
     }
@@ -242,14 +243,14 @@ public class MvpP0IntegrationScenarios
         using var client = factory.CreateClient();
         var orgId = Guid.NewGuid();
         var userId = Guid.NewGuid();
-        var response = await client.PutAsJsonAsync($"/api/v1/organizations/{orgId}/members/{userId}/role", new
+        var response = await client.PutAsJsonAsyncCt($"/api/v1/organizations/{orgId}/members/{userId}/role", new
         {
             organizationId = orgId,
             userId,
             newRole = OrganizationMemberRole.Admin
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Organization.LastOwner");
     }
@@ -262,7 +263,7 @@ public class MvpP0IntegrationScenarios
             : Result<Guid>.Failure(Error.Validation("Unexpected", "Unexpected command")));
 
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/teams", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/teams", new
         {
             organizationId = Guid.NewGuid(),
             name = "Core Team",
@@ -270,7 +271,7 @@ public class MvpP0IntegrationScenarios
             leadId = Guid.NewGuid()
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Team.NameAlreadyExists");
     }
@@ -284,13 +285,13 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var teamId = Guid.NewGuid();
-        var response = await client.PostAsJsonAsync($"/api/v1/teams/{teamId}/members", new
+        var response = await client.PostAsJsonAsyncCt($"/api/v1/teams/{teamId}/members", new
         {
             teamId,
             userId = Guid.NewGuid()
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         body.Should().Contain("Team.InsufficientPermissions");
     }
@@ -304,12 +305,12 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var taskId = Guid.NewGuid();
-        var response = await client.PutAsJsonAsync($"/api/v1/tasks/{taskId}/assign", new
+        var response = await client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/assign", new
         {
             assigneeId = Guid.NewGuid()
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Task.AssigneeNotTeamMember");
     }
@@ -323,12 +324,12 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var taskId = Guid.NewGuid();
-        var response = await client.PutAsJsonAsync($"/api/v1/tasks/{taskId}/status", new
+        var response = await client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/status", new
         {
             newStatus = SharedKernel.Domain.Enums.TaskStatus.Done
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Task.InvalidStatusTransition");
     }
@@ -342,12 +343,12 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var taskId = Guid.NewGuid();
-        var response = await client.PostAsJsonAsync($"/api/v1/tasks/{taskId}/checklist", new
+        var response = await client.PostAsJsonAsyncCt($"/api/v1/tasks/{taskId}/checklist", new
         {
             description = "Checklist item"
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Task.Checklist.MaxItems");
     }
@@ -361,7 +362,7 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var eventId = Guid.NewGuid();
-        var response = await client.PutAsJsonAsync($"/api/v1/calendar/events/{eventId}", new
+        var response = await client.PutAsJsonAsyncCt($"/api/v1/calendar/events/{eventId}", new
         {
             title = "Updated event",
             description = "desc",
@@ -371,7 +372,7 @@ public class MvpP0IntegrationScenarios
             isAllDay = false
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         body.Should().Contain("CalendarEvent.Forbidden");
     }
@@ -385,7 +386,7 @@ public class MvpP0IntegrationScenarios
             : Result<Guid>.Failure(Error.Validation("Unexpected", "Unexpected command")));
 
         using var client = factory.CreateClient();
-        var response = await client.PostAsJsonAsync("/api/v1/meetings", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/meetings", new
         {
             title = "Sync meeting",
             description = "desc",
@@ -409,13 +410,13 @@ public class MvpP0IntegrationScenarios
 
         using var client = factory.CreateClient();
         var roomId = Guid.NewGuid();
-        var response = await client.PostAsJsonAsync($"/api/v1/chat/rooms/{roomId}/messages", new
+        var response = await client.PostAsJsonAsyncCt($"/api/v1/chat/rooms/{roomId}/messages", new
         {
             content = "Hello",
             attachmentUrls = Array.Empty<string>()
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         body.Should().Contain("Chat.NotMember");
     }
@@ -428,8 +429,8 @@ public class MvpP0IntegrationScenarios
             : Result<int>.Failure(Error.Validation("Unexpected", "Unexpected query")));
 
         using var client = factory.CreateClient();
-        var response = await client.GetAsync("/api/v1/notifications/unread-count");
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.GetAsyncCt("/api/v1/notifications/unread-count");
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         body.Should().Contain("3");
@@ -449,8 +450,8 @@ public class MvpP0IntegrationScenarios
         fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
         multipart.Add(fileContent, "file", "test.bin");
 
-        var response = await client.PostAsync("/api/v1/files/upload", multipart);
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.PostAsyncCt("/api/v1/files/upload", multipart);
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("File.EntityRequired");
@@ -464,8 +465,8 @@ public class MvpP0IntegrationScenarios
             : Result<List<AuditLog.Application.DTOs.AuditLogDto>>.Failure(Error.Validation("Unexpected", "Unexpected query")));
 
         using var client = factory.CreateClient();
-        var response = await client.GetAsync($"/api/v1/audit/entities/task/{Guid.NewGuid()}?pageSize=10&pageNumber=1");
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.GetAsyncCt($"/api/v1/audit/entities/task/{Guid.NewGuid()}?pageSize=10&pageNumber=1");
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         body.Should().Contain("Audit.Forbidden");

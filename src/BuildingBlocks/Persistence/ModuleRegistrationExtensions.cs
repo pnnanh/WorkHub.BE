@@ -1,4 +1,5 @@
 using FluentValidation;
+using BuildingBlocks.Cqrs;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,13 +39,15 @@ public static class ModuleRegistrationExtensions
         return services;
     }
 
-    public static IServiceCollection AddModuleMediatR<TMarker>(
+    public static IServiceCollection AddModuleCqrs<TMarker>(
         this IServiceCollection services)
     {
-        services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(TMarker).Assembly));
+        var assembly = typeof(TMarker).Assembly;
 
-        services.AddValidatorsFromAssembly(typeof(TMarker).Assembly);
+        services.AddValidatorsFromAssembly(assembly);
+
+        // Register custom CQRS/domain handler interfaces for in-house dispatcher resolution.
+        services.RegisterCustomMediatorAbstractionsFromAssemblies(assembly);
 
         return services;
     }

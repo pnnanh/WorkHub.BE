@@ -1,5 +1,6 @@
 using BuildingBlocks.Outbox;
 using BuildingBlocks.ScheduledJobs;
+using BuildingBlocks.Cqrs;
 using Infrastructure;
 using Infrastructure.Caching;
 using Infrastructure.Email;
@@ -46,17 +47,14 @@ try
     // Provide generic DbContext for repository
     builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<OutboxDbContext>());
 
-    // MediatR: auto-discover all module Application assemblies by naming convention.
-    // Adding a new module only requires a ProjectReference — no code change here.
-    var applicationAssemblies = Directory
-        .GetFiles(AppContext.BaseDirectory, "*.Application.dll")
-        .Select(Assembly.LoadFrom)
-        .ToArray();
-
-    builder.Services.AddMediatR(cfg =>
+    // Register only worker-local handler abstractions to avoid resolving module handlers
+    // that require dependencies not registered in this worker process.
+    var workerAssemblies = new[]
     {
-        cfg.RegisterServicesFromAssemblies(applicationAssemblies);
-    });
+        Assembly.GetExecutingAssembly()
+    };
+
+    builder.Services.RegisterCustomMediatorAbstractionsFromAssemblies(workerAssemblies);
 
     // Outbox infrastructure
     builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
@@ -112,3 +110,4 @@ finally
 }
 
 return 0;
+

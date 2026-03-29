@@ -1,4 +1,4 @@
-using BuildingBlocks.Persistence;
+﻿using BuildingBlocks.Persistence;
 using Calendar.Application;
 using Calendar.Application.ReadStores;
 using Calendar.Domain.Repositories;
@@ -25,9 +25,10 @@ public static class CalendarModule
         // Read Stores
         services.AddScoped<ICalendarUserReadStore, CalendarUserReadStore>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<CalendarApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<CalendarApplicationMarker>();
 
         return services;
     }
 }
+

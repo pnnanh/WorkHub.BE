@@ -1,11 +1,11 @@
-using MediatR;
+using BuildingBlocks.Domain;
 using Microsoft.AspNetCore.SignalR;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class MemberLeftRoomEventHandler : INotificationHandler<MemberLeftRoomDomainEvent>
+internal sealed class MemberLeftRoomEventHandler : IDomainEventHandler<MemberLeftRoomDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 

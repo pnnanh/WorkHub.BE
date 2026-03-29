@@ -1,4 +1,4 @@
-using BuildingBlocks.Persistence;
+﻿using BuildingBlocks.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,8 +26,8 @@ public static class NotificationsModule
         // Read Stores
         services.AddScoped<INotificationReadStore, NotificationReadStore>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<NotificationsApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<NotificationsApplicationMarker>();
 
         return services;
     }
@@ -37,3 +37,4 @@ public static class NotificationsModule
         app.MapHub<Hubs.NotificationHub>("/hubs/notifications");
     }
 }
+

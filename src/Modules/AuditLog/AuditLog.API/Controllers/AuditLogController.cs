@@ -1,4 +1,4 @@
-using AuditLog.API.Requests;
+﻿using AuditLog.API.Requests;
 using AuditLog.Application.Commands.LogAction;
 using AuditLog.Application.Queries.ExportAuditLogs;
 using AuditLog.Application.Queries.GetEntityAudit;
@@ -6,7 +6,7 @@ using AuditLog.Application.Queries.GetUserActivity;
 using AuditLog.Application.Queries.SearchAuditLogs;
 using BuildingBlocks.Api;
 using BuildingBlocks.Results;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Domain.Enums;
@@ -18,9 +18,9 @@ namespace AuditLog.API.Controllers;
 [Authorize]
 public sealed class AuditLogController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public AuditLogController(ISender sender)
+    public AuditLogController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -144,3 +144,4 @@ public record LogActionRequest(
     string? IpAddress,
     string? UserAgent,
     string? AdditionalData);
+

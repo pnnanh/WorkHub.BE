@@ -1,4 +1,4 @@
-using BuildingBlocks.Persistence;
+﻿using BuildingBlocks.Persistence;
 using Meetings.Application;
 using Meetings.Application.ReadStores;
 using Meetings.Domain.Repositories;
@@ -25,9 +25,10 @@ public static class MeetingsModule
         // Read Stores
         services.AddScoped<IMeetingReadStore, MeetingReadStore>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<MeetingsApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<MeetingsApplicationMarker>();
 
         return services;
     }
 }
+

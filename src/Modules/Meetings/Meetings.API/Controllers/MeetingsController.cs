@@ -1,6 +1,6 @@
-using BuildingBlocks.Api;
+﻿using BuildingBlocks.Api;
 using BuildingBlocks.Results;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Meetings.API.Requests;
 using Meetings.Application.Commands.AddAgendaItem;
 using Meetings.Application.Commands.AddAttendee;
@@ -34,9 +34,9 @@ namespace Meetings.API.Controllers;
 [Authorize]
 public sealed class MeetingsController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public MeetingsController(ISender sender)
+    public MeetingsController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -280,3 +280,4 @@ public sealed class MeetingsController : ControllerBase
         return result.ToActionResult(NoContent());
     }
 }
+

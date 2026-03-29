@@ -111,7 +111,7 @@ Rules:
 Rules:
 
 * Controllers must remain thin.
-* Use `MediatR` / `ISender` for dispatching commands and queries.
+* Use `IRequestSender` for commands/queries and `IEventPublisher` for domain events.
 * Controllers must not access repositories or DbContext.
 
 ---
@@ -339,10 +339,10 @@ When generating code:
 * Keep changes minimal and focused.
 * Ensure code follows the architecture rules defined above.
 
-## Quick Do / Don’t
+## Quick Do / Don't
 - Do: reuse existing abstractions in `BuildingBlocks` and `SharedKernel`.
 - Do: keep controllers thin and logic in domain/application.
-- Do: use MediatR + FluentValidation + Result pattern consistently.
-- Don’t: bypass architecture layers.
-- Don’t: introduce cross-module tight coupling.
-- Don’t: create alternative base abstractions when existing ones already exist.
+- Do: use IRequestSender/IEventPublisher + FluentValidation + Result pattern consistently.
+- Don't: bypass architecture layers.
+- Don't: introduce cross-module tight coupling.
+- Don't: create alternative base abstractions when existing ones already exist.

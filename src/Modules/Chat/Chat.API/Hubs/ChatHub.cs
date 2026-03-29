@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.Extensions.Logging;
 using SharedKernel.Interfaces;
 using System.Security.Claims;
@@ -16,16 +16,16 @@ public sealed class ChatHub : Hub
     private static readonly ConcurrentDictionary<string, DateTime> LastTypingSignals = new(StringComparer.Ordinal);
 
     private readonly IConnectionTracker _connectionTracker;
-    private readonly IMediator _mediator;
+    private readonly IRequestSender _sender;
     private readonly ILogger<ChatHub> _logger;
 
     public ChatHub(
         IConnectionTracker connectionTracker,
-        IMediator mediator,
+        IRequestSender sender,
         ILogger<ChatHub> logger)
     {
         _connectionTracker = connectionTracker;
-        _mediator = mediator;
+        _sender = sender;
         _logger = logger;
     }
 
@@ -155,7 +155,7 @@ public sealed class ChatHub : Hub
                 return;
             }
 
-            var result = await _mediator.Send(
+            var result = await _sender.Send(
                 new SendMessageCommand(
                     request.RoomId,
                     request.Content,

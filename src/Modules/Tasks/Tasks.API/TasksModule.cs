@@ -1,4 +1,4 @@
-using BuildingBlocks.Persistence;
+﻿using BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Tasks.Application;
@@ -25,11 +25,12 @@ public static class TasksModule
         // Read Stores
         services.AddScoped<ITasksReadStore, TasksReadStore>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<TasksApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<TasksApplicationMarker>();
 
         return services;
     }
 }
+
 
 

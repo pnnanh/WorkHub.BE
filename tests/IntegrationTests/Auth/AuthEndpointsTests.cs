@@ -2,6 +2,7 @@ using Auth.Application.Commands.Login;
 using Auth.Application.Commands.Register;
 using BuildingBlocks.Results;
 using FluentAssertions;
+using IntegrationTests.Testing;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -31,8 +32,8 @@ public class AuthEndpointsTests
             lastName = "User"
         };
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/register", payload);
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/register", payload);
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         body.Should().Contain(expectedUserId.ToString());
@@ -59,8 +60,8 @@ public class AuthEndpointsTests
             lastName = "User"
         };
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/register", payload);
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/register", payload);
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Auth.EmailAlreadyExists");
@@ -97,9 +98,9 @@ public class AuthEndpointsTests
             lastName = "User"
         };
 
-        var firstResponse = await client.PostAsJsonAsync("/api/v1/auth/register", payload);
-        var secondResponse = await client.PostAsJsonAsync("/api/v1/auth/register", payload);
-        var secondBody = await secondResponse.Content.ReadAsStringAsync();
+        var firstResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/register", payload);
+        var secondResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/register", payload);
+        var secondBody = await secondResponse.Content.ReadAsStringAsyncCt();
 
         firstResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         secondResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -144,8 +145,8 @@ public class AuthEndpointsTests
             lastName = "User"
         };
 
-        var call1 = client.PostAsJsonAsync("/api/v1/auth/register", payload);
-        var call2 = client.PostAsJsonAsync("/api/v1/auth/register", payload);
+        var call1 = client.PostAsJsonAsyncCt("/api/v1/auth/register", payload);
+        var call2 = client.PostAsJsonAsyncCt("/api/v1/auth/register", payload);
         var responses = await Task.WhenAll(call1, call2);
 
         responses.Count(r => r.StatusCode == HttpStatusCode.OK).Should().Be(1);
@@ -171,8 +172,8 @@ public class AuthEndpointsTests
             password = "StrongPass1"
         };
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", payload);
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/login", payload);
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("Auth.AccountNotActive");
@@ -208,8 +209,8 @@ public class AuthEndpointsTests
             password = "StrongPass1"
         };
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", payload);
-        var body = await response.Content.ReadAsStringAsync();
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/login", payload);
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         body.Should().Contain("access-token");

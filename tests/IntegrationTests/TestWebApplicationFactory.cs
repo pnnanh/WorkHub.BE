@@ -1,4 +1,4 @@
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -38,7 +38,7 @@ internal sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<ISender>();
+            services.RemoveAll<IRequestSender>();
             services.RemoveAll(typeof(IHostedService));
             services.RemoveAll<IAuthenticationSchemeProvider>();
 
@@ -62,7 +62,7 @@ internal sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
                 services.AddSingleton<IAuthorizationHandler, AllowAllAuthorizationHandler>();
             }
 
-            services.AddSingleton<ISender>(new StubSender(_responseFactory));
+            services.AddSingleton<IRequestSender>(new StubSender(_responseFactory));
         });
     }
 }
@@ -122,7 +122,7 @@ internal sealed class AllowAllAuthorizationHandler : IAuthorizationHandler
     }
 }
 
-internal sealed class StubSender : ISender
+internal sealed class StubSender : IRequestSender
 {
     private readonly Func<object, object?> _responseFactory;
 
@@ -131,9 +131,15 @@ internal sealed class StubSender : ISender
         _responseFactory = responseFactory;
     }
 
-    public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+    public Task Send(ICommand command, CancellationToken cancellationToken = default)
     {
-        var response = _responseFactory(request);
+        var response = _responseFactory(command);
+        return response is Task task ? task : Task.CompletedTask;
+    }
+
+    public Task<TResponse> Send<TResponse>(ICommand<TResponse> command, CancellationToken cancellationToken = default)
+    {
+        var response = _responseFactory(command);
         if (response is TResponse typed)
         {
             return Task.FromResult(typed);
@@ -141,31 +147,25 @@ internal sealed class StubSender : ISender
 
         if (response is null)
         {
-            throw new InvalidOperationException($"No stubbed response for request type {request.GetType().Name}");
+            throw new InvalidOperationException($"No stubbed response for request type {command.GetType().Name}");
         }
 
         throw new InvalidOperationException($"Stubbed response type {response.GetType().Name} does not match expected {typeof(TResponse).Name}");
     }
 
-    public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
-        where TRequest : IRequest
+    public Task<TResponse> Send<TResponse>(IQuery<TResponse> query, CancellationToken cancellationToken = default)
     {
-        var response = _responseFactory(request!);
-        return response is Task task ? task : Task.CompletedTask;
-    }
+        var response = _responseFactory(query);
+        if (response is TResponse typed)
+        {
+            return Task.FromResult(typed);
+        }
 
-    public Task<object?> Send(object request, CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(_responseFactory(request));
-    }
+        if (response is null)
+        {
+            throw new InvalidOperationException($"No stubbed response for request type {query.GetType().Name}");
+        }
 
-    public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> request, CancellationToken cancellationToken = default)
-    {
-        throw new NotSupportedException("Streaming is not used in these tests.");
-    }
-
-    public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default)
-    {
-        throw new NotSupportedException("Streaming is not used in these tests.");
+        throw new InvalidOperationException($"Stubbed response type {response.GetType().Name} does not match expected {typeof(TResponse).Name}");
     }
 }

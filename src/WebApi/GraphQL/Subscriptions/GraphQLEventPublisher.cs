@@ -1,5 +1,4 @@
 using HotChocolate.Subscriptions;
-using MediatR;
 using BuildingBlocks.Application.Events;
 
 namespace WebApi.GraphQL.Subscriptions;

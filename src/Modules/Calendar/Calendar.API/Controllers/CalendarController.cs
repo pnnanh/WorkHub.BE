@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using BuildingBlocks.Api;
 using BuildingBlocks.Results;
@@ -16,7 +16,7 @@ using Calendar.Application.Queries.GetCalendar;
 using Calendar.Application.Queries.GetEventAttendees;
 using Calendar.Application.Queries.GetEventDetails;
 using Calendar.Application.Queries.SuggestMeetingTimes;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Domain.Enums;
@@ -28,9 +28,9 @@ namespace Calendar.API.Controllers;
 [Authorize]
 public sealed class CalendarController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public CalendarController(ISender sender)
+    public CalendarController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -189,3 +189,4 @@ public sealed class CalendarController : ControllerBase
             return result.ToActionResult(Ok);
         }
     }
+

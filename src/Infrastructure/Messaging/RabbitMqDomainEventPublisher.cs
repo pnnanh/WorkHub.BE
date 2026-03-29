@@ -1,5 +1,5 @@
 using BuildingBlocks.Messaging;
-using MediatR;
+using BuildingBlocks.Domain;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
@@ -11,10 +11,10 @@ namespace Infrastructure.Messaging;
 public interface IDomainEventPublisher
 {
     Task PublishAsync<TEvent>(TEvent domainEvent, CancellationToken ct = default)
-        where TEvent : INotification;
+        where TEvent : IDomainEvent;
 
     Task PublishBatchAsync<TEvent>(IEnumerable<TEvent> domainEvents, CancellationToken ct = default)
-        where TEvent : INotification;
+        where TEvent : IDomainEvent;
 }
 
 /// <summary>
@@ -37,7 +37,7 @@ public sealed class RabbitMqDomainEventPublisher : IDomainEventPublisher
     public async Task PublishAsync<TEvent>(
         TEvent domainEvent,
         CancellationToken ct = default)
-        where TEvent : INotification
+        where TEvent : IDomainEvent
     {
         try
         {
@@ -74,7 +74,7 @@ public sealed class RabbitMqDomainEventPublisher : IDomainEventPublisher
     public async Task PublishBatchAsync<TEvent>(
         IEnumerable<TEvent> domainEvents,
         CancellationToken ct = default)
-        where TEvent : INotification
+        where TEvent : IDomainEvent
     {
         var tasks = domainEvents.Select(e => PublishAsync(e, ct));
         await Task.WhenAll(tasks);
@@ -89,7 +89,7 @@ public sealed class RabbitMqDomainEventPublisher : IDomainEventPublisher
     /// Generates routing key from event type name
     /// Example: TaskCreatedDomainEvent -> task.created
     /// </summary>
-    private static string GetRoutingKey<TEvent>() where TEvent : INotification
+    private static string GetRoutingKey<TEvent>() where TEvent : IDomainEvent
     {
         var eventName = typeof(TEvent).Name;
 

@@ -1,39 +1,27 @@
 using FluentValidation;
-using MediatR;
 using BuildingBlocks.Results;
 
 namespace BuildingBlocks.Validation;
 
 /// <summary>
-/// MediatR pipeline behavior for automatic validation
+/// Validation helper retained for backward compatibility during mediator migration.
 /// </summary>
-/// <typeparam name="TRequest">The type of request</typeparam>
-/// <typeparam name="TResponse">The type of response</typeparam>
-public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : IRequest<TResponse>
-    where TResponse : Results.Result
+public static class ValidationBehavior
 {
-    private readonly IEnumerable<IValidator<TRequest>> _validators;
-
-    public ValidationBehavior(IEnumerable<IValidator<TRequest>> validators)
-    {
-        _validators = validators;
-    }
-
-    public async Task<TResponse> Handle(
+    public static async Task<Result?> ValidateAsync<TRequest>(
         TRequest request,
-        RequestHandlerDelegate<TResponse> next,
+        IEnumerable<IValidator<TRequest>> validators,
         CancellationToken cancellationToken)
     {
-        if (!_validators.Any())
+        if (!validators.Any())
         {
-            return await next();
+            return null;
         }
 
         var context = new ValidationContext<TRequest>(request);
 
         var validationResults = await Task.WhenAll(
-            _validators.Select(v => v.ValidateAsync(context, cancellationToken)));
+            validators.Select(v => v.ValidateAsync(context, cancellationToken)));
 
         var failures = validationResults
             .Where(r => !r.IsValid)
@@ -43,11 +31,10 @@ public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TReques
         if (failures.Any())
         {
             var errorMessage = string.Join("; ", failures.Select(f => f.ErrorMessage));
-            var error = Results.Error.Validation("Validation.Failed", errorMessage);
-
-            return (TResponse)(object)Results.Result.Failure(error);
+            var error = Error.Validation("Validation.Failed", errorMessage);
+            return Result.Failure(error);
         }
 
-        return await next();
+        return null;
     }
 }

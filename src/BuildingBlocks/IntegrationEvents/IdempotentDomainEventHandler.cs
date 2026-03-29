@@ -1,11 +1,10 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.Idempotency;
-using MediatR;
 using Microsoft.Extensions.Logging;
 
 namespace BuildingBlocks.IntegrationEvents;
 
-public abstract class IdempotentDomainEventHandler<TEvent> : INotificationHandler<TEvent>
+public abstract class IdempotentDomainEventHandler<TEvent> : IDomainEventHandler<TEvent>
     where TEvent : IDomainEvent
 {
     private readonly IIdempotencyStore _idempotency;
