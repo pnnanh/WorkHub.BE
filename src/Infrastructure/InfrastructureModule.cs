@@ -1,6 +1,8 @@
 using BuildingBlocks.Idempotency;
 using BuildingBlocks.Messaging;
 using BuildingBlocks.Outbox;
+using BuildingBlocks.Cqrs;
+using BuildingBlocks.Domain;
 using Infrastructure.Caching;
 using Infrastructure.Email;
 using Infrastructure.Messaging;
@@ -15,6 +17,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 using SharedKernel.Application;
 using SharedKernel.Infrastructure;
@@ -42,6 +45,8 @@ public static class InfrastructureModule
         // Register Outbox infrastructure
         services.AddScoped<IOutboxRepository, OutboxRepository>();
         services.AddScoped<OutboxProcessor>();
+
+        RegisterMediatorMigrationServices(services, configuration);
 
         // Register Scheduled Jobs repository (same schema as Outbox)
         services.AddScoped<BuildingBlocks.ScheduledJobs.IScheduledJobRepository, ScheduledJobRepository>();
@@ -139,7 +144,48 @@ public static class InfrastructureModule
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
+        RegisterMediatorMigrationServices(services, configuration);
+
         return services;
+    }
+
+    private static void RegisterMediatorMigrationServices(
+        IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services.Configure<MediatorMigrationOptions>(
+            configuration.GetSection(MediatorMigrationOptions.SectionName));
+
+        services.AddSingleton<IMediatorMigrationTelemetry, MediatorMigrationTelemetry>();
+
+        services.AddScoped<DefaultRequestSenderAdapter>();
+        services.AddScoped<CustomRequestSender>();
+        services.AddScoped<DualRunRequestSender>();
+
+        services.AddScoped<DefaultEventPublisherAdapter>();
+        services.AddScoped<CustomEventPublisher>();
+
+        services.AddScoped<IRequestSender>(sp =>
+        {
+            var options = sp.GetRequiredService<IOptionsSnapshot<MediatorMigrationOptions>>().Value;
+
+            return options.Mode.ToLowerInvariant() switch
+            {
+                "custom" => sp.GetRequiredService<CustomRequestSender>(),
+                "dualrun" => sp.GetRequiredService<DualRunRequestSender>(),
+                _ => sp.GetRequiredService<DefaultRequestSenderAdapter>()
+            };
+        });
+
+        services.AddScoped<IEventPublisher>(sp =>
+        {
+            var options = sp.GetRequiredService<IOptionsSnapshot<MediatorMigrationOptions>>().Value;
+
+            // Event dual-run is intentionally disabled to avoid duplicate side effects.
+            return options.Mode.Equals("custom", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<CustomEventPublisher>()
+                : sp.GetRequiredService<DefaultEventPublisherAdapter>();
+        });
     }
 
     /// <summary>

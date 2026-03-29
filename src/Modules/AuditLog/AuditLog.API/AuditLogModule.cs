@@ -1,4 +1,4 @@
-using AuditLog.Application;
+﻿using AuditLog.Application;
 using AuditLog.Application.ReadStores;
 using AuditLog.Domain.Repositories;
 using AuditLog.Infrastructure.EF;
@@ -25,9 +25,10 @@ public static class AuditLogModule
         // Read Stores
         services.AddScoped<IAuditLogReadStore, AuditLogReadStore>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<AuditLogApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<AuditLogApplicationMarker>();
 
         return services;
     }
 }
+

@@ -1,4 +1,4 @@
-using BuildingBlocks.Persistence;
+﻿using BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Teams.Application;
@@ -30,10 +30,11 @@ public static class TeamsModule
         // Services
         services.AddScoped<ITeamMembershipLookupService, TeamMembershipLookupService>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<TeamsApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<TeamsApplicationMarker>();
 
         return services;
     }
 }
+
 

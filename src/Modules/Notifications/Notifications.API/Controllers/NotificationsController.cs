@@ -1,6 +1,6 @@
-using BuildingBlocks.Api;
+﻿using BuildingBlocks.Api;
 using BuildingBlocks.Results;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Notifications.API.Requests;
@@ -23,9 +23,9 @@ namespace Notifications.API.Controllers;
 [Authorize]
 public sealed class NotificationsController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public NotificationsController(ISender sender)
+    public NotificationsController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -144,3 +144,4 @@ public sealed class NotificationsController : ControllerBase
             return result.ToActionResult(Ok);
         }
     }
+

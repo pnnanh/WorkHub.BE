@@ -1,4 +1,4 @@
-using Auth.Application;
+﻿using Auth.Application;
 using Auth.Application.Services;
 using Auth.Domain.Repositories;
 using Auth.Infrastructure.EF;
@@ -27,10 +27,11 @@ public static class AuthModule
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IAuthUserLookupService, AuthUserLookupService>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<AuthApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<AuthApplicationMarker>();
 
         return services;
     }
 }
+
 

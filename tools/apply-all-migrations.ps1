@@ -29,6 +29,11 @@ Write-Host ""
 # Define all migrations to apply
 $migrations = @(
     @{
+        Name = "BuildingBlocks"
+        Project = "src\BuildingBlocks\BuildingBlocks.csproj"
+        Context = "OutboxDbContext"
+    },
+    @{
         Name = "Auth"
         Project = "src\Modules\Auth\Auth.Infrastructure\Auth.Infrastructure.csproj"
         Context = "AuthDbContext"

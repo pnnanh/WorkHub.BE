@@ -1,5 +1,5 @@
 using GreenDonut;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Teams.Application.Queries.GetTeamDetails;
 
 namespace WebApi.GraphQL.DataLoaders;
@@ -10,15 +10,15 @@ namespace WebApi.GraphQL.DataLoaders;
 /// </summary>
 public class TeamsDataLoader : BatchDataLoader<Guid, TeamDetailsDto>
 {
-    private readonly IMediator _mediator;
+    private readonly IRequestSender _sender;
 
     public TeamsDataLoader(
-        IMediator mediator,
+        IRequestSender sender,
         IBatchScheduler batchScheduler,
         DataLoaderOptions? options = null)
         : base(batchScheduler, options ?? new DataLoaderOptions())
     {
-        _mediator = mediator;
+        _sender = sender;
     }
 
     protected override async Task<IReadOnlyDictionary<Guid, TeamDetailsDto>> LoadBatchAsync(
@@ -32,7 +32,7 @@ public class TeamsDataLoader : BatchDataLoader<Guid, TeamDetailsDto>
         foreach (var teamId in teamIds)
         {
             var query = new GetTeamDetailsQuery(teamId);
-            var result = await _mediator.Send(query, cancellationToken);
+            var result = await _sender.Send(query, cancellationToken);
 
             if (result.IsSuccess && result.Value != null)
             {

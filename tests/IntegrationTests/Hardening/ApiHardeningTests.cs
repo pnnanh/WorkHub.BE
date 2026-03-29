@@ -2,6 +2,7 @@ using Auth.Application.Commands.Login;
 using BuildingBlocks.Results;
 using Chat.Application.Commands.ReactToMessage;
 using FluentAssertions;
+using IntegrationTests.Testing;
 using Notifications.Application.Commands.MarkAsRead;
 using Organization.Application.Commands.TransferOwnership;
 using SharedKernel.Authorization;
@@ -23,7 +24,7 @@ public class ApiHardeningTests
         await using var factory = new TestWebApplicationFactory(_ => Result.Success(), authenticate: false);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync($"/api/v1/users/{Guid.NewGuid()}");
+        var response = await client.GetAsyncCt($"/api/v1/users/{Guid.NewGuid()}");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -42,7 +43,7 @@ public class ApiHardeningTests
                 bypassAuthorization: false);
 
             using var client = factory.CreateClient();
-            var response = await client.PostAsJsonAsync("/api/v1/tasks", new
+            var response = await client.PostAsJsonAsyncCt("/api/v1/tasks", new
             {
                 organizationId = Guid.NewGuid(),
                 teamId = Guid.NewGuid(),
@@ -71,13 +72,13 @@ public class ApiHardeningTests
 
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "pending.user@workhub.local",
             password = "StrongPass1"
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         body.Should().Contain("errorCode");
@@ -99,7 +100,7 @@ public class ApiHardeningTests
         using var client = factory.CreateClient();
         var query = Uri.EscapeDataString("' OR 1=1; -- <script>alert(1)</script> %_[]");
 
-        var response = await client.GetAsync($"/api/v1/users/search?searchTerm={query}&pageNumber=1&pageSize=20");
+        var response = await client.GetAsyncCt($"/api/v1/users/search?searchTerm={query}&pageNumber=1&pageSize=20");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -116,7 +117,7 @@ public class ApiHardeningTests
         var correlationId = Guid.NewGuid().ToString();
         client.DefaultRequestHeaders.Add("X-Correlation-Id", correlationId);
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "pending.user@workhub.local",
             password = "StrongPass1"
@@ -137,13 +138,13 @@ public class ApiHardeningTests
         using var client = factory.CreateClient();
         var password = "SuperSecretPass123!";
 
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "test.user@workhub.local",
             password
         });
 
-        var body = await response.Content.ReadAsStringAsync();
+        var body = await response.Content.ReadAsStringAsyncCt();
 
         body.Should().NotContain(password);
     }
@@ -176,8 +177,8 @@ public class ApiHardeningTests
         var orgId = Guid.NewGuid();
         var payload = new { newOwnerId = Guid.NewGuid() };
 
-        var call1 = client.PutAsJsonAsync($"/api/v1/organizations/{orgId}/transfer-ownership", payload);
-        var call2 = client.PutAsJsonAsync($"/api/v1/organizations/{orgId}/transfer-ownership", payload);
+        var call1 = client.PutAsJsonAsyncCt($"/api/v1/organizations/{orgId}/transfer-ownership", payload);
+        var call2 = client.PutAsJsonAsyncCt($"/api/v1/organizations/{orgId}/transfer-ownership", payload);
         var responses = await Task.WhenAll(call1, call2);
 
         responses.Count(r => r.StatusCode == HttpStatusCode.NoContent).Should().Be(1);
@@ -212,8 +213,8 @@ public class ApiHardeningTests
         var taskId = Guid.NewGuid();
         var payload = new { assigneeId = Guid.NewGuid() };
 
-        var call1 = client.PutAsJsonAsync($"/api/v1/tasks/{taskId}/assign", payload);
-        var call2 = client.PutAsJsonAsync($"/api/v1/tasks/{taskId}/assign", payload);
+        var call1 = client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/assign", payload);
+        var call2 = client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/assign", payload);
         var responses = await Task.WhenAll(call1, call2);
 
         responses.Count(r => r.StatusCode == HttpStatusCode.NoContent).Should().Be(1);
@@ -248,8 +249,8 @@ public class ApiHardeningTests
         var messageId = Guid.NewGuid();
         var payload = new { reaction = Reaction.ThumbsUp };
 
-        var call1 = client.PostAsJsonAsync($"/api/v1/chat/messages/{messageId}/react", payload);
-        var call2 = client.PostAsJsonAsync($"/api/v1/chat/messages/{messageId}/react", payload);
+        var call1 = client.PostAsJsonAsyncCt($"/api/v1/chat/messages/{messageId}/react", payload);
+        var call2 = client.PostAsJsonAsyncCt($"/api/v1/chat/messages/{messageId}/react", payload);
         var responses = await Task.WhenAll(call1, call2);
 
         responses.Count(r => r.StatusCode == HttpStatusCode.NoContent).Should().Be(1);
@@ -283,8 +284,8 @@ public class ApiHardeningTests
         using var client = factory.CreateClient();
         var notificationId = Guid.NewGuid();
 
-        var call1 = client.PutAsync($"/api/v1/notifications/{notificationId}/read", null);
-        var call2 = client.PutAsync($"/api/v1/notifications/{notificationId}/read", null);
+        var call1 = client.PutAsyncCt($"/api/v1/notifications/{notificationId}/read", null);
+        var call2 = client.PutAsyncCt($"/api/v1/notifications/{notificationId}/read", null);
         var responses = await Task.WhenAll(call1, call2);
 
         responses.Count(r => r.StatusCode == HttpStatusCode.NoContent).Should().Be(1);
@@ -302,7 +303,7 @@ public class ApiHardeningTests
         using var client = factory.CreateClient();
 
         var stopwatch = Stopwatch.StartNew();
-        var response = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var response = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "pending.user@workhub.local",
             password = "StrongPass1"
@@ -324,7 +325,7 @@ public class ApiHardeningTests
         using var client = factory.CreateClient();
 
         var calls = Enumerable.Range(0, 20).Select(_ =>
-            client.PostAsJsonAsync("/api/v1/auth/login", new
+            client.PostAsJsonAsyncCt("/api/v1/auth/login", new
             {
                 email = "pending.user@workhub.local",
                 password = "StrongPass1"

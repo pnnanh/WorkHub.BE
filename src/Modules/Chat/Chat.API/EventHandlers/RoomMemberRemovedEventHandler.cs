@@ -1,11 +1,11 @@
-using MediatR;
+using BuildingBlocks.Domain;
 using Microsoft.AspNetCore.SignalR;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class RoomMemberRemovedEventHandler : INotificationHandler<RoomMemberRemovedDomainEvent>
+internal sealed class RoomMemberRemovedEventHandler : IDomainEventHandler<RoomMemberRemovedDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 

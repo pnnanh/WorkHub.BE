@@ -1,5 +1,5 @@
 using GreenDonut;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Organization.Application.Queries.GetOrganizationDetails;
 
 namespace WebApi.GraphQL.DataLoaders;
@@ -26,7 +26,7 @@ public class OrganizationsDataLoader : BatchDataLoader<Guid, OrganizationDetails
         CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
-        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var sender = scope.ServiceProvider.GetRequiredService<IRequestSender>();
 
         // Load organizations one by one (can be optimized with batch query later)
         var organizations = new Dictionary<Guid, OrganizationDetailsDto>();
@@ -34,7 +34,7 @@ public class OrganizationsDataLoader : BatchDataLoader<Guid, OrganizationDetails
         foreach (var orgId in organizationIds)
         {
             var query = new GetOrganizationDetailsQuery(orgId);
-            var result = await mediator.Send(query, cancellationToken);
+            var result = await sender.Send(query, cancellationToken);
 
             if (result.IsSuccess && result.Value != null)
             {

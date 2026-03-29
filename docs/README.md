@@ -1,59 +1,112 @@
-# WorkHub Backend Documentation
+﻿# WorkHub Backend Documentation
 
-**Version:** 3.2.1  
-**Target Framework:** .NET 10  
-**Architecture:** Modular Monolith | Clean Architecture | DDD
+**Version:** 3.2.1 | **Framework:** .NET 10 | **Architecture:** Modular Monolith + Clean Architecture + DDD + CQRS
 
 ---
 
-## Start Here
+## Quick Start
 
-- `QUICK_START.md` — quick project setup
-- `DEVELOPER_GUIDE.md` — onboarding for new developers
-- `API_REFERENCE.md` — REST/GraphQL endpoint reference
-- `architecture/OVERVIEW.md` — high-level architecture overview
+### Prerequisites
 
----
+- .NET 10 SDK
+- SQL Server 2022+ (or LocalDB)
+- Redis 7+
+- RabbitMQ 3+ (optional for local dev)
+- Docker Desktop (recommended)
 
-## Documentation Map
+### 1. Start Infrastructure
 
-For role-based and priority-based navigation, see:
+```bash
+docker compose up -d
+```
 
-- `DOCS_INDEX.md`
+Services: SQL Server (:1433), Redis (:6379), RabbitMQ (:5672/:15672), Elasticsearch (:9200), Redis Commander (:8081), Adminer (:8080).
 
----
+### 2. Apply Migrations
 
-## Recommended Reading Paths
+```powershell
+.\tools\apply-all-migrations.ps1
+```
 
-### Backend
-1. `QUICK_START.md`
-2. `DEVELOPER_GUIDE.md`
-3. `guides/DEVELOPMENT.md`
-4. `guides/TESTING.md`
+### 3. Run
 
-### Frontend
-1. `QUICK_START.md`
-2. `API_REFERENCE.md`
-3. `reference/GRAPHQL.md`
+```bash
+# WebApi
+dotnet run --project src/WebApi
 
-### DevOps
-1. `guides/DEPLOYMENT.md`
-2. `reference/CONFIGURATION.md`
-3. `reference/DATABASE.md`
+# Background Worker (separate terminal)
+dotnet run --project src/WorkHub.OutboxWorker
+```
 
----
+### 4. Verify
 
-## Folder Structure (High-Level)
-
-- `architecture/` — architecture, patterns, decisions
-- `guides/` — development and operations guides
-- `modules/` — module-level business logic
-- `reference/` — deep reference documentation
-- `archive/` — legacy or low-priority documents
+| Endpoint | URL |
+|----------|-----|
+| REST API | `https://localhost:7117/api/v1/` |
+| GraphQL | `https://localhost:7117/graphql` |
+| Health | `https://localhost:7117/health` |
+| Swagger | `https://localhost:7117/swagger` |
 
 ---
 
-## Notes
+## Documentation
 
-- Legacy or non-onboarding documents are moved to `archive/`.
-- Follow `DOCS_INDEX.md` to avoid information overload.
+| Document | Content |
+|----------|---------|
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Architecture, project structure, patterns, decisions, request flow |
+| [DEVELOPMENT.md](./DEVELOPMENT.md) | Setup, coding standards, contributing, testing, troubleshooting |
+| [MODULES.md](./MODULES.md) | All 11 business modules — domain models, features, rules, schemas |
+| [API_REFERENCE.md](./API_REFERENCE.md) | REST (118 endpoints) + GraphQL (15 operations + 9 subscriptions) + SignalR hubs |
+| [INFRASTRUCTURE.md](./INFRASTRUCTURE.md) | Configuration, database, caching, messaging, deployment, health checks |
+| [CHANGELOG.md](./CHANGELOG.md) | Version history |
+
+---
+
+## Project Overview
+
+```
+src/
+├── BuildingBlocks/          # Shared technical abstractions (CQRS, Result, Outbox, Pagination)
+├── SharedKernel/            # Shared domain concepts (Enums, Value Objects, Errors, Authorization)
+├── Infrastructure/          # Cross-cutting implementations (Redis, RabbitMQ, Email, Search)
+├── WebApi/                  # Host (REST, GraphQL, SignalR, Middleware)
+├── WorkHub.OutboxWorker/    # Background worker (Outbox, Scheduled Jobs, Reminders, Cleanup)
+└── Modules/                 # 11 business modules
+    └── <Module>/
+        ├── <Module>.API/            # Controllers, requests, module registration
+        ├── <Module>.Application/    # Commands, queries, handlers, validators, DTOs
+        ├── <Module>.Domain/         # Aggregates, entities, value objects, domain events
+        └── <Module>.Infrastructure/ # EF Core, repositories, migrations
+```
+
+### Modules
+
+| Module | Schema | Aggregate Roots | Endpoints |
+|--------|--------|-----------------|-----------|
+| Auth | `auth` | RefreshToken | 8 |
+| Users | `users` | User | 10 |
+| Organization | `organization` | Organization | 15 |
+| Teams | `teams` | Team | 12 |
+| Tasks | `tasks` | Task | 26 |
+| Calendar | `calendar` | CalendarEvent | 13 |
+| Meetings | `meetings` | Meeting | 20 |
+| Chat | `chat` | ChatRoom, Message | 17 |
+| Notifications | `notifications` | Notification | 11 |
+| FileStorage | `filestorage` | FileRecord | 11 |
+| AuditLog | `auditlog` | AuditLogEntry | 5 |
+
+### Key Abstractions
+
+| Abstraction | Location | Purpose |
+|-------------|----------|---------|
+| `IRequestSender` | BuildingBlocks/Cqrs | Dispatch commands and queries (custom DI-based resolver) |
+| `IEventPublisher` | BuildingBlocks/Domain | Publish domain events |
+| `ICommand<T>` / `IQuery<T>` | BuildingBlocks/Cqrs | CQRS message contracts |
+| `Result<T>` / `Error` | BuildingBlocks/Results | Railway-oriented error handling |
+| `AggregateRoot<TId>` | BuildingBlocks/Domain | DDD aggregate base with domain events + row version |
+| `Entity<TId>` / `ValueObject` | BuildingBlocks/Domain | DDD building blocks |
+| `OutboxInterceptor` | BuildingBlocks/Persistence | Captures domain events on SaveChanges |
+| `ValidationBehavior` | BuildingBlocks/Validation | FluentValidation pipeline for commands/queries |
+| `ICachedQuery` | SharedKernel/Caching | Opt-in query caching marker |
+| `ICurrentUserService` | SharedKernel/Interfaces | Request context (UserId, Roles, Permissions) |
+| `IUnitOfWork` | SharedKernel/Interfaces | Transaction boundary per command |

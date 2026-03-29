@@ -1,892 +1,442 @@
 # API Reference
 
-This document provides a comprehensive reference for all API endpoints in the WorkHub Backend.
-
-**Version:** 3.2.1  
-**Last Updated:** February 2026
+**Total Surface:** 118 REST endpoints + 15 GraphQL operations + 9 subscriptions + 2 SignalR hubs + 1 SSE stream
 
 ---
 
-## ?? Implementation Status
+## Table of Contents
 
-### Module Summary
-
-| Module | Schema | Aggregate Roots | Endpoints | Status |
-|--------|--------|-----------------|-----------|--------|
-| **Auth** | `auth` | RefreshToken | 8 | ? Complete |
-| **Users** | `users` | User | 10 | ? Complete |
-| **Organization** | `organization` | Organization | 15 | ? Complete |
-| **Teams** | `teams` | Team | 12 | ? Complete |
-| **Tasks** | `tasks` | Task | 26 | ? Complete |
-| **Calendar** | `calendar` | CalendarEvent | 13 | ? Complete |
-| **Meetings** | `meetings` | Meeting | 20 | ? Complete |
-| **Chat** | `chat` | ChatRoom, Message | 16 | ? Complete |
-| **Notifications** | `notifications` | Notification | 10 | ? Complete |
-| **FileStorage** | `files` | FileMetadata | 11 | ? Complete |
-| **AuditLog** | `audit` | AuditLogEntry | 5 | ? Complete |
-| **TOTAL** | | | **146** | **? 100% Complete** |
-
----
-
-
-
-## ?? Roles & Permissions
-
-### System Roles
-
-| Role | Scope | Description |
-|------|-------|-------------|
-| **Guest** | Public | Auth endpoints only |
-| **Authenticated User** | Personal | Access to joined organizations |
-| **Organization Owner** | Organization | Full control over organization |
-| **Organization Admin** | Organization | Manage members, teams, settings |
-| **Organization Member** | Organization | Read-only access, create tasks/meetings |
-| **Team Lead** | Team | Full control over team |
-| **Team Member** | Team | Team tasks, chat, meetings |
-| **System Admin** | System | Audit logs, user management |
-
-### Permission Matrix
-
-| Operation | Guest | User | Org Member | Org Admin | Org Owner | Team Lead |
-|-----------|:-----:|:----:|:----------:|:---------:|:---------:|:---------:|
-| Register/Login | ? | ? | ? | ? | ? | ? |
-| View Profile | ? | ? | ? | ? | ? | ? |
-| Create Organization | ? | ? | ? | ? | ? | ? |
-| Add Org Member | ? | ? | ? | ? | ? | ? |
-| Archive Organization | ? | ? | ? | ? | ? | ? |
-| Create Team | ? | ? | ? | ? | ? | ? |
-| Add Team Member | ? | ? | ? | ? | ? | ? |
-| Create Task | ? | ? | ? | ? | ? | ? |
-| Assign Task | ? | ? | ? | ? | ? | ? |
-| View Tasks | ? | ? | ? | ? | ? | ? |
-| Create Meeting | ? | ? | ? | ? | ? | ? |
-| Cancel Meeting | ? | ? | ? | ? | ? | ? (own) |
+- [Authentication](#authentication)
+- [REST API](#rest-api)
+  - [Auth (8)](#auth)
+  - [Users (10)](#users)
+  - [Organizations (15)](#organizations)
+  - [Teams (12)](#teams)
+  - [Tasks (26)](#tasks)
+  - [Calendar (13)](#calendar)
+  - [Meetings (20)](#meetings)
+  - [Chat (17)](#chat)
+  - [User Presence (4)](#user-presence)
+  - [Notifications (10)](#notifications)
+  - [Notification Stream (1)](#notification-stream)
+  - [FileStorage (11)](#filestorage)
+  - [AuditLog (5)](#auditlog)
+- [GraphQL API](#graphql-api)
+- [GraphQL Usage Examples](#graphql-usage-examples)
+- [SignalR Hubs](#signalr-hubs)
+- [Common Patterns](#common-patterns)
 
 ---
 
-## ?? Overview
+## Authentication
 
-| Base URL | `https://localhost:7117/api/v1` |
-|----------|--------------------------------|
-| Authentication | JWT Bearer Token |
-| Content-Type | `application/json` |
-| API Versioning | URL path (`/api/v1/`) |
+All endpoints require `Authorization: Bearer <JWT>` unless marked **Public**.
 
-### Response Format
+- **Access Token:** JWT, 15 min TTL, HMAC-SHA256
+- **Refresh Token:** One-time use, 7 day TTL, rotation on each refresh
+- **Rate Limiting:** Per-user + per-IP (configurable per endpoint group)
 
-**Success Response:**
+---
+
+## REST API
+
+Base URL: `/api/v1`
+
+### Auth
+
+**Route prefix:** `/api/v1/auth`
+
+| Method | Route | Description | Auth | Rate Limit |
+|--------|-------|-------------|------|------------|
+| POST | `/register` | Register new user | Public | 10/min |
+| POST | `/login` | Login (returns JWT + refresh token) | Public | 10/min |
+| POST | `/verify-email` | Verify email with token | Public | 10/min |
+| POST | `/refresh` | Refresh access token (token rotation) | Public | 10/min |
+| PUT | `/change-password` | Change password (revokes all tokens) | Bearer | Default |
+| POST | `/logout` | Logout (revoke refresh token) | Bearer | Default |
+| POST | `/forgot-password` | Request password reset (always returns 200) | Public | 5/min |
+| POST | `/reset-password` | Reset password with token | Public | 5/min |
+
+**Request/Response Examples:**
+
 ```json
-{
-  "data": { ... },
-  "message": "Operation successful"
-}
-```
-
-**Error Response (ProblemDetails):**
-```json
-{
-  "type": "https://tools.ietf.org/html/rfc7231#section-6.5.1",
-  "title": "Validation Error",
-  "status": 400,
-  "detail": "One or more validation errors occurred.",
-  "instance": "/api/v1/tasks",
-  "traceId": "00-abc123...",
-  "errorCode": "Validation.Failed"
-}
-```
-
----
-
-## ?? Authentication Module
-
-Base path: `/api/v1/auth`
-
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/register` | Register new user | No |
-| POST | `/login` | User login | No |
-| POST | `/verify-email` | Verify email address | No |
-| POST | `/refresh` | Refresh access token | No |
-| PUT | `/change-password` | Change password | Yes |
-| POST | `/logout` | Logout user | Yes |
-| POST | `/forgot-password` | Request password reset | No |
-| POST | `/reset-password` | Reset password with token | No |
-
-### Register User
-```http
-POST /api/v1/auth/register
-Content-Type: application/json
-
+// POST /api/v1/auth/login
 {
   "email": "user@example.com",
-  "password": "SecurePass123!",
-  "firstName": "John",
-  "lastName": "Doe"
+  "password": "SecureP@ss1"
 }
-```
-
-**Response (200 OK):**
-```json
+// → 200 OK
 {
-  "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
-}
-```
-
-### Login
-```http
-POST /api/v1/auth/login
-Content-Type: application/json
-
-{
-  "email": "user@example.com",
-  "password": "SecurePass123!"
-}
-```
-
-**Response (200 OK):**
-```json
-{
-  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
-  "refreshToken": "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4...",
-  "expiresAt": "2025-03-15T12:30:00Z"
-}
-```
-
-### Refresh Token
-```http
-POST /api/v1/auth/refresh
-Content-Type: application/json
-
-{
-  "refreshToken": "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4..."
+  "accessToken": "eyJ...",
+  "refreshToken": "a1b2c3...",
+  "expiresAt": "2026-03-29T12:15:00Z"
 }
 ```
 
 ---
 
-## ?? System & Observability
+### Users
 
-### Health Checks
+**Route prefix:** `/api/v1/users` | **Auth:** Bearer (all endpoints)
 
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| GET | `/health` | Aggregated health status | No |
-| GET | `/health/live` | Liveness probe | No |
-| GET | `/health/ready` | Readiness probe | No |
-
-**Example:**
-```http
-GET /health
-```
-
-### Metrics
-
-Base path: `/api/v1/metrics`
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| GET | `/` | Metrics summary | Yes |
-
-**Example:**
-```http
-GET /api/v1/metrics
-Authorization: Bearer {accessToken}
-```
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| GET | `/me` | Current user profile | — |
+| GET | `/{id}` | User profile by ID | `id: Guid` (route) |
+| PUT | `/{id}/profile` | Update profile (self or admin) | `id: Guid` (route), body: `UpdateProfileCommand` |
+| DELETE | `/{id}` | Deactivate user (soft delete) | `id: Guid` (route), body: `DeactivateUserCommand` |
+| PUT | `/{id}/activate` | Activate user (admin) | `id: Guid` (route) |
+| PUT | `/{id}/suspend` | Suspend user (admin) | `id: Guid` (route), body: `SuspendUserRequest` |
+| GET | `/` | List users (paginated) | `?pageNumber=1&pageSize=20&searchTerm=&status=` |
+| GET | `/search` | Search users | `?searchTerm=&organizationId=&pageNumber=1&pageSize=20` |
+| PUT | `/preferences` | Update current user preferences | body: `UpdateUserPreferencesRequest` |
+| GET | `/{id}/preferences` | Get user preferences | `id: Guid` (route) |
 
 ---
 
-## ?? Users Module
+### Organizations
 
-Base path: `/api/v1/users`
+**Route prefix:** `/api/v1/organizations` | **Auth:** Bearer (all endpoints)
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| GET | `/me` | Get current user profile | Yes |
-| GET | `/{id}` | Get user by ID | Yes |
-| PUT | `/{id}/profile` | Update user profile | Yes |
-| GET | `/search` | Search users | Yes |
-| PUT | `/preferences` | Update preferences | Yes |
-| GET | `/{id}/preferences` | Get user preferences | Yes |
-| PUT | `/{id}/activate` | Activate user (Admin) | Yes |
-| DELETE | `/{id}` | Deactivate user | Yes |
-| PUT | `/{id}/suspend` | Suspend user (Admin) | Yes |
-| GET | `/` | List users (paginated) | Yes |
-
-### Get Current User
-```http
-GET /api/v1/users/me
-Authorization: Bearer {accessToken}
-```
-
-**Response (200 OK):**
-```json
-{
-  "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "email": "user@example.com",
-  "firstName": "John",
-  "lastName": "Doe",
-  "status": "Active",
-  "phoneNumber": "+1234567890",
-  "avatar": "https://example.com/avatar.jpg",
-  "bio": "Software developer",
-  "createdAt": "2025-01-15T10:00:00Z"
-}
-```
-
-### Update Profile
-```http
-PUT /api/v1/users/{id}/profile
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "firstName": "John",
-  "lastName": "Smith",
-  "phoneNumber": "+1234567890",
-  "avatar": "https://example.com/new-avatar.jpg",
-  "bio": "Senior developer"
-}
-```
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| POST | `/` | Create organization (creator = Owner) | body: `CreateOrganizationCommand` |
+| GET | `/{id}` | Get organization details | `id: Guid` (route) |
+| PUT | `/{id}` | Update organization | `id: Guid` (route), body: `UpdateOrganizationCommand` |
+| GET | `/` | List user's organizations | `?pageNumber=1&pageSize=10` |
+| DELETE | `/{id}` | Archive organization (cascade) | `id: Guid` (route) |
+| POST | `/{id}/members` | Add member | `id: Guid` (route), body: `AddMemberCommand` |
+| DELETE | `/{id}/members/{userId}` | Remove member | `id, userId: Guid` (route) |
+| PUT | `/{id}/members/{userId}/role` | Change member role | body: `UpdateMemberRoleCommand` |
+| GET | `/{id}/members` | List members | `?pageNumber=1&pageSize=10` |
+| PUT | `/{id}/transfer-ownership` | Transfer ownership | body: `TransferOwnershipRequest` |
+| POST | `/{id}/invite` | Bulk invite members | body: `BulkInviteMembersRequest` |
+| GET | `/{id}/statistics` | Organization statistics | — |
+| GET | `/{id}/invitations` | List invitations | `?pageNumber=1&pageSize=20` |
+| DELETE | `/{id}/invitations/{invitationId}` | Cancel invitation | `invitationId: Guid` (route) |
+| POST | `/{id}/invitations/{invitationId}/resend` | Resend invitation | `invitationId: Guid` (route) |
 
 ---
 
-## ?? Organization Module
+### Teams
 
-Base path: `/api/v1/organizations`
+**Route prefix:** `/api/v1/teams` | **Auth:** Bearer (all endpoints)
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/` | Create organization | Yes |
-| GET | `/{id}` | Get organization details | Yes |
-| PUT | `/{id}` | Update organization | Yes |
-| DELETE | `/{id}` | Archive organization | Yes |
-| GET | `/` | List user's organizations | Yes |
-| POST | `/{id}/members` | Add member | Yes |
-| DELETE | `/{id}/members/{userId}` | Remove member | Yes |
-| PUT | `/{id}/members/{userId}/role` | Change member role | Yes |
-| GET | `/{id}/members` | List members | Yes |
-| POST | `/{id}/invite` | Bulk invite members | Yes |
-| GET | `/{id}/statistics` | Get statistics | Yes |
-| PUT | `/{id}/transfer-ownership` | Transfer ownership | Yes |
-| GET | `/{id}/invitations` | List pending invitations | Yes |
-| DELETE | `/{id}/invitations/{inviteId}` | Cancel invitation | Yes |
-| POST | `/{id}/invitations/{inviteId}/resend` | Resend invitation | Yes |
-
-### Create Organization
-```http
-POST /api/v1/organizations
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "name": "Acme Corporation",
-  "description": "Leading technology company",
-  "industry": "Technology",
-  "logoUrl": "https://example.com/logo.png"
-}
-```
-
-**Response (201 Created):**
-```json
-{
-  "organizationId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
-}
-```
-
-### Add Member
-```http
-POST /api/v1/organizations/{id}/members
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "role": "Member"
-}
-```
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| POST | `/` | Create team | body: `CreateTeamCommand` |
+| GET | `/{id}` | Team details | `id: Guid` (route) |
+| PUT | `/{id}` | Update team | `id: Guid` (route), body: `UpdateTeamCommand` |
+| GET | `/` | List teams | `?organizationId=&pageNumber=1&pageSize=10` |
+| POST | `/{id}/members` | Add member | body: `AddTeamMemberCommand` |
+| DELETE | `/{id}/members/{userId}` | Remove member | `id, userId: Guid` (route) |
+| PUT | `/{id}/lead` | Transfer leadership | body: `TransferLeadCommand` |
+| GET | `/{id}/members` | List members | `?pageNumber=1&pageSize=10` |
+| DELETE | `/{id}` | Archive team (cascade tasks) | `id: Guid` (route) |
+| GET | `/{id}/statistics` | Team statistics | — |
+| GET | `/search` | Search teams | `?organizationId=&searchTerm=&pageNumber=1&pageSize=20` |
+| PUT | `/{id}/unarchive` | Unarchive team | `id: Guid` (route) |
 
 ---
 
-## ?? Teams Module
+### Tasks
 
-Base path: `/api/v1/teams`
+**Route prefix:** `/api/v1/tasks` | **Auth:** Bearer (all endpoints) | **Policy-based auth on CRUD**
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/` | Create team | Yes |
-| GET | `/{id}` | Get team details | Yes |
-| PUT | `/{id}` | Update team | Yes |
-| DELETE | `/{id}` | Archive team | Yes |
-| GET | `/` | List teams | Yes |
-| POST | `/{id}/members` | Add member | Yes |
-| DELETE | `/{id}/members/{userId}` | Remove member | Yes |
-| PUT | `/{id}/transfer-lead` | Transfer leadership | Yes |
-| GET | `/{id}/members` | List members | Yes |
-| GET | `/{id}/statistics` | Get statistics | Yes |
-| GET | `/search` | Search teams | Yes |
-| PUT | `/{id}/unarchive` | Unarchive team | Yes |
-
-### Create Team
-```http
-POST /api/v1/teams
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "organizationId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "name": "Development Team",
-  "description": "Backend development team",
-  "leadId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
-}
-```
+| Method | Route | Description | Policy | Parameters |
+|--------|-------|-------------|--------|------------|
+| POST | `/` | Create task | `TaskCreate` | body: `CreateTaskRequest` |
+| GET | `/{id}` | Get task details | `TaskRead` | `id: Guid` (route) |
+| PUT | `/{id}` | Update task | `TaskUpdate` | body: `UpdateTaskRequest` |
+| DELETE | `/{id}` | Cancel task | `TaskDelete` | `id: Guid` (route) |
+| PUT | `/{id}/assign` | Assign to user | `TaskAssign` | body: `AssignTaskRequest` |
+| PUT | `/{id}/unassign` | Unassign | — | `id: Guid` (route) |
+| PUT | `/{id}/status` | Change status | — | body: `ChangeTaskStatusRequest` |
+| POST | `/{id}/complete` | Mark complete | `TaskComplete` | `id: Guid` (route) |
+| GET | `/` | List tasks (filtered) | — | `?organizationId=&teamId=&status=&priority=&pageNumber=1&pageSize=20` |
+| GET | `/my` | Current user's tasks | — | `?status=&pageNumber=1&pageSize=20` |
+| GET | `/search` | Search tasks | — | query: `SearchTasksRequest` |
+| GET | `/overdue` | Overdue tasks | — | `?organizationId=&teamId=&assigneeId=` |
+| GET | `/statistics` | Task statistics | — | `?organizationId=&teamId=` |
+| GET | `/{id}/history` | Task change history | — | `id: Guid` (route) |
+| POST | `/{id}/duplicate` | Duplicate task | — | `id: Guid` (route) |
+| POST | `/{id}/comments` | Add comment | — | body: `AddCommentRequest` |
+| PUT | `/{id}/comments/{commentId}` | Update comment | — | body: `UpdateCommentRequest` |
+| DELETE | `/{id}/comments/{commentId}` | Delete comment | — | `commentId: Guid` (route) |
+| GET | `/{id}/comments` | List comments | — | `?pageNumber=1&pageSize=20` |
+| POST | `/{id}/checklist` | Add checklist item | — | body: `AddChecklistItemRequest` |
+| PUT | `/{id}/checklist/{itemId}/toggle` | Toggle checklist item | — | `itemId: Guid` (route) |
+| DELETE | `/{id}/checklist/{itemId}` | Delete checklist item | — | `itemId: Guid` (route) |
+| POST | `/{id}/reminder` | Set reminder | — | body: `SetReminderRequest` |
+| DELETE | `/{id}/reminder` | Remove reminder | — | `id: Guid` (route) |
+| GET | `/{id}/attachments` | List attachments | — | `id: Guid` (route) |
+| POST | `/{id}/attachments` | Add attachment | — | body: `AddTaskAttachmentRequest` |
 
 ---
 
-## ? Tasks Module
+### Calendar
 
-Base path: `/api/v1/tasks`
+**Route prefix:** `/api/v1/calendar` | **Auth:** Bearer (all endpoints)
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/` | Create task | Yes |
-| GET | `/{id}` | Get task details | Yes |
-| PUT | `/{id}` | Update task | Yes |
-| DELETE | `/{id}` | Cancel task | Yes |
-| PUT | `/{id}/assign` | Assign task | Yes |
-| PUT | `/{id}/unassign` | Unassign task | Yes |
-| PUT | `/{id}/status` | Change status | Yes |
-| POST | `/{id}/complete` | Mark complete | Yes |
-| GET | `/` | List tasks | Yes |
-| GET | `/search` | Search tasks | Yes |
-| GET | `/overdue` | Get overdue tasks | Yes |
-| GET | `/statistics` | Get statistics | Yes |
-| POST | `/{id}/comments` | Add comment | Yes |
-| PUT | `/{id}/comments/{commentId}` | Update comment | Yes |
-| DELETE | `/{id}/comments/{commentId}` | Delete comment | Yes |
-| GET | `/{id}/comments` | Get comments | Yes |
-| POST | `/{id}/checklist` | Add checklist item | Yes |
-| PUT | `/{id}/checklist/{itemId}/toggle` | Toggle item | Yes |
-| DELETE | `/{id}/checklist/{itemId}` | Delete item | Yes |
-| POST | `/{id}/reminder` | Set reminder | Yes |
-| DELETE | `/{id}/reminder` | Remove reminder | Yes |
-| GET | `/{id}/history` | Get task history | Yes |
-| POST | `/{id}/duplicate` | Duplicate task | Yes |
-| GET | `/{id}/attachments` | Get attachments | Yes |
-| POST | `/{id}/attachments` | Add attachment | Yes |
-
-### Create Task
-```http
-POST /api/v1/tasks
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "organizationId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "teamId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "title": "Implement user authentication",
-  "description": "Add JWT authentication to the API",
-  "priority": "High",
-  "dueDate": "2025-03-20T17:00:00Z"
-}
-```
-
-**Response (201 Created):**
-```json
-{
-  "taskId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
-}
-```
-
-### List Tasks with Filters
-```http
-GET /api/v1/tasks?organizationId={orgId}&teamId={teamId}&status=InProgress&priority=High&pageNumber=1&pageSize=20
-Authorization: Bearer {accessToken}
-```
-
-**Response (200 OK):**
-```json
-{
-  "items": [
-    {
-      "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-      "title": "Implement user authentication",
-      "status": "InProgress",
-      "priority": "High",
-      "assigneeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-      "dueDate": "2025-03-20T17:00:00Z"
-    }
-  ],
-  "pageNumber": 1,
-  "pageSize": 20,
-  "totalCount": 1,
-  "totalPages": 1
-}
-```
-
-### Change Task Status
-```http
-PUT /api/v1/tasks/{id}/status
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "newStatus": "InReview"
-}
-```
-
-**Status Workflow:** `Todo` ? `InProgress` ? `InReview` ? `Done`
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| POST | `/events` | Create event | body: `CreateEventRequest` |
+| GET | `/events/{id}` | Get event | `id: Guid` (route) |
+| PUT | `/events/{id}` | Update event | body: `UpdateEventRequest` |
+| DELETE | `/events/{id}` | Delete event | `id: Guid` (route) |
+| GET | `/` | User's events (date range) | `?startDate=&endDate=` |
+| POST | `/events/{id}/attendees` | Add attendee | body: `AddAttendeeRequest` |
+| DELETE | `/events/{id}/attendees/{userId}` | Remove attendee | `userId: Guid` (route) |
+| GET | `/events/{id}/attendees` | List attendees | `id: Guid` (route) |
+| PUT | `/events/{id}/respond` | RSVP | body: `RespondToEventRequest` |
+| GET | `/conflict-check` | Check time conflicts | `?userId=&startTime=&endTime=` |
+| GET | `/availability` | User availability | `?userId=&startDate=&endDate=` |
+| GET | `/suggest-times` | Suggest meeting times | `?attendeeIds=&durationMinutes=&startDate=&endDate=` |
+| POST | `/leave` | Mark leave/vacation | body: `MarkLeaveRequest` |
 
 ---
 
-## ?? Calendar Module
+### Meetings
 
-Base path: `/api/v1/calendar`
+**Route prefix:** `/api/v1/meetings` | **Auth:** Bearer (all endpoints)
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/events` | Create event | Yes |
-| GET | `/events/{id}` | Get event details | Yes |
-| PUT | `/events/{id}` | Update event | Yes |
-| DELETE | `/events/{id}` | Delete event | Yes |
-| GET | `/` | List events | Yes |
-| POST | `/events/{id}/attendees` | Add attendee | Yes |
-| DELETE | `/events/{id}/attendees/{userId}` | Remove attendee | Yes |
-| PUT | `/events/{id}/respond` | RSVP to event | Yes |
-| GET | `/events/{id}/attendees` | Get attendees | Yes |
-| GET | `/conflict-check` | Check for conflicts | Yes |
-| GET | `/availability` | Get user availability | Yes |
-| GET | `/suggest-times` | Suggest meeting times | Yes |
-| POST | `/leave` | Mark leave/vacation | Yes |
-
-### Create Event
-```http
-POST /api/v1/calendar/events
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "title": "Sprint Planning",
-  "description": "Q1 sprint planning meeting",
-  "startTime": "2025-03-18T09:00:00Z",
-  "endTime": "2025-03-18T10:00:00Z",
-  "location": "Conference Room A",
-  "eventType": "Meeting",
-  "isAllDay": false
-}
-```
-
-### Check Conflicts
-```http
-GET /api/v1/calendar/conflict-check?startTime=2025-03-18T09:00:00Z&endTime=2025-03-18T10:00:00Z
-Authorization: Bearer {accessToken}
-```
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| POST | `/` | Create meeting | body: `CreateMeetingRequest` |
+| GET | `/{id}` | Get meeting details | `id: Guid` (route) |
+| PUT | `/{id}` | Update meeting | body: `UpdateMeetingRequest` |
+| POST | `/{id}/cancel` | Cancel meeting | body: `CancelMeetingRequest` |
+| PUT | `/{id}/reschedule` | Reschedule | body: `RescheduleMeetingRequest` |
+| POST | `/{id}/start` | Start meeting | `id: Guid` (route) |
+| POST | `/{id}/end` | End meeting | `id: Guid` (route) |
+| GET | `/` | List meetings | `?startDate=&endDate=&status=` |
+| GET | `/search` | Search meetings | query: `SearchMeetingsRequest` |
+| GET | `/upcoming` | Upcoming meetings | `?organizationId=&userId=&daysAhead=7` |
+| POST | `/{id}/attendees` | Add attendee | body: `AddAttendeeRequest` |
+| DELETE | `/{id}/attendees/{userId}` | Remove attendee | `userId: Guid` (route) |
+| GET | `/{id}/attendees` | List attendees | `id: Guid` (route) |
+| PUT | `/{id}/respond` | RSVP | body: `RespondToMeetingRequest` |
+| POST | `/{id}/agenda` | Add agenda item | body: `AddAgendaItemRequest` |
+| PUT | `/{id}/agenda/{agendaItemId}` | Update agenda item | body: `UpdateAgendaItemRequest` |
+| DELETE | `/{id}/agenda/{agendaItemId}` | Delete agenda item | `agendaItemId: Guid` (route) |
+| GET | `/{id}/agenda` | List agenda items | `id: Guid` (route) |
+| POST | `/{id}/minutes` | Add meeting minutes | body: `AddMinutesRequest` |
+| PUT | `/{id}/minutes` | Update meeting minutes | body: `UpdateMinutesRequest` |
 
 ---
 
-## ?? Meetings Module
+### Chat
 
-Base path: `/api/v1/meetings`
+**Route prefix:** `/api/v1/chat` | **Auth:** Bearer (all endpoints)
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/` | Create meeting | Yes |
-| GET | `/{id}` | Get meeting details | Yes |
-| PUT | `/{id}` | Update meeting | Yes |
-| DELETE | `/{id}` | Cancel meeting | Yes |
-| GET | `/` | List meetings | Yes |
-| GET | `/search` | Search meetings | Yes |
-| GET | `/upcoming` | Get upcoming | Yes |
-| POST | `/{id}/attendees` | Add attendee | Yes |
-| DELETE | `/{id}/attendees/{userId}` | Remove attendee | Yes |
-| GET | `/{id}/attendees` | Get attendees | Yes |
-| PUT | `/{id}/respond` | RSVP to meeting | Yes |
-| POST | `/{id}/agenda` | Add agenda item | Yes |
-| PUT | `/{id}/agenda/{itemId}` | Update agenda item | Yes |
-| DELETE | `/{id}/agenda/{itemId}` | Remove agenda item | Yes |
-| GET | `/{id}/agenda` | Get agenda items | Yes |
-| POST | `/{id}/start` | Start meeting | Yes |
-| POST | `/{id}/end` | End meeting | Yes |
-| POST | `/{id}/notes` | Add meeting notes | Yes |
-| POST | `/{id}/minutes` | Add minutes | Yes |
-| PUT | `/{id}/minutes` | Update minutes | Yes |
-| PUT | `/{id}/reschedule` | Reschedule meeting | Yes |
-
-### Create Meeting
-```http
-POST /api/v1/meetings
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "organizationId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "title": "Weekly Standup",
-  "description": "Weekly team sync meeting",
-  "scheduledStart": "2025-03-18T09:00:00Z",
-  "scheduledEnd": "2025-03-18T09:30:00Z",
-  "location": "Zoom",
-  "meetingLink": "https://zoom.us/j/123456789"
-}
-```
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| POST | `/rooms` | Create room | body: `CreateRoomRequest` |
+| GET | `/rooms` | List user's rooms | — |
+| PUT | `/rooms/{roomId}` | Update room | body: `UpdateRoomRequest` |
+| POST | `/rooms/{roomId}/messages` | Send message | body: `SendMessageRequest` |
+| GET | `/rooms/{roomId}/messages` | Get message history | `?pageSize=50&beforeMessageId=` (cursor) |
+| GET | `/rooms/{roomId}/search` | Search messages in room | `?searchTerm=&pageSize=50&pageNumber=1` |
+| POST | `/rooms/{roomId}/members` | Add member to room | body: `AddRoomMemberRequest` |
+| DELETE | `/rooms/{roomId}/members/{userId}` | Remove member | `userId: Guid` (route) |
+| GET | `/rooms/{roomId}/members` | List room members | `roomId: Guid` (route) |
+| PUT | `/rooms/{roomId}/members/{userId}/role` | Change member role | body: `ChangeMemberRoleRequest` |
+| PUT | `/rooms/{roomId}/transfer-creator` | Transfer room creator | body: `TransferCreatorRequest` |
+| POST | `/rooms/{roomId}/leave` | Leave room | `roomId: Guid` (route) |
+| PUT | `/rooms/{roomId}/read` | Mark as read | body: `MarkAsReadRequest` |
+| PUT | `/messages/{id}` | Edit message | body: `EditMessageRequest` |
+| DELETE | `/messages/{id}` | Delete message (soft) | `id: Guid` (route) |
+| POST | `/messages/{id}/react` | Add reaction | body: `ReactToMessageRequest` |
+| DELETE | `/messages/{id}/react` | Remove reaction | `id: Guid` (route) |
 
 ---
 
-## ?? Chat Module
+### User Presence
 
-Base path: `/api/v1/chat`
+**Route prefix:** `/api/users/presence` | **Auth:** Bearer (all endpoints)
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/rooms` | Create room | Yes |
-| GET | `/rooms` | List user's rooms | Yes |
-| PUT | `/rooms/{id}` | Update room | Yes |
-| POST | `/rooms/{id}/members` | Add member | Yes |
-| DELETE | `/rooms/{id}/members/{userId}` | Remove member | Yes |
-| GET | `/rooms/{id}/members` | Get room members | Yes |
-| PUT | `/rooms/{id}/members/{userId}/role` | Change member role | Yes |
-| PUT | `/rooms/{id}/transfer-creator` | Transfer room creator | Yes |
-| POST | `/rooms/{id}/messages` | Send message | Yes |
-| PUT | `/messages/{id}` | Edit message | Yes |
-| DELETE | `/messages/{id}` | Delete message | Yes |
-| GET | `/rooms/{id}/messages` | Get history | Yes |
-| GET | `/rooms/{id}/search` | Search messages | Yes |
-| POST | `/messages/{id}/react` | Add reaction | Yes |
-| DELETE | `/messages/{id}/react` | Remove reaction | Yes |
-| POST | `/rooms/{id}/leave` | Leave room | Yes |
-| PUT | `/rooms/{id}/read` | Mark as read | Yes |
-
-### User Presence (NEW)
-
-Base path: `/api/users/presence`
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| **GET** | **`/{userId}`** | **Get user online status** | **Yes** |
-| **POST** | **`/bulk`** | **Get multiple users status** | **Yes** |
-
-### Send Message
-```http
-POST /api/v1/chat/rooms/{roomId}/messages
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-{
-  "content": "Hello team!",
-  "mentions": ["3fa85f64-5717-4562-b3fc-2c963f66afa6"]
-}
-```
-
-### Get User Presence
-```http
-GET /api/users/presence/{userId}
-Authorization: Bearer {accessToken}
-```
-
-**Response:**
-```json
-{
-  "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "isOnline": true,
-  "connectionCount": 2,
-  "lastChecked": "2025-03-15T12:30:00Z"
-}
-```
-
-### Bulk Presence Check
-```http
-POST /api/users/presence/bulk
-Authorization: Bearer {accessToken}
-Content-Type: application/json
-
-["3fa85f64-5717-4562-b3fc-2c963f66afa6", "3fa85f64-5717-4562-b3fc-2c963f66afa7"]
-```
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| GET | `/{userId}` | Get user presence status | `userId: Guid` (route) |
+| POST | `/bulk` | Get bulk user presence | body: `List<Guid>` |
+| GET | `/online/count` | Online user count | — |
+| GET | `/online/users` | List online users | — |
 
 ---
 
-## ?? Notifications Module
+### Notifications
 
-Base path: `/api/v1/notifications`
+**Route prefix:** `/api/v1/notifications` | **Auth:** Bearer (all endpoints)
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| GET | `/` | List notifications | Yes |
-| POST | `/send` | Send notification | Yes |
-| PUT | `/{id}/read` | Mark as read | Yes |
-| PUT | `/read-all` | Mark all as read | Yes |
-| DELETE | `/{id}` | Delete notification | Yes |
-| DELETE | `/clear` | Clear old notifications | Yes |
-| GET | `/unread-count` | Get unread count | Yes |
-| PUT | `/settings` | Update preferences | Yes |
-| GET | `/settings/{userId}` | Get notification settings | Yes |
-| GET | `/statistics` | Get statistics | Yes |
-| **GET** | **/stream** | **SSE notification stream (NEW)** | **Yes** |
-
-### List Notifications
-```http
-GET /api/v1/notifications?pageNumber=1&pageSize=20&unreadOnly=true
-Authorization: Bearer {accessToken}
-```
-
-### Real-Time Notification Stream (Server-Sent Events)
-```http
-GET /api/notifications/stream
-Authorization: Bearer {accessToken}
-```
-
-**Response (SSE Stream):**
-```
-event: notification
-data: {"id":"3fa85f64-...","type":"TaskAssigned","title":"New Task Assigned",...}
-
-event: notification
-data: {"id":"3fa85f64-...","type":"MeetingReminder","title":"Meeting in 15 min",...}
-
-event: heartbeat
-data: {"timestamp":"2025-03-15T12:30:00Z"}
-```
-
-**Features:**
-- Real-time notification delivery via Server-Sent Events (SSE)
-- Automatic reconnection on connection loss
-- Heartbeat events every 30 seconds
-- Connection tracked via Redis
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| POST | `/send` | Send notification | body: `SendNotificationRequest` |
+| GET | `/` | List notifications | `?onlyUnread=false&pageSize=50&pageNumber=1` |
+| PUT | `/{id}/read` | Mark as read | `id: Guid` (route) |
+| PUT | `/read-all` | Mark all as read | — |
+| DELETE | `/{id}` | Delete notification | `id: Guid` (route) |
+| DELETE | `/clear` | Clear old read notifications | — |
+| GET | `/unread-count` | Get unread count | — |
+| PUT | `/settings` | Update notification preferences | body: `UpdateNotificationSettingsRequest` |
+| GET | `/settings/{userId}` | Get notification settings | `userId: Guid` (route) |
+| GET | `/statistics` | Notification statistics | `?userId=` |
 
 ---
 
-## ?? FileStorage Module
+### Notification Stream
 
-Base path: `/api/v1/files`
+**Route prefix:** `/api/notifications` | **Auth:** Bearer
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/upload` | Upload file | Yes |
-| GET | `/{id}` | Get file metadata | Yes |
-| GET | `/{id}/download` | Download file | Yes |
-| GET | `/{id}/url` | Get temporary URL | Yes |
-| PUT | `/{id}` | Update file metadata | Yes |
-| DELETE | `/{id}` | Delete file | Yes |
-| GET | `/` | List files | Yes |
-| GET | `/recent` | Get recent files | Yes |
-| POST | `/{id}/share` | Share file | Yes |
-| GET | `/entity/{type}/{id}` | Get files by entity | Yes |
-| GET | `/statistics` | Storage statistics | Yes |
-
-### Upload File
-```http
-POST /api/v1/files/upload
-Authorization: Bearer {accessToken}
-Content-Type: multipart/form-data
-
-file: [binary data]
-organizationId: 3fa85f64-5717-4562-b3fc-2c963f66afa6
-accessControl: Private
-```
+| Method | Route | Description | Notes |
+|--------|-------|-------------|-------|
+| GET | `/stream` | SSE notification stream | Server-Sent Events, 30s heartbeat, auto-reconnection |
 
 ---
 
-## ?? AuditLog Module
+### FileStorage
 
-Base path: `/api/v1/audit`
+**Route prefix:** `/api/v1/files` | **Auth:** Bearer (all endpoints)
 
-### Endpoints
-
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| POST | `/` | Log action | Yes |
-| GET | `/entities/{type}/{id}` | Get entity history | Yes |
-| GET | `/users/{userId}/activity` | Get user activity | Yes (Admin) |
-| GET | `/search` | Search audit logs | Yes (Admin) |
-| GET | `/export` | Export logs (CSV/JSON) | Yes (Admin) |
-
-### Query Audit Logs
-```http
-GET /api/v1/audit?entityType=Task&action=Created&startDate=2025-03-01&endDate=2025-03-31&pageNumber=1&pageSize=50
-Authorization: Bearer {accessToken}
-```
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| POST | `/upload` | Upload file (multipart) | `[FromForm]`, max 50MB, `multipart/form-data` |
+| GET | `/{id}` | Get file metadata | `id: Guid` (route) |
+| GET | `/{id}/download` | Download file | `id: Guid` (route) |
+| GET | `/{id}/url` | Get temporary pre-signed URL | `?expiryMinutes=60` |
+| PUT | `/{id}` | Update metadata | body: `UpdateFileMetadataRequest` |
+| DELETE | `/{id}` | Delete file (soft) | `id: Guid` (route) |
+| GET | `/` | List files | `?pageSize=50&pageNumber=1` |
+| GET | `/recent` | Recent files | `?pageSize=20&pageNumber=1` |
+| POST | `/{id}/share` | Share file | body: `ShareFileRequest` |
+| GET | `/entity/{type}/{id}` | Files by entity type/ID | `type: string, id: Guid` (route) |
+| GET | `/statistics` | Storage statistics | `?organizationId=` |
 
 ---
 
-## ?? SignalR Hubs
+### AuditLog
 
-### Chat Hub
-- **URL:** `/hubs/chat`
-- **Events:**
-  - `ReceiveMessage` - New message received
-  - `MessageEdited` - Message was edited
-  - `MessageDeleted` - Message was deleted
-  - `UserTyping` - User is typing
-  - `UserJoined` - User joined room
-  - `UserLeft` - User left room
+**Route prefix:** `/api/v1/audit` | **Auth:** Bearer (Admin only)
 
-### Notifications Hub
-- **URL:** `/hubs/notifications`
-- **Events:**
-  - `ReceiveNotification` - New notification
-  - `NotificationRead` - Notification marked as read
-
-### Connection
-```javascript
-const connection = new signalR.HubConnectionBuilder()
-    .withUrl("/hubs/chat?access_token=" + accessToken)
-    .build();
-
-connection.on("ReceiveMessage", (message) => {
-    console.log("New message:", message);
-});
-
-await connection.start();
-```
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| POST | `/` | Log action (internal/system) | body: `LogActionRequest` |
+| GET | `/entities/{type}/{id}` | Entity change history | `?pageSize=50&pageNumber=1` |
+| GET | `/users/{userId}/activity` | User activity log | `?startDate=&endDate=&pageSize=50&pageNumber=1` |
+| GET | `/search` | Search audit logs | `?userId=&entityType=&entityId=&action=&startDate=&endDate=&pageSize=50&pageNumber=1` |
+| GET | `/export` | Export (CSV/JSON) | `?userId=&entityType=&entityId=&action=&startDate=&endDate=&format=json` |
 
 ---
 
-## ?? GraphQL API (NEW)
+## GraphQL API
 
-WorkHub provides a comprehensive GraphQL API alongside REST APIs for flexible data querying.
+**Endpoint:** `/graphql` (requires authentication)
+**Framework:** HotChocolate 15.1.12
+**Transport:** HTTP POST + WebSocket (subscriptions)
 
-### Endpoint
-- **URL:** `/graphql`
-- **Playground:** `/graphql/playground` (Development only)
-- **Schema:** `/graphql/schema` (GraphQL schema SDL)
+### Queries (11)
 
-### Authentication
-```http
-POST /graphql
-Authorization: Bearer {accessToken}
-Content-Type: application/json
+| Field | Return Type | Parameters | Description |
+|-------|-------------|------------|-------------|
+| `tasks` | `PagedTasksResult` | `input: GetTasksInput` | Paginated tasks with filters |
+| `myTasks` | `PagedTasksResult` | `status?, pageNumber, pageSize` | Current user's assigned tasks |
+| `searchTasks` | `SearchTasksResult` | `input: SearchTasksInput` | Full-text task search |
+| `task` | `Task` | `id: Guid` | Task details by ID |
+| `user` | `User` | `id: Guid` | User profile by ID |
+| `me` | `User` | — | Current authenticated user |
+| `team` | `Team` | `id: Guid` | Team details by ID |
+| `meeting` | `Meeting` | `id: Guid` | Meeting details by ID |
+| `upcomingMeetings` | `[UpcomingMeeting]` | `organizationId, days` | Upcoming meetings |
+| `organization` | `Organization` | `id: Guid` | Organization details by ID |
+| `myOrganizations` | `[OrganizationListItem]` | `pageNumber, pageSize` | Current user's organizations |
 
-{
-  "query": "query { getMe { id email firstName lastName } }"
-}
-```
+### Mutations (4)
 
-### Queries
+| Field | Return Type | Input | Description |
+|-------|-------------|-------|-------------|
+| `createTask` | `TaskMutationResult` | `CreateTaskInput` | Create a new task |
+| `updateProfile` | `UserMutationResult` | `UpdateProfileInput` | Update current user profile |
+| `createTeam` | `TeamMutationResult` | `CreateTeamInput` | Create a new team |
+| `createMeeting` | `MeetingMutationResult` | `CreateMeetingInput` | Create a new meeting |
 
-#### Tasks
+### Subscriptions (9)
+
+| Field | Topic Pattern | Event Type | Description |
+|-------|---------------|------------|-------------|
+| `onTaskUpdated` | `task-updated-{taskId}` | `TaskUpdatedEvent` | Task field changes |
+| `onTaskCreated` | `task-created-{organizationId}` | `TaskCreatedEvent` | New task in organization |
+| `onTaskStatusChanged` | `task-status-changed-{taskId}` | `TaskStatusChangedEvent` | Task status transitions |
+| `onNotificationReceived` | `notification-{userId}` | `NotificationReceivedEvent` | User notifications |
+| `onChatMessage` | `chat-message-{roomId}` | `ChatMessageEvent` | New message in chat room |
+| `onUserPresenceChanged` | `user-presence` | `UserPresenceEvent` | Online/offline status |
+| `onMeetingReminder` | `meeting-reminder-{userId}` | `MeetingReminderEvent` | Meeting reminders |
+| `onMeetingStatusChanged` | `meeting-status-{meetingId}` | `MeetingStatusChangedEvent` | Meeting status changes |
+| `onMeetingCreated` | `meeting-created-{organizationId}` | `MeetingCreatedEvent` | New meeting in org |
+
+### GraphQL Types
+
+| Type | Source DTO | Description |
+|------|-----------|-------------|
+| `User` | `UserProfileDto` | User profile with fullName resolver |
+| `Team` | `TeamDetailsDto` | Team with lead info and member count |
+| `Task` | `TaskListItemDto` | Task with `assignee` field (cross-module via DataLoader) |
+| `TaskSearchResult` | `TaskSearchResultDto` | Lightweight search result |
+| `Organization` | `OrganizationDetailsDto` | Organization with member count |
+| `Meeting` | `MeetingDetailsDto` | Meeting with attendees, agenda, action items |
+| `MeetingAttendee` | `MeetingAttendeeDto` | Attendee with response status |
+| `AgendaItem` | `AgendaItemDto` | Meeting agenda item |
+| `ActionItem` | `ActionItemDto` | Meeting action item with status |
+
+### DataLoaders (N+1 Prevention)
+
+| DataLoader | Batches | Strategy |
+|------------|---------|----------|
+| `UsersDataLoader` | `Guid → UserProfileDto` | Sequential query per ID |
+| `TeamsDataLoader` | `Guid → TeamDetailsDto` | Sequential query per ID |
+| `TasksDataLoader` | `Guid → TaskListItemDto` | Batch via `ITasksReadStore.GetTasksByIdsAsync` |
+| `OrganizationsDataLoader` | `Guid → OrganizationDetailsDto` | Sequential query per ID |
+| `MeetingsDataLoader` | `Guid → MeetingDetailsDto` | Sequential query per ID |
+
+---
+
+## GraphQL Usage Examples
+
+### Query Example
+
 ```graphql
 query GetTasks($input: GetTasksInput) {
-  getTasks(input: $input) {
+  tasks(input: $input) {
     items {
       id
       title
       status
       priority
-      assigneeId
-      dueDate
+      assignee {
+        id
+        email
+      }
     }
     totalCount
     pageNumber
     pageSize
   }
 }
+```
 
-query GetMyTasks($status: TaskStatus, $pageNumber: Int, $pageSize: Int) {
-  getMyTasks(status: $status, pageNumber: $pageNumber, pageSize: $pageSize) {
-    items {
-      id
-      title
-      status
-    }
-    totalCount
-  }
-}
+Variables:
 
-query SearchTasks($input: SearchTasksInput!) {
-  searchTasks(input: $input) {
-    tasks {
-      id
-      title
-      description
-    }
-    totalCount
+```json
+{
+  "input": {
+    "organizationId": "00000000-0000-0000-0000-000000000001",
+    "status": "InProgress",
+    "pageNumber": 1,
+    "pageSize": 20
   }
 }
 ```
 
-#### Users
-```graphql
-query GetUser($id: ID!) {
-  getUser(id: $id) {
-    id
-    email
-    firstName
-    lastName
-    status
-    avatar
-  }
-}
+### Mutation Example
 
-query GetMe {
-  getMe {
-    id
-    email
-    firstName
-    lastName
-  }
-}
-```
-
-#### Teams
-```graphql
-query GetTeam($id: ID!) {
-  getTeam(id: $id) {
-    id
-    name
-    description
-    leadId
-    memberCount
-  }
-}
-```
-
-#### Meetings
-```graphql
-query GetMeeting($id: ID!) {
-  getMeeting(id: $id) {
-    id
-    title
-    startTime
-    endTime
-    location
-    status
-    attendees {
-      userId
-      responseStatus
-    }
-  }
-}
-
-query GetUpcomingMeetings($organizationId: ID!, $days: Int) {
-  getUpcomingMeetings(organizationId: $organizationId, days: $days) {
-    id
-    title
-    startTime
-    attendeeCount
-  }
-}
-```
-
-### Mutations
-
-#### Tasks
 ```graphql
 mutation CreateTask($input: CreateTaskInput!) {
   createTask(input: $input) {
@@ -897,40 +447,7 @@ mutation CreateTask($input: CreateTaskInput!) {
 }
 ```
 
-#### Users
-```graphql
-mutation UpdateProfile($input: UpdateProfileInput!) {
-  updateProfile(input: $input) {
-    success
-    userId
-    errorMessage
-  }
-}
-```
-
-#### Teams
-```graphql
-mutation CreateTeam($input: CreateTeamInput!) {
-  createTeam(input: $input) {
-    success
-    teamId
-    errorMessage
-  }
-}
-```
-
-#### Meetings
-```graphql
-mutation CreateMeeting($input: CreateMeetingInput!) {
-  createMeeting(input: $input) {
-    success
-    meetingId
-    errorMessage
-  }
-}
-```
-
-### Subscriptions (Real-Time)
+### Subscription Example
 
 ```graphql
 subscription OnTaskUpdated($taskId: ID!) {
@@ -938,178 +455,115 @@ subscription OnTaskUpdated($taskId: ID!) {
     taskId
     title
     status
-    priority
     updatedAt
-    updatedBy
-  }
-}
-
-subscription OnTaskCreated($organizationId: ID!) {
-  onTaskCreated(organizationId: $organizationId) {
-    taskId
-    organizationId
-    title
-    createdAt
-    createdBy
-  }
-}
-
-subscription OnTaskStatusChanged($taskId: ID!) {
-  onTaskStatusChanged(taskId: $taskId) {
-    taskId
-    oldStatus
-    newStatus
-    changedAt
-    changedBy
-  }
-}
-
-subscription OnNotificationReceived($userId: ID!) {
-  onNotificationReceived(userId: $userId) {
-    notificationId
-    type
-    title
-    message
-    createdAt
-  }
-}
-
-subscription OnChatMessage($roomId: ID!) {
-  onChatMessage(roomId: $roomId) {
-    messageId
-    roomId
-    senderId
-    content
-    sentAt
-  }
-}
-
-subscription OnUserPresenceChanged {
-  onUserPresenceChanged {
-    userId
-    isOnline
-    lastSeen
-  }
-}
-
-subscription OnMeetingReminder($userId: ID!) {
-  onMeetingReminder(userId: $userId) {
-    meetingId
-    title
-    startTime
-    minutesUntilStart
-  }
-}
-
-subscription OnMeetingStatusChanged($meetingId: ID!) {
-  onMeetingStatusChanged(meetingId: $meetingId) {
-    meetingId
-    oldStatus
-    newStatus
-    changedAt
-  }
-}
-
-subscription OnMeetingCreated($organizationId: ID!) {
-  onMeetingCreated(organizationId: $organizationId) {
-    meetingId
-    title
-    startTime
-    createdBy
   }
 }
 ```
 
-### DataLoaders (N+1 Prevention)
+---
 
-WorkHub GraphQL uses DataLoaders to efficiently batch and cache database queries:
+## SignalR Hubs
 
-- **UsersDataLoader** - Batch loads users by ID
-- **TeamsDataLoader** - Batch loads teams by ID
-- **TasksDataLoader** - Batch loads tasks by ID
-- **MeetingsDataLoader** - Batch loads meetings by ID
-- **OrganizationsDataLoader** - Batch loads organizations by ID
+### ChatHub
 
-### Example GraphQL Client Usage
+**URL:** `/hubs/chat` | **Auth:** Bearer token required | **Rate Limited**
 
-**JavaScript (Apollo Client):**
-```javascript
-import { ApolloClient, InMemoryCache, gql } from '@apollo/client';
+#### Server Methods (Client → Server)
 
-const client = new ApolloClient({
-  uri: 'https://localhost:7117/graphql',
-  headers: {
-    Authorization: `Bearer ${accessToken}`
-  },
-  cache: new InMemoryCache()
-});
+| Method | Parameters | Description | Rate Limit |
+|--------|-----------|-------------|------------|
+| `JoinRoom` | `roomId: string` | Join chat room group | — |
+| `LeaveRoom` | `roomId: string` | Leave chat room group | — |
+| `SendMessage` | `roomId: string, content: string` | Send message (persisted + broadcast) | 30/min |
+| `NotifyTyping` | `roomId: string` | Typing indicator (3s debounce) | 120/min |
+| `MemberAddedToRoom` | `roomId: string, userId: string` | Notify member added | — |
+| `RoomMemberRemoved` | `roomId: string, userId: string` | Notify member removed | — |
+| `RoomMemberLeft` | `roomId: string` | Notify member left | — |
+| `RoomMessagesRead` | `roomId: string` | Notify messages read | — |
 
-// Query
-const { data } = await client.query({
-  query: gql`
-    query {
-      getMe {
-        id
-        email
-        firstName
-      }
-    }
-  `
-});
+#### Client Events (Server → Client)
 
-// Mutation
-const { data: mutationData } = await client.mutate({
-  mutation: gql`
-    mutation CreateTask($input: CreateTaskInput!) {
-      createTask(input: $input) {
-        success
-        taskId
-      }
-    }
-  `,
-  variables: {
-    input: {
-      organizationId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-      title: "New Task",
-      priority: "HIGH"
-    }
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `UserOnline` | `{ userId, connectionId }` | User came online |
+| `UserOffline` | `{ userId }` | User went offline |
+| `ReceiveMessage` | `{ messageId, roomId, senderId, content, sentAt }` | New message |
+| `MessageFailed` | `{ error }` | Message send failed |
+| `UserTyping` | `{ userId, roomId }` | User is typing |
+| `MemberAdded` | `{ roomId, userId }` | Member added to room |
+| `MemberRemoved` | `{ roomId, userId }` | Member removed from room |
+| `MemberLeft` | `{ roomId, userId }` | Member left room |
+| `MessagesRead` | `{ roomId, userId }` | Messages marked as read |
+
+#### Connection Lifecycle
+
+- `OnConnectedAsync` — Track user presence via `IConnectionTracker`, broadcast `UserOnline`
+- `OnDisconnectedAsync` — Remove tracking, broadcast `UserOffline` if no remaining connections
+
+### NotificationHub
+
+**URL:** `/hubs/notifications` | **Auth:** Bearer token required
+
+#### Server Methods (Client → Server)
+
+| Method | Parameters | Description |
+|--------|------------|-------------|
+| `JoinUserGroup` | `userId: string` | Join user-specific notification group |
+| `LeaveUserGroup` | `userId: string` | Leave user-specific notification group |
+
+---
+
+## Common Patterns
+
+### Pagination
+
+**Request:** `?pageNumber=1&pageSize=20` (defaults vary per endpoint)
+
+**Response Headers:**
+- `X-Total-Count` — Total matching records
+- `X-Page-Number` — Current page
+- `X-Page-Size` — Page size
+
+### Error Responses
+
+All errors follow RFC 7807 ProblemDetails:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc7807",
+  "title": "Validation Error",
+  "status": 400,
+  "detail": "One or more validation errors occurred.",
+  "errors": {
+    "Title": ["'Title' must not be empty."]
   }
-});
-
-// Subscription
-client.subscribe({
-  query: gql`
-    subscription OnTaskUpdated($taskId: ID!) {
-      onTaskUpdated(taskId: $taskId) {
-        taskId
-        title
-        status
-      }
-    }
-  `,
-  variables: { taskId: "3fa85f64-..." }
-}).subscribe({
-  next: (data) => console.log('Task updated:', data),
-  error: (error) => console.error('Subscription error:', error)
-});
+}
 ```
 
----
+### Status Codes
 
-## ?? Error Codes
+| Code | Meaning |
+|------|---------|
+| 200 | Success |
+| 201 | Created (with `Location` header) |
+| 204 | No Content (successful delete/update) |
+| 400 | Validation error |
+| 401 | Missing or invalid token |
+| 403 | Insufficient permissions |
+| 404 | Resource not found |
+| 409 | Conflict (duplicate, invalid state transition) |
+| 429 | Rate limit exceeded |
+| 500 | Internal server error |
 
-| Code | Description |
-|------|-------------|
-| `Auth.InvalidCredentials` | Invalid email or password |
-| `Auth.UserNotFound` | User does not exist |
-| `Auth.UserSuspended` | User account is suspended |
-| `Auth.TokenExpired` | JWT token has expired |
-| `Validation.Failed` | Request validation failed |
-| `Task.NotFound` | Task does not exist |
-| `Team.MemberNotFound` | Team member not found |
-| `Organization.NameTaken` | Organization name already exists |
-| `Permission.Denied` | User lacks required permission |
+### Rate Limits
 
----
-
-*Last Updated: February 2026 | Version 3.2.0*
+| Group | Limit | Scope |
+|-------|-------|-------|
+| Default | 100/min | Per-user |
+| Auth | 10/min | Per-IP |
+| Password Reset | 5/min | Per-IP |
+| File Upload | 20/min | Per-user |
+| Search | 30/min | Per-user |
+| Chat | 60/min | Per-user |
+| SignalR SendMessage | 30/min | Per-connection |
+| SignalR Typing | 120/min | Per-connection |

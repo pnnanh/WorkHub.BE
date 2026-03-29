@@ -1,7 +1,7 @@
-using System;
+﻿using System;
 using BuildingBlocks.Api;
 using BuildingBlocks.Results;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Authorization;
@@ -42,10 +42,10 @@ namespace Tasks.API.Controllers;
 [Authorize]
 public sealed class TasksController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
     private readonly ICurrentUserService _currentUserService;
 
-    public TasksController(ISender sender, ICurrentUserService currentUserService)
+    public TasksController(IRequestSender sender, ICurrentUserService currentUserService)
     {
         _sender = sender;
         _currentUserService = currentUserService;
@@ -377,3 +377,4 @@ public sealed class TasksController : ControllerBase
             return result.ToActionResult(NoContent());
         }
     }
+

@@ -1,4 +1,4 @@
-using BuildingBlocks.Api;
+﻿using BuildingBlocks.Api;
 using BuildingBlocks.Results;
 using FileStorage.API.Requests;
 using FileStorage.Application.Commands.DeleteFile;
@@ -13,7 +13,7 @@ using FileStorage.Application.Queries.GetFileStatistics;
 using FileStorage.Application.Queries.GetFileUrl;
 using FileStorage.Application.Queries.GetRecentFiles;
 using FileStorage.Application.Queries.ListFiles;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,9 +24,9 @@ namespace FileStorage.API.Controllers;
 [Authorize]
 public sealed class FilesController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public FilesController(ISender sender)
+    public FilesController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -174,3 +174,4 @@ public sealed class FilesController : ControllerBase
                     return result.ToActionResult(Ok);
                 }
             }
+

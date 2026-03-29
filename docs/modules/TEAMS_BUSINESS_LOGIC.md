@@ -57,7 +57,7 @@
 - Domain Event: `TeamMemberRemovedDomainEvent`
 
 ### 5. Transfer Lead
-**Endpoint:** `PUT /api/v1/teams/{id}/transfer-lead`
+**Endpoint:** `PUT /api/v1/teams/{id}/lead`
 - Current Lead or Org Admin only
 - New Lead must be team member
 - Old Lead becomes regular Member

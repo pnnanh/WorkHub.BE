@@ -1,7 +1,7 @@
-using BuildingBlocks.Api;
+﻿using BuildingBlocks.Api;
 using BuildingBlocks.Pagination;
 using BuildingBlocks.Results;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -24,9 +24,9 @@ namespace Users.API.Controllers;
 [Authorize]
 public class UsersController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public UsersController(ISender sender)
+    public UsersController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -214,3 +214,4 @@ public class UsersController : ControllerBase
         return result.ToActionResult(Ok);
     }
 }
+

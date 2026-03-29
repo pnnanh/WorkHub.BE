@@ -1,4 +1,4 @@
-using BuildingBlocks.Persistence;
+﻿using BuildingBlocks.Persistence;
 using Chat.API.Hubs;
 using Chat.Application;
 using Chat.Application.ReadStores;
@@ -28,8 +28,8 @@ public static class ChatModule
         // Read Stores
         services.AddScoped<IChatReadStore, ChatReadStore>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<ChatApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<ChatApplicationMarker>();
 
         // SignalR
         services.AddSignalR();
@@ -42,3 +42,4 @@ public static class ChatModule
         app.MapHub<ChatHub>("/hubs/chat");
     }
 }
+

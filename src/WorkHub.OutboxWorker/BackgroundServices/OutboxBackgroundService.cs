@@ -1,4 +1,5 @@
 using BuildingBlocks.Outbox;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -11,17 +12,17 @@ namespace WorkHub.OutboxWorker.BackgroundServices;
 /// </summary>
 public sealed class OutboxBackgroundService : BackgroundService
 {
-    private readonly OutboxProcessor _processor;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<OutboxBackgroundService> _logger;
     private readonly OutboxOptions _options;
     private DateTime _lastCleanupTime = DateTime.UtcNow;
 
     public OutboxBackgroundService(
-        OutboxProcessor processor,
+        IServiceScopeFactory scopeFactory,
         IOptions<OutboxOptions> options,
         ILogger<OutboxBackgroundService> logger)
     {
-        _processor = processor;
+        _scopeFactory = scopeFactory;
         _logger = logger;
         _options = options.Value;
     }
@@ -29,7 +30,7 @@ public sealed class OutboxBackgroundService : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Outbox Background Service started at {Time}", DateTime.UtcNow);
-        
+
         // Small delay on startup to allow infrastructure to initialize
         await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
 
@@ -37,14 +38,17 @@ public sealed class OutboxBackgroundService : BackgroundService
         {
             try
             {
+                using var scope = _scopeFactory.CreateScope();
+                var processor = scope.ServiceProvider.GetRequiredService<OutboxProcessor>();
+
                 // Process outbox messages
-                await _processor.ProcessAsync(stoppingToken);
-                
+                await processor.ProcessAsync(stoppingToken);
+
                 // Run cleanup once per hour (top of the hour)
                 if (ShouldRunCleanup())
                 {
                     _logger.LogInformation("Starting outbox cleanup...");
-                    await _processor.CleanupAsync(stoppingToken);
+                    await processor.CleanupAsync(stoppingToken);
                     _lastCleanupTime = DateTime.UtcNow;
                 }
             }
@@ -55,7 +59,7 @@ public sealed class OutboxBackgroundService : BackgroundService
 
             // Wait before next processing cycle
             await Task.Delay(
-                TimeSpan.FromSeconds(_options.ProcessingIntervalSeconds), 
+                TimeSpan.FromSeconds(_options.ProcessingIntervalSeconds),
                 stoppingToken);
         }
 

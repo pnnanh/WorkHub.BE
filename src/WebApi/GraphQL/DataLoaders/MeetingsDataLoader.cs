@@ -1,5 +1,5 @@
 using GreenDonut;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Meetings.Application.Queries.GetMeetingDetails;
 
 namespace WebApi.GraphQL.DataLoaders;
@@ -10,15 +10,15 @@ namespace WebApi.GraphQL.DataLoaders;
 /// </summary>
 public class MeetingsDataLoader : BatchDataLoader<Guid, MeetingDetailsDto>
 {
-    private readonly IMediator _mediator;
+    private readonly IRequestSender _sender;
 
     public MeetingsDataLoader(
-        IMediator mediator,
+        IRequestSender sender,
         IBatchScheduler batchScheduler,
         DataLoaderOptions? options = null)
         : base(batchScheduler, options ?? new DataLoaderOptions())
     {
-        _mediator = mediator;
+        _sender = sender;
     }
 
     protected override async Task<IReadOnlyDictionary<Guid, MeetingDetailsDto>> LoadBatchAsync(
@@ -32,7 +32,7 @@ public class MeetingsDataLoader : BatchDataLoader<Guid, MeetingDetailsDto>
         foreach (var meetingId in meetingIds)
         {
             var query = new GetMeetingDetailsQuery(meetingId);
-            var result = await _mediator.Send(query, cancellationToken);
+            var result = await _sender.Send(query, cancellationToken);
 
             if (result.IsSuccess && result.Value != null)
             {

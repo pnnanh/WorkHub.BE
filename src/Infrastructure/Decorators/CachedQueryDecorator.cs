@@ -1,7 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
 using Infrastructure.Caching;
-using MediatR;
 using Microsoft.Extensions.Logging;
 using SharedKernel.Caching;
 using System.Text.Json;

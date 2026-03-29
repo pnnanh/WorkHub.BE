@@ -1,4 +1,4 @@
-using BuildingBlocks.Persistence;
+﻿using BuildingBlocks.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Users.Application;
@@ -25,9 +25,10 @@ public static class UsersModule
         // Read Stores
         services.AddScoped<IUsersReadStore, UsersReadStore>();
 
-        // MediatR + FluentValidation
-        services.AddModuleMediatR<UsersApplicationMarker>();
+        // CQRS handlers + FluentValidation
+        services.AddModuleCqrs<UsersApplicationMarker>();
 
         return services;
     }
 }
+

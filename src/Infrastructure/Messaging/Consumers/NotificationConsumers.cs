@@ -1,7 +1,8 @@
 using BuildingBlocks.Messaging;
+using BuildingBlocks.Cqrs;
 using Infrastructure.Messaging.Events;
-using MediatR;
 using Microsoft.Extensions.Logging;
+using Notifications.Application.Commands.SendNotification;
 
 namespace Infrastructure.Messaging.Consumers;
 
@@ -10,14 +11,14 @@ namespace Infrastructure.Messaging.Consumers;
 /// </summary>
 public sealed class SendNotificationConsumer : IMessageConsumer<SendNotificationEvent>
 {
-    private readonly IPublisher _publisher;
+    private readonly IRequestSender _sender;
     private readonly ILogger<SendNotificationConsumer> _logger;
 
     public SendNotificationConsumer(
-        IPublisher publisher,
+        IRequestSender sender,
         ILogger<SendNotificationConsumer> logger)
     {
-        _publisher = publisher;
+        _sender = sender;
         _logger = logger;
     }
 
@@ -29,18 +30,17 @@ public sealed class SendNotificationConsumer : IMessageConsumer<SendNotification
 
         try
         {
-            // Create and send notification command via MediatR
-            // This integrates with the existing Notifications module
-            var command = new CreateNotificationFromQueueCommand(
+            // Forward queue message to Notifications module command pipeline.
+            var command = new SendNotificationCommand(
                 UserId: message.UserId,
+                Type: message.Type,
                 Title: message.Title,
                 Message: message.Message,
-                Type: message.Type,
-                RelatedEntityId: message.RelatedEntityId,
+                Data: message.ActionUrl,
                 RelatedEntityType: message.RelatedEntityType,
-                ActionUrl: message.ActionUrl);
+                RelatedEntityId: message.RelatedEntityId);
 
-            await _publisher.Publish(command, cancellationToken);
+            await _sender.Send(command, cancellationToken);
 
             _logger.LogDebug(
                 "Successfully processed notification {EventId} for user {UserId}",
@@ -64,14 +64,14 @@ public sealed class SendNotificationConsumer : IMessageConsumer<SendNotification
 /// </summary>
 public sealed class SendBatchNotificationConsumer : IMessageConsumer<SendBatchNotificationEvent>
 {
-    private readonly IPublisher _publisher;
+    private readonly IRequestSender _sender;
     private readonly ILogger<SendBatchNotificationConsumer> _logger;
 
     public SendBatchNotificationConsumer(
-        IPublisher publisher,
+        IRequestSender sender,
         ILogger<SendBatchNotificationConsumer> logger)
     {
-        _publisher = publisher;
+        _sender = sender;
         _logger = logger;
     }
 
@@ -88,16 +88,16 @@ public sealed class SendBatchNotificationConsumer : IMessageConsumer<SendBatchNo
         {
             try
             {
-                var command = new CreateNotificationFromQueueCommand(
+                var command = new SendNotificationCommand(
                     UserId: userId,
+                    Type: message.Type,
                     Title: message.Title,
                     Message: message.Message,
-                    Type: message.Type,
-                    RelatedEntityId: message.RelatedEntityId,
+                    Data: null,
                     RelatedEntityType: message.RelatedEntityType,
-                    ActionUrl: null);
+                    RelatedEntityId: message.RelatedEntityId);
 
-                await _publisher.Publish(command, cancellationToken);
+                await _sender.Send(command, cancellationToken);
                 successCount++;
             }
             catch (Exception ex)
@@ -121,16 +121,3 @@ public sealed class SendBatchNotificationConsumer : IMessageConsumer<SendBatchNo
         }
     }
 }
-
-/// <summary>
-/// Internal command for creating notifications from queue
-/// This is published via MediatR to the Notifications module handler
-/// </summary>
-public sealed record CreateNotificationFromQueueCommand(
-    Guid UserId,
-    string Title,
-    string Message,
-    SharedKernel.Domain.Enums.NotificationType Type,
-    Guid? RelatedEntityId,
-    string? RelatedEntityType,
-    string? ActionUrl) : INotification;

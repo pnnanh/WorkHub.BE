@@ -1,4 +1,4 @@
-using MediatR;
+using BuildingBlocks.Domain;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
@@ -13,18 +13,18 @@ namespace BuildingBlocks.Outbox;
 public sealed class OutboxProcessor
 {
     private readonly IOutboxRepository _outboxRepository;
-    private readonly IPublisher _publisher;
+    private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<OutboxProcessor> _logger;
     private readonly OutboxOptions _options;
 
     public OutboxProcessor(
         IOutboxRepository outboxRepository,
-        IPublisher publisher,
+        IEventPublisher eventPublisher,
         IOptions<OutboxOptions> options,
         ILogger<OutboxProcessor> logger)
     {
         _outboxRepository = outboxRepository;
-        _publisher = publisher;
+        _eventPublisher = eventPublisher;
         _options = options.Value;
         _logger = logger;
     }
@@ -115,7 +115,7 @@ public sealed class OutboxProcessor
     }
 
     /// <summary>
-    /// Publish a single outbox message via MediatR
+    /// Publish a single outbox message via the internal event publisher abstraction
     /// This triggers in-process handlers for the domain event
     /// </summary>
     private async Task PublishMessageAsync(
@@ -138,9 +138,15 @@ public sealed class OutboxProcessor
                 $"Data: {message.EventData}");
         }
 
-        // Publish via MediatR - triggers all registered handlers
+        if (domainEvent is not IDomainEvent typedDomainEvent)
+        {
+            throw new InvalidOperationException(
+                $"Deserialized event '{message.EventType}' does not implement {nameof(IDomainEvent)}.");
+        }
+
+        // Publish via the internal abstraction
         // NOTE: Handlers must be idempotent as messages may be retried
-        await _publisher.Publish(domainEvent, cancellationToken);
+        await _eventPublisher.Publish(typedDomainEvent, cancellationToken);
     }
 
     /// <summary>

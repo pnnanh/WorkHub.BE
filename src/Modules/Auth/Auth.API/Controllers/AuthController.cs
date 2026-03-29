@@ -1,4 +1,4 @@
-using Auth.Application.Commands.ChangePassword;
+﻿using Auth.Application.Commands.ChangePassword;
 using Auth.Application.Commands.ForgotPassword;
 using Auth.Application.Commands.Login;
 using Auth.Application.Commands.Logout;
@@ -8,7 +8,7 @@ using Auth.Application.Commands.ResetPassword;
 using Auth.Application.Commands.VerifyEmail;
 using BuildingBlocks.Api;
 using BuildingBlocks.Results;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -19,9 +19,9 @@ namespace Auth.API.Controllers;
 [Route("api/v1/auth")]
 public class AuthController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public AuthController(ISender sender)
+    public AuthController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -138,3 +138,4 @@ public class AuthController : ControllerBase
         return result.ToActionResult(Ok(new { message = "Password reset successfully" }));
     }
 }
+

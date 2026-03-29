@@ -1,4 +1,4 @@
-using BuildingBlocks.Api;
+﻿using BuildingBlocks.Api;
 using BuildingBlocks.Results;
 using Chat.API.Requests;
 using Chat.Application.Commands.AddRoomMember;
@@ -18,7 +18,7 @@ using Chat.Application.Queries.GetHistory;
 using Chat.Application.Queries.GetRoomMembers;
 using Chat.Application.Queries.GetRooms;
 using Chat.Application.Queries.SearchMessages;
-using MediatR;
+using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Domain.Enums;
@@ -30,9 +30,9 @@ namespace Chat.API.Controllers;
 [Authorize]
 public sealed class ChatController : ControllerBase
 {
-    private readonly ISender _sender;
+    private readonly IRequestSender _sender;
 
-    public ChatController(ISender sender)
+    public ChatController(IRequestSender sender)
     {
         _sender = sender;
     }
@@ -211,3 +211,4 @@ public sealed class ChatController : ControllerBase
             return result.ToActionResult(NoContent());
         }
     }
+

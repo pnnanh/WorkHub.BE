@@ -14,6 +14,7 @@ using Chat.Application.Commands.SendMessage;
 using FileStorage.Application.Commands.UploadFile;
 using FileStorage.Application.Queries.GetFileUrl;
 using FluentAssertions;
+using EndToEndTests.Testing;
 using Meetings.Application.Commands.CreateMeeting;
 using Meetings.Application.Commands.EndMeeting;
 using Meetings.Application.Commands.RespondToMeeting;
@@ -85,7 +86,7 @@ public class MvpP0EndToEndScenarios
 
         using var client = factory.CreateClient();
 
-        var registerResponse = await client.PostAsJsonAsync("/api/v1/auth/register", new
+        var registerResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/register", new
         {
             email = "e2e.user@workhub.local",
             password = "StrongPass1",
@@ -94,29 +95,29 @@ public class MvpP0EndToEndScenarios
         });
         registerResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var verifyResponse = await client.PostAsJsonAsync("/api/v1/auth/verify-email", new
+        var verifyResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/verify-email", new
         {
             userId,
             verificationToken
         });
         verifyResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var loginResponse = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var loginResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "e2e.user@workhub.local",
             password = "StrongPass1"
         });
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var refreshResponse = await client.PostAsJsonAsync("/api/v1/auth/refresh", new
+        var refreshResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/refresh", new
         {
             refreshToken = "initial-refresh"
         });
         refreshResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var refreshBody = await refreshResponse.Content.ReadAsStringAsync();
+        var refreshBody = await refreshResponse.Content.ReadAsStringAsyncCt();
         refreshBody.Should().Contain("rotated-refresh");
 
-        var logoutResponse = await client.PostAsJsonAsync("/api/v1/auth/logout", new
+        var logoutResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/logout", new
         {
             userId,
             refreshToken = "rotated-refresh"
@@ -141,7 +142,7 @@ public class MvpP0EndToEndScenarios
 
         using var client = factory.CreateClient();
 
-        var createOrgResponse = await client.PostAsJsonAsync("/api/v1/organizations", new
+        var createOrgResponse = await client.PostAsJsonAsyncCt("/api/v1/organizations", new
         {
             name = "E2E Org",
             description = "desc",
@@ -150,7 +151,7 @@ public class MvpP0EndToEndScenarios
         });
         createOrgResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 
-        var addOrgMemberResponse = await client.PostAsJsonAsync($"/api/v1/organizations/{organizationId}/members", new
+        var addOrgMemberResponse = await client.PostAsJsonAsyncCt($"/api/v1/organizations/{organizationId}/members", new
         {
             organizationId,
             userId = Guid.NewGuid(),
@@ -158,7 +159,7 @@ public class MvpP0EndToEndScenarios
         });
         addOrgMemberResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var createTeamResponse = await client.PostAsJsonAsync("/api/v1/teams", new
+        var createTeamResponse = await client.PostAsJsonAsyncCt("/api/v1/teams", new
         {
             organizationId,
             name = "Platform Team",
@@ -167,7 +168,7 @@ public class MvpP0EndToEndScenarios
         });
         createTeamResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 
-        var addTeamMemberResponse = await client.PostAsJsonAsync($"/api/v1/teams/{teamId}/members", new
+        var addTeamMemberResponse = await client.PostAsJsonAsyncCt($"/api/v1/teams/{teamId}/members", new
         {
             teamId,
             userId = Guid.NewGuid()
@@ -197,7 +198,7 @@ public class MvpP0EndToEndScenarios
 
         using var client = factory.CreateClient();
 
-        var createTaskResponse = await client.PostAsJsonAsync("/api/v1/tasks", new
+        var createTaskResponse = await client.PostAsJsonAsyncCt("/api/v1/tasks", new
         {
             organizationId,
             teamId,
@@ -208,28 +209,28 @@ public class MvpP0EndToEndScenarios
         });
         createTaskResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 
-        var assignResponse = await client.PutAsJsonAsync($"/api/v1/tasks/{taskId}/assign", new
+        var assignResponse = await client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/assign", new
         {
             assigneeId = Guid.NewGuid()
         });
         assignResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var inProgressResponse = await client.PutAsJsonAsync($"/api/v1/tasks/{taskId}/status", new
+        var inProgressResponse = await client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/status", new
         {
             newStatus = SharedKernel.Domain.Enums.TaskStatus.InProgress
         });
         inProgressResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var doneResponse = await client.PutAsJsonAsync($"/api/v1/tasks/{taskId}/status", new
+        var doneResponse = await client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/status", new
         {
             newStatus = SharedKernel.Domain.Enums.TaskStatus.Done
         });
         doneResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var unreadResponse = await client.GetAsync("/api/v1/notifications/unread-count");
+        var unreadResponse = await client.GetAsyncCt("/api/v1/notifications/unread-count");
         unreadResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var auditResponse = await client.GetAsync($"/api/v1/audit/entities/Task/{taskId}?pageSize=10&pageNumber=1");
+        var auditResponse = await client.GetAsyncCt($"/api/v1/audit/entities/Task/{taskId}?pageSize=10&pageNumber=1");
         auditResponse.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -257,7 +258,7 @@ public class MvpP0EndToEndScenarios
 
         using var client = factory.CreateClient();
 
-        var createMeetingResponse = await client.PostAsJsonAsync("/api/v1/meetings", new
+        var createMeetingResponse = await client.PostAsJsonAsyncCt("/api/v1/meetings", new
         {
             title = "E2E Meeting",
             description = "desc",
@@ -270,20 +271,20 @@ public class MvpP0EndToEndScenarios
         });
         createMeetingResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 
-        var respondResponse = await client.PutAsJsonAsync($"/api/v1/meetings/{meetingId}/respond", new
+        var respondResponse = await client.PutAsJsonAsyncCt($"/api/v1/meetings/{meetingId}/respond", new
         {
             response = AttendeeResponseStatus.Accepted
         });
         respondResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var startResponse = await client.PostAsync($"/api/v1/meetings/{meetingId}/start", null);
+        var startResponse = await client.PostAsyncCt($"/api/v1/meetings/{meetingId}/start", null);
         startResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var endResponse = await client.PostAsync($"/api/v1/meetings/{meetingId}/end", null);
+        var endResponse = await client.PostAsyncCt($"/api/v1/meetings/{meetingId}/end", null);
         endResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var calendarResponse = await client.GetAsync($"/api/v1/calendar?startDate={start:O}&endDate={end.AddHours(1):O}");
-        var calendarBody = await calendarResponse.Content.ReadAsStringAsync();
+        var calendarResponse = await client.GetAsyncCt($"/api/v1/calendar?startDate={start:O}&endDate={end.AddHours(1):O}");
+        var calendarBody = await calendarResponse.Content.ReadAsStringAsyncCt();
 
         calendarResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         calendarBody.Should().Contain("E2E Meeting");
@@ -318,16 +319,16 @@ public class MvpP0EndToEndScenarios
         multipart.Add(new StringContent(Guid.NewGuid().ToString()), "relatedEntityId");
         multipart.Add(new StringContent(FileAccessControl.Private.ToString()), "accessControl");
 
-        var uploadResponse = await client.PostAsync("/api/v1/files/upload", multipart);
+        var uploadResponse = await client.PostAsyncCt("/api/v1/files/upload", multipart);
         uploadResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var authorizedUrlResponse = await client.GetAsync($"/api/v1/files/{fileId}/url?expiryMinutes=60");
-        var authorizedBody = await authorizedUrlResponse.Content.ReadAsStringAsync();
+        var authorizedUrlResponse = await client.GetAsyncCt($"/api/v1/files/{fileId}/url?expiryMinutes=60");
+        var authorizedBody = await authorizedUrlResponse.Content.ReadAsStringAsyncCt();
         authorizedUrlResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         authorizedBody.Should().Contain(authorizedUrl);
 
         unauthorizedAttempt = true;
-        var unauthorizedUrlResponse = await client.GetAsync($"/api/v1/files/{fileId}/url?expiryMinutes=1");
+        var unauthorizedUrlResponse = await client.GetAsyncCt($"/api/v1/files/{fileId}/url?expiryMinutes=1");
         unauthorizedUrlResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -350,16 +351,16 @@ public class MvpP0EndToEndScenarios
         {
             Content = new StringContent(deactivatePayload, System.Text.Encoding.UTF8, "application/json")
         };
-        var deactivateResponse = await client.SendAsync(deactivateRequest);
+        var deactivateResponse = await client.SendAsyncCt(deactivateRequest);
         deactivateResponse.StatusCode.Should().Match(status =>
             status == HttpStatusCode.OK || status == HttpStatusCode.UnsupportedMediaType);
 
-        var loginResponse = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var loginResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "deactivated.user@workhub.local",
             password = "StrongPass1"
         });
-        var loginBody = await loginResponse.Content.ReadAsStringAsync();
+        var loginBody = await loginResponse.Content.ReadAsStringAsyncCt();
 
         loginResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         loginBody.Should().Contain("Auth.AccountNotActive");
@@ -379,10 +380,10 @@ public class MvpP0EndToEndScenarios
 
         using var client = factory.CreateClient();
 
-        var archiveResponse = await client.DeleteAsync($"/api/v1/organizations/{organizationId}");
+        var archiveResponse = await client.DeleteAsyncCt($"/api/v1/organizations/{organizationId}");
         archiveResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        var updateResponse = await client.PutAsJsonAsync($"/api/v1/organizations/{organizationId}", new
+        var updateResponse = await client.PutAsJsonAsyncCt($"/api/v1/organizations/{organizationId}", new
         {
             organizationId,
             name = "Archived Org",
@@ -390,7 +391,7 @@ public class MvpP0EndToEndScenarios
             industry = "Software",
             logoUrl = "https://cdn/logo.png"
         });
-        var updateBody = await updateResponse.Content.ReadAsStringAsync();
+        var updateBody = await updateResponse.Content.ReadAsStringAsyncCt();
 
         updateResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         updateBody.Should().Contain("Organization.Archived");
@@ -415,20 +416,20 @@ public class MvpP0EndToEndScenarios
 
         using var client = factory.CreateClient();
 
-        var sendMessageResponse = await client.PostAsJsonAsync($"/api/v1/chat/rooms/{roomId}/messages", new
+        var sendMessageResponse = await client.PostAsJsonAsyncCt($"/api/v1/chat/rooms/{roomId}/messages", new
         {
             content = "@john please review this update",
             attachmentUrls = Array.Empty<string>()
         });
         sendMessageResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var unreadResponse = await client.GetAsync("/api/v1/notifications/unread-count");
-        var unreadBody = await unreadResponse.Content.ReadAsStringAsync();
+        var unreadResponse = await client.GetAsyncCt("/api/v1/notifications/unread-count");
+        var unreadBody = await unreadResponse.Content.ReadAsStringAsyncCt();
         unreadResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         unreadBody.Should().Contain("1");
 
-        var auditResponse = await client.GetAsync($"/api/v1/audit/entities/ChatMessage/{messageId}?pageSize=10&pageNumber=1");
-        var auditBody = await auditResponse.Content.ReadAsStringAsync();
+        var auditResponse = await client.GetAsyncCt($"/api/v1/audit/entities/ChatMessage/{messageId}?pageSize=10&pageNumber=1");
+        var auditBody = await auditResponse.Content.ReadAsStringAsyncCt();
         auditResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         auditBody.Should().Contain("ChatMessage");
     }
@@ -464,31 +465,31 @@ public class MvpP0EndToEndScenarios
 
         using var client = factory.CreateClient();
 
-        var loginResponse = await client.PostAsJsonAsync("/api/v1/auth/login", new
+        var loginResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/login", new
         {
             email = "reset.user@workhub.local",
             password = "StrongPass1"
         });
         loginResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var forgotResponse = await client.PostAsJsonAsync("/api/v1/auth/forgot-password", new
+        var forgotResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/forgot-password", new
         {
             email = "reset.user@workhub.local"
         });
         forgotResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var resetResponse = await client.PostAsJsonAsync("/api/v1/auth/reset-password", new
+        var resetResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/reset-password", new
         {
             resetToken = "reset-token",
             newPassword = "NewStrongPass1"
         });
         resetResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var refreshResponse = await client.PostAsJsonAsync("/api/v1/auth/refresh", new
+        var refreshResponse = await client.PostAsJsonAsyncCt("/api/v1/auth/refresh", new
         {
             refreshToken
         });
-        var refreshBody = await refreshResponse.Content.ReadAsStringAsync();
+        var refreshBody = await refreshResponse.Content.ReadAsStringAsyncCt();
 
         refreshResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         refreshBody.Should().Contain("Auth.RefreshTokenRevoked");
@@ -500,7 +501,7 @@ public class MvpP0EndToEndScenarios
         await using var factory = new TestWebApplicationFactory(_ => Result.Success(), authenticate: false);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync($"/api/v1/organizations/{Guid.NewGuid()}");
+        var response = await client.GetAsyncCt($"/api/v1/organizations/{Guid.NewGuid()}");
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -521,7 +522,7 @@ public class MvpP0EndToEndScenarios
 
         using var client = factory.CreateClient();
 
-        var createTaskResponse = await client.PostAsJsonAsync("/api/v1/tasks", new
+        var createTaskResponse = await client.PostAsJsonAsyncCt("/api/v1/tasks", new
         {
             organizationId = Guid.NewGuid(),
             teamId = Guid.NewGuid(),
@@ -532,21 +533,21 @@ public class MvpP0EndToEndScenarios
         });
         createTaskResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 
-        var assignResponse = await client.PutAsJsonAsync($"/api/v1/tasks/{taskId}/assign", new
+        var assignResponse = await client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/assign", new
         {
             assigneeId = Guid.NewGuid()
         });
-        var assignBody = await assignResponse.Content.ReadAsStringAsync();
+        var assignBody = await assignResponse.Content.ReadAsStringAsyncCt();
         assignResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         assignBody.Should().Contain("Task.AssigneeNotTeamMember");
 
-        var unreadResponse = await client.GetAsync("/api/v1/notifications/unread-count");
-        var unreadBody = await unreadResponse.Content.ReadAsStringAsync();
+        var unreadResponse = await client.GetAsyncCt("/api/v1/notifications/unread-count");
+        var unreadBody = await unreadResponse.Content.ReadAsStringAsyncCt();
         unreadResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         unreadBody.Should().Contain("0");
 
-        var auditResponse = await client.GetAsync($"/api/v1/audit/entities/Task/{taskId}?pageSize=10&pageNumber=1");
-        var auditBody = await auditResponse.Content.ReadAsStringAsync();
+        var auditResponse = await client.GetAsyncCt($"/api/v1/audit/entities/Task/{taskId}?pageSize=10&pageNumber=1");
+        var auditBody = await auditResponse.Content.ReadAsStringAsyncCt();
         auditResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         auditBody.Should().Contain("[]");
     }
