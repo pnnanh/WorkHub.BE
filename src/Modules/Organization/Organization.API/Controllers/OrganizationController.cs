@@ -1,4 +1,4 @@
-﻿using BuildingBlocks.Api;
+using BuildingBlocks.Api;
 using BuildingBlocks.Pagination;
 using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
@@ -71,7 +71,7 @@ public sealed class OrganizationController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.OrganizationId)
-            return ResultExtensions.ToProblemDetails(Error.Validation("Organization.IdMismatch", "Organization ID mismatch"));
+            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.OrganizationIdMismatch, "Organization ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
@@ -101,7 +101,7 @@ public sealed class OrganizationController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.OrganizationId)
-            return ResultExtensions.ToProblemDetails(Error.Validation("Organization.IdMismatch", "Organization ID mismatch"));
+            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.OrganizationIdMismatch, "Organization ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
@@ -134,7 +134,7 @@ public sealed class OrganizationController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.OrganizationId || userId != command.UserId)
-            return ResultExtensions.ToProblemDetails(Error.Validation("Organization.IdMismatch", "ID mismatch"));
+            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.OrganizationIdMismatch, "ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 

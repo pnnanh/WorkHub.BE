@@ -28,7 +28,7 @@ internal sealed class ActivateUserCommandHandler : ICommandHandler<ActivateUserC
         if (user is null)
         {
             return Result.Failure(
-                Error.NotFound("User.NotFound", "User not found"));
+                Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
         }
 
         var activateResult = user.Activate(_dateTimeProvider.UtcNow);

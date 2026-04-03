@@ -26,7 +26,7 @@ internal sealed class UpdateTeamCommandHandler : ICommandHandler<UpdateTeamComma
             cancellationToken);
 
         if (team is null)
-            return Result.Failure(Error.NotFound("Team.NotFound", "Team not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TeamNotFound, "Team not found"));
 
         var updateResult = team.Update(request.Name, request.Description);
         if (updateResult.IsFailure)

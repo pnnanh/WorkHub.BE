@@ -1,9 +1,14 @@
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using Infrastructure.RateLimiting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Mvc;
 using System.Net;
+using DomainError = BuildingBlocks.Results.Error;
+using DomainErrorCodes = BuildingBlocks.Results.ErrorCodes;
 
 namespace WebApi.Middlewares;
 
@@ -80,12 +85,15 @@ public sealed class RateLimitingMiddleware
             var retryAfter = result.RetryAfterSeconds ?? windowSeconds;
             context.Response.Headers.Append("Retry-After", retryAfter.ToString());
 
-            await context.Response.WriteAsJsonAsync(new
-            {
-                error = "RateLimitExceeded",
-                message = $"Too many requests. Please try again in {retryAfter} seconds.",
-                retryAfter = retryAfter
-            });
+            var error = DomainError.Validation(
+                DomainErrorCodes.GeneralRateLimitExceeded,
+                $"Too many requests. Please try again in {retryAfter} seconds.",
+                new Dictionary<string, object>
+                {
+                    ["retryAfterSeconds"] = retryAfter
+                });
+
+            await WriteProblemAsync(context, error);
             return;
         }
 
@@ -209,6 +217,23 @@ public sealed class RateLimitingMiddleware
 
         // Default - generous for normal API usage
         return ("default", _options.DefaultRequestsPerMinute, 60);
+    }
+
+    private static async Task WriteProblemAsync(HttpContext context, DomainError error)
+    {
+        var result = ResultExtensions.ToProblemDetails(error);
+        context.Response.StatusCode = result.StatusCode ?? StatusCodes.Status500InternalServerError;
+
+        if (result.Value is ProblemDetails problemDetails)
+        {
+            problemDetails.Instance = context.Request.Path;
+            problemDetails.Extensions["traceId"] = context.TraceIdentifier;
+            problemDetails.Extensions["timestamp"] = DateTime.UtcNow;
+            await context.Response.WriteAsJsonAsync(problemDetails, context.RequestAborted);
+            return;
+        }
+
+        await context.Response.WriteAsJsonAsync(result.Value, context.RequestAborted);
     }
 }
 

@@ -1,5 +1,6 @@
 using BuildingBlocks.Outbox;
 using BuildingBlocks.Persistence;
+using ErrorCodes = BuildingBlocks.Results.ErrorCodes;
 using Microsoft.EntityFrameworkCore;
 
 namespace WebApi.Extensions;
@@ -11,7 +12,7 @@ public static class DatabaseExtensions
         IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("DefaultConnection not configured");
+            ?? throw new InvalidOperationException(ErrorCodes.ConfigurationDefaultConnectionMissing);
 
         // Register factory (required by OutboxInterceptor which runs inside SaveChanges)
         services.AddDbContextFactory<OutboxDbContext>(options =>

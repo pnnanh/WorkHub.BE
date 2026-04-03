@@ -51,7 +51,7 @@ public sealed class Message : AggregateRoot<MessageId>
 
         if (attachmentUrls != null && attachmentUrls.Count > 10)
             return Result<Message>.Failure(
-                Error.Validation("Message.TooManyAttachments", "Cannot attach more than 10 files"));
+                Error.Validation(ErrorCodes.MessageTooManyAttachments, "Cannot attach more than 10 files"));
 
         var id = MessageId.New();
         var message = new Message(
@@ -81,11 +81,11 @@ public sealed class Message : AggregateRoot<MessageId>
     {
         if (IsDeleted)
             return Result.Failure(
-                Error.Validation("Message.CannotEditDeleted", "Cannot edit deleted message"));
+                Error.Validation(ErrorCodes.MessageCannotEditDeleted, "Cannot edit deleted message"));
 
         if ((utcNow - SentAt).TotalHours > 1)
             return Result.Failure(
-                Error.Validation("Message.EditTimeExpired", "Cannot edit message after 1 hour"));
+                Error.Validation(ErrorCodes.MessageEditTimeExpired, "Cannot edit message after 1 hour"));
 
         var contentResult = MessageContent.Create(newContent);
         if (contentResult.IsFailure)
@@ -103,11 +103,11 @@ public sealed class Message : AggregateRoot<MessageId>
     {
         if (IsDeleted)
             return Result.Failure(
-                Error.Validation("Message.AlreadyDeleted", "Message is already deleted"));
+                Error.Validation(ErrorCodes.MessageAlreadyDeleted, "Message is already deleted"));
 
         if ((utcNow - SentAt).TotalHours > 24)
             return Result.Failure(
-                Error.Validation("Message.DeleteTimeExpired", "Cannot delete message after 24 hours"));
+                Error.Validation(ErrorCodes.MessageDeleteTimeExpired, "Cannot delete message after 24 hours"));
 
         IsDeleted = true;
 
@@ -120,7 +120,7 @@ public sealed class Message : AggregateRoot<MessageId>
     {
         if (IsDeleted)
             return Result.Failure(
-                Error.Validation("Message.CannotReactToDeleted", "Cannot react to deleted message"));
+                Error.Validation(ErrorCodes.MessageCannotReactToDeleted, "Cannot react to deleted message"));
 
         // Remove existing reaction from this user
         var existingReaction = _reactions.FirstOrDefault(r => r.UserId == userId);
@@ -147,7 +147,7 @@ public sealed class Message : AggregateRoot<MessageId>
         var reaction = _reactions.FirstOrDefault(r => r.UserId == userId);
         if (reaction is null)
             return Result.Failure(
-                Error.NotFound("Message.ReactionNotFound", "Reaction not found"));
+                Error.NotFound(ErrorCodes.MessageReactionNotFound, "Reaction not found"));
 
         _reactions.Remove(reaction);
 

@@ -26,7 +26,7 @@ internal sealed class MarkAsReadCommandHandler : ICommandHandler<MarkAsReadComma
             cancellationToken);
 
         if (notification is null)
-            return Result.Failure(Error.NotFound("Notification.NotFound", "Notification not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.NotificationNotFound, "Notification not found"));
 
         var markResult = notification.MarkAsRead(DateTimeOffset.UtcNow.UtcDateTime);
         if (markResult.IsFailure)

@@ -1,5 +1,10 @@
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using DomainError = BuildingBlocks.Results.Error;
+using DomainErrorCodes = BuildingBlocks.Results.ErrorCodes;
 
 namespace WebApi.Middlewares;
 
@@ -36,12 +41,11 @@ public sealed class TokenValidationMiddleware
         // Check if token is blacklisted
         if (await tokenBlacklist.IsBlacklistedAsync(token))
         {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            await context.Response.WriteAsJsonAsync(new
-            {
-                error = "TokenRevoked",
-                message = "This token has been revoked. Please login again."
-            });
+            var error = DomainError.Unauthorized(
+                DomainErrorCodes.AuthTokenRevoked,
+                "This token has been revoked. Please login again.");
+
+            await WriteProblemAsync(context, error);
             return;
         }
 
@@ -52,12 +56,11 @@ public sealed class TokenValidationMiddleware
             var tokenIssuedAt = GetTokenIssuedAt(context.User);
             if (tokenIssuedAt.HasValue && await tokenBlacklist.AreUserTokensBlacklistedAsync(userId, tokenIssuedAt.Value))
             {
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await context.Response.WriteAsJsonAsync(new
-                {
-                    error = "TokenRevoked",
-                    message = "Your session has been invalidated. Please login again."
-                });
+                var error = DomainError.Unauthorized(
+                    DomainErrorCodes.AuthSessionInvalidated,
+                    "Your session has been invalidated. Please login again.");
+
+                await WriteProblemAsync(context, error);
                 return;
             }
         }
@@ -77,5 +80,22 @@ public sealed class TokenValidationMiddleware
             return DateTimeOffset.FromUnixTimeSeconds(iat).UtcDateTime;
         }
         return null;
+    }
+
+    private static async Task WriteProblemAsync(HttpContext context, DomainError error)
+    {
+        var result = ResultExtensions.ToProblemDetails(error);
+        context.Response.StatusCode = result.StatusCode ?? StatusCodes.Status500InternalServerError;
+
+        if (result.Value is ProblemDetails problemDetails)
+        {
+            problemDetails.Instance = context.Request.Path;
+            problemDetails.Extensions["traceId"] = context.TraceIdentifier;
+            problemDetails.Extensions["timestamp"] = DateTime.UtcNow;
+            await context.Response.WriteAsJsonAsync(problemDetails, context.RequestAborted);
+            return;
+        }
+
+        await context.Response.WriteAsJsonAsync(result.Value, context.RequestAborted);
     }
 }

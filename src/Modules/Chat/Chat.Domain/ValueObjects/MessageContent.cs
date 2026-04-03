@@ -16,11 +16,11 @@ public sealed record MessageContent : ValueObject
     {
         if (string.IsNullOrWhiteSpace(content))
             return Result<MessageContent>.Failure(
-                Error.Validation("Message.Content.Empty", "Message content is required"));
+                Error.Validation(ErrorCodes.MessageContentEmpty, "Message content is required"));
 
         if (content.Length > 5000)
             return Result<MessageContent>.Failure(
-                Error.Validation("Message.Content.TooLong", "Message content cannot exceed 5000 characters"));
+                Error.Validation(ErrorCodes.MessageContentTooLong, "Message content cannot exceed 5000 characters"));
 
         return Result<MessageContent>.Success(new MessageContent(content.Trim()));
     }

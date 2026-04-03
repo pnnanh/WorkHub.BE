@@ -9,19 +9,19 @@ public static class ValidationErrors
 {
     public static Error RequiredField(string fieldName) =>
         Error.Validation(
-            ErrorCodes.VALIDATION_REQUIRED_FIELD,
+            ErrorCodes.ValidationRequiredField,
             "Required field is missing",
             new Dictionary<string, object> { ["field"] = fieldName });
 
     public static Error InvalidEmail(string fieldName = "email") =>
         Error.Validation(
-            ErrorCodes.VALIDATION_INVALID_EMAIL,
+            ErrorCodes.ValidationInvalidEmail,
             "Invalid email format",
             new Dictionary<string, object> { ["field"] = fieldName });
 
     public static Error InvalidFormat(string fieldName, string expectedFormat) =>
         Error.Validation(
-            ErrorCodes.VALIDATION_INVALID_FORMAT,
+            ErrorCodes.ValidationInvalidFormat,
             "Invalid format",
             new Dictionary<string, object> 
             { 
@@ -31,7 +31,7 @@ public static class ValidationErrors
 
     public static Error LengthExceeded(string fieldName, int maxLength, int actualLength) =>
         Error.Validation(
-            ErrorCodes.VALIDATION_LENGTH_EXCEEDED,
+            ErrorCodes.ValidationLengthExceeded,
             "Value exceeds maximum length",
             new Dictionary<string, object>
             {
@@ -42,7 +42,7 @@ public static class ValidationErrors
 
     public static Error LengthTooShort(string fieldName, int minLength, int actualLength) =>
         Error.Validation(
-            ErrorCodes.VALIDATION_LENGTH_TOO_SHORT,
+            ErrorCodes.ValidationLengthTooShort,
             "Value is too short",
             new Dictionary<string, object>
             {
@@ -53,7 +53,7 @@ public static class ValidationErrors
 
     public static Error InvalidRange(string fieldName, object min, object max) =>
         Error.Validation(
-            ErrorCodes.VALIDATION_INVALID_RANGE,
+            ErrorCodes.ValidationInvalidRange,
             "Value is out of valid range",
             new Dictionary<string, object>
             {
@@ -64,7 +64,7 @@ public static class ValidationErrors
 
     public static Error DuplicateValue(string fieldName, object value) =>
         Error.Validation(
-            ErrorCodes.VALIDATION_DUPLICATE_VALUE,
+            ErrorCodes.ValidationDuplicateValue,
             "Value already exists",
             new Dictionary<string, object>
             {

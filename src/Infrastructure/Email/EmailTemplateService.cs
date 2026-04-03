@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using BuildingBlocks.Results;
 using System.Text;
 
 namespace Infrastructure.Email;
@@ -26,7 +27,7 @@ public sealed class EmailTemplateService : IEmailTemplateService
         if (!_templates.TryGetValue(templateName, out var template))
         {
             _logger.LogWarning("Template {TemplateName} not found", templateName);
-            throw new InvalidOperationException($"Email template '{templateName}' not found");
+            throw new InvalidOperationException(ErrorCodes.EmailTemplateNotFound);
         }
 
         var rendered = ReplaceTokens(template, model);

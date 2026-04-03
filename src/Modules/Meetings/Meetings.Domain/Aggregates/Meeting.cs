@@ -61,15 +61,15 @@ public sealed class Meeting : AggregateRoot<MeetingId>
 
         if (parameters.EndTime <= parameters.StartTime)
             return Result<Meeting>.Failure(
-                Error.Validation("Meeting.InvalidTimeRange", "End time must be after start time"));
+                Error.Validation(ErrorCodes.MeetingInvalidTimeRange, "End time must be after start time"));
 
         if (parameters.StartTime < utcNow.AddMinutes(-5))
             return Result<Meeting>.Failure(
-                Error.Validation("Meeting.PastStartTime", "Start time cannot be in the past"));
+                Error.Validation(ErrorCodes.MeetingPastStartTime, "Start time cannot be in the past"));
 
         if (parameters.AttendeeIds is null || !parameters.AttendeeIds.Any(a => a != parameters.OrganizerId))
             return Result<Meeting>.Failure(
-                Error.Validation("Meeting.Attendees.Required", "At least one attendee is required"));
+                Error.Validation(ErrorCodes.MeetingAttendeesRequired, "At least one attendee is required"));
 
         var id = MeetingId.New();
         var meeting = new Meeting(
@@ -127,7 +127,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     {
         if (Status == MeetingStatus.Completed || Status == MeetingStatus.Cancelled)
             return Result.Failure(
-                Error.Validation("Meeting.CannotUpdate", "Cannot update completed or cancelled meeting"));
+                Error.Validation(ErrorCodes.MeetingCannotUpdate, "Cannot update completed or cancelled meeting"));
 
         var titleResult = MeetingTitle.Create(title);
         if (titleResult.IsFailure)
@@ -135,7 +135,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
 
         if (endTime <= startTime)
             return Result.Failure(
-                Error.Validation("Meeting.InvalidTimeRange", "End time must be after start time"));
+                Error.Validation(ErrorCodes.MeetingInvalidTimeRange, "End time must be after start time"));
 
         Title = titleResult.Value;
         Description = description;
@@ -162,15 +162,15 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     {
         if (Status != MeetingStatus.Scheduled)
             return Result.Failure(
-                Error.Validation("Meeting.CannotReschedule", "Can only reschedule scheduled meetings"));
+                Error.Validation(ErrorCodes.MeetingCannotReschedule, "Can only reschedule scheduled meetings"));
 
         if (newEndTime <= newStartTime)
             return Result.Failure(
-                Error.Validation("Meeting.InvalidTimeRange", "End time must be after start time"));
+                Error.Validation(ErrorCodes.MeetingInvalidTimeRange, "End time must be after start time"));
 
         if (newStartTime < utcNow)
             return Result.Failure(
-                Error.Validation("Meeting.PastStartTime", "Cannot reschedule to past time"));
+                Error.Validation(ErrorCodes.MeetingPastStartTime, "Cannot reschedule to past time"));
 
         StartTime = newStartTime;
         EndTime = newEndTime;
@@ -188,15 +188,15 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     {
         if (Status != MeetingStatus.Scheduled)
             return Result.Failure(
-                Error.Validation("Meeting.CannotAddAttendee", "Cannot add attendees to non-scheduled meetings"));
+                Error.Validation(ErrorCodes.MeetingCannotAddAttendee, "Cannot add attendees to non-scheduled meetings"));
 
         if (_attendees.Any(a => a.UserId == userId))
             return Result.Failure(
-                Error.Validation("Meeting.AttendeeAlreadyExists", "User is already an attendee"));
+                Error.Validation(ErrorCodes.MeetingAttendeeAlreadyExists, "User is already an attendee"));
 
         if (userId == OrganizerId)
             return Result.Failure(
-                Error.Validation("Meeting.OrganizerAsAttendee", "Organizer cannot be added as attendee"));
+                Error.Validation(ErrorCodes.MeetingOrganizerAsAttendee, "Organizer cannot be added as attendee"));
 
         var attendee = new MeetingAttendee(
             Guid.NewGuid(),
@@ -215,12 +215,12 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     {
         if (Status != MeetingStatus.Scheduled)
             return Result.Failure(
-                Error.Validation("Meeting.AlreadyStarted", "Meeting has already started or is not scheduled"));
+                Error.Validation(ErrorCodes.MeetingAlreadyStarted, "Meeting has already started or is not scheduled"));
 
-        // Allow starting within ±5 minutes of scheduled time
+        // Allow starting within Â±5 minutes of scheduled time
         if (utcNow < StartTime.AddMinutes(-5) || utcNow > StartTime.AddMinutes(5))
             return Result.Failure(
-                Error.Validation("Meeting.NotStartTime", "Meeting can only be started within 5 minutes of scheduled time"));
+                Error.Validation(ErrorCodes.MeetingNotStartTime, "Meeting can only be started within 5 minutes of scheduled time"));
 
         Status = MeetingStatus.InProgress;
         ActualStartTime = utcNow;
@@ -234,7 +234,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     {
         if (Status != MeetingStatus.InProgress)
             return Result.Failure(
-                Error.Validation("Meeting.NotInProgress", "Meeting is not in progress"));
+                Error.Validation(ErrorCodes.MeetingNotInProgress, "Meeting is not in progress"));
 
         Status = MeetingStatus.Completed;
         ActualEndTime = utcNow;
@@ -248,15 +248,15 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     {
         if (Status == MeetingStatus.Completed || Status == MeetingStatus.Cancelled)
             return Result.Failure(
-                Error.Validation("Meeting.CannotAddAgenda", "Cannot add agenda to completed or cancelled meeting"));
+                Error.Validation(ErrorCodes.MeetingCannotAddAgenda, "Cannot add agenda to completed or cancelled meeting"));
 
         if (string.IsNullOrWhiteSpace(title))
             return Result.Failure(
-                Error.Validation("AgendaItem.TitleRequired", "Agenda item title is required"));
+                Error.Validation(ErrorCodes.AgendaItemTitleRequired, "Agenda item title is required"));
 
         if (durationMinutes <= 0)
             return Result.Failure(
-                Error.Validation("AgendaItem.InvalidDuration", "Duration must be positive"));
+                Error.Validation(ErrorCodes.AgendaItemInvalidDuration, "Duration must be positive"));
 
         var order = _agendaItems.Count + 1;
         var agendaItem = new AgendaItem(
@@ -279,7 +279,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         var agendaItem = _agendaItems.FirstOrDefault(a => a.Id == agendaItemId);
         if (agendaItem is null)
             return Result.Failure(
-                Error.NotFound("AgendaItem.NotFound", "Agenda item not found"));
+                Error.NotFound(ErrorCodes.AgendaItemNotFound, "Agenda item not found"));
 
         agendaItem.Update(title, description, durationMinutes);
 
@@ -292,12 +292,12 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     {
         if (Status == MeetingStatus.Completed || Status == MeetingStatus.Cancelled)
             return Result.Failure(
-                Error.Validation("Meeting.CannotDeleteAgenda", "Cannot delete agenda from completed or cancelled meeting"));
+                Error.Validation(ErrorCodes.MeetingCannotDeleteAgenda, "Cannot delete agenda from completed or cancelled meeting"));
 
         var agendaItem = _agendaItems.FirstOrDefault(a => a.Id == agendaItemId);
         if (agendaItem is null)
             return Result.Failure(
-                Error.NotFound("AgendaItem.NotFound", "Agenda item not found"));
+                Error.NotFound(ErrorCodes.AgendaItemNotFound, "Agenda item not found"));
 
         _agendaItems.Remove(agendaItem);
 
@@ -316,7 +316,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     {
         if (Status == MeetingStatus.Scheduled)
             return Result.Failure(
-                Error.Validation("Meeting.NotStarted", "Cannot add minutes to scheduled meeting"));
+                Error.Validation(ErrorCodes.MeetingNotStarted, "Cannot add minutes to scheduled meeting"));
 
         Minutes = content;
 
@@ -345,12 +345,12 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         // Only organizer can cancel
         if (requestingUserId != OrganizerId)
             return Result.Failure(
-                Error.Validation("Meeting.NotOrganizer", "Only the meeting organizer can cancel"));
+                Error.Validation(ErrorCodes.MeetingNotOrganizer, "Only the meeting organizer can cancel"));
 
         // Cannot cancel before meeting starts (must be before or at start time)
         if (utcNow > StartTime)
             return Result.Failure(
-                Error.Validation("Meeting.AlreadyStarted", "Cannot cancel a meeting that has already started"));
+                Error.Validation(ErrorCodes.MeetingAlreadyStarted, "Cannot cancel a meeting that has already started"));
 
         // Cannot cancel already cancelled meetings
         if (Status == MeetingStatus.Cancelled)
@@ -361,7 +361,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         {
             if (cancellationReason.Length > 500)
                 return Result.Failure(
-                    Error.Validation("Meeting.CancellationReasonTooLong", "Cancellation reason cannot exceed 500 characters"));
+                    Error.Validation(ErrorCodes.MeetingCancellationReasonTooLong, "Cancellation reason cannot exceed 500 characters"));
             
             CancellationReason = cancellationReason.Trim();
         }
@@ -380,17 +380,17 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
         if (attendee is null)
             return Result.Failure(
-                Error.Validation("Meeting.NotAnAttendee", "User is not an attendee of this meeting"));
+                Error.Validation(ErrorCodes.MeetingNotAnAttendee, "User is not an attendee of this meeting"));
 
         // Cannot respond to past meetings
         if (EndTime < utcNow)
             return Result.Failure(
-                Error.Validation("Meeting.MeetingEnded", "Cannot respond to past meetings"));
+                Error.Validation(ErrorCodes.MeetingMeetingEnded, "Cannot respond to past meetings"));
 
         // Cannot be the organizer responding
         if (userId == OrganizerId)
             return Result.Failure(
-                Error.Validation("Meeting.OrganizerCannotRespond", "Meeting organizer cannot respond to their own meeting"));
+                Error.Validation(ErrorCodes.MeetingOrganizerCannotRespond, "Meeting organizer cannot respond to their own meeting"));
 
                         // Update response with timestamp
                         attendee.UpdateResponse(status, utcNow);
@@ -412,16 +412,16 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                         // Only organizer can remove attendees
                         if (requestingUserId != OrganizerId)
                             return Result.Failure(
-                                Error.Forbidden("Meeting.NotOrganizer", "Only the meeting organizer can remove attendees"));
+                                Error.Forbidden(ErrorCodes.MeetingNotOrganizer, "Only the meeting organizer can remove attendees"));
 
                         if (Status != MeetingStatus.Scheduled)
                             return Result.Failure(
-                                Error.Validation("Meeting.CannotRemoveAttendee", "Cannot remove attendees from non-scheduled meetings"));
+                                Error.Validation(ErrorCodes.MeetingCannotRemoveAttendee, "Cannot remove attendees from non-scheduled meetings"));
 
                         var attendee = _attendees.FirstOrDefault(a => a.UserId == userIdToRemove);
                         if (attendee is null)
                             return Result.Failure(
-                                Error.NotFound("Meeting.AttendeeNotFound", "Attendee not found"));
+                                Error.NotFound(ErrorCodes.MeetingAttendeeNotFound, "Attendee not found"));
 
                         _attendees.Remove(attendee);
 
@@ -435,15 +435,15 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                         // Only organizer can update minutes
                         if (requestingUserId != OrganizerId)
                             return Result.Failure(
-                                Error.Forbidden("Meeting.NotOrganizer", "Only the meeting organizer can update minutes"));
+                                Error.Forbidden(ErrorCodes.MeetingNotOrganizer, "Only the meeting organizer can update minutes"));
 
                         if (Status != MeetingStatus.Completed)
                             return Result.Failure(
-                                Error.Validation("Meeting.NotCompleted", "Can only update minutes of completed meetings"));
+                                Error.Validation(ErrorCodes.MeetingNotCompleted, "Can only update minutes of completed meetings"));
 
                         if (utcNow > ActualEndTime?.AddHours(24))
                             return Result.Failure(
-                                Error.Validation("Meeting.MinutesUpdateExpired", "Cannot update minutes more than 24 hours after meeting"));
+                                Error.Validation(ErrorCodes.MeetingMinutesUpdateExpired, "Cannot update minutes more than 24 hours after meeting"));
 
                         Minutes = content;
 

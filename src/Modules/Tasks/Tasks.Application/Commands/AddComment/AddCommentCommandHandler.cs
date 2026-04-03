@@ -33,10 +33,10 @@ internal sealed class AddCommentCommandHandler : ICommandHandler<AddCommentComma
             cancellationToken);
 
         if (task is null)
-            return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var commentResult = task.AddComment(currentUserId, request.Content, _dateTimeProvider.UtcNow);
         if (commentResult.IsFailure)

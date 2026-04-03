@@ -7,8 +7,10 @@ internal sealed class UpdateNotificationSettingsCommandHandler : ICommandHandler
 {
     public Task<Result> Handle(UpdateNotificationSettingsCommand request, CancellationToken cancellationToken)
     {
-        // Placeholder: Would update user notification preferences in database
-        // For now, just return success
-        return Task.FromResult(Result.Success());
+        return Task.FromResult(
+            Result.Failure(
+                Error.Validation(
+                    ErrorCodes.FeatureNotImplemented,
+                    "Notification setting updates are not implemented yet")));
     }
 }

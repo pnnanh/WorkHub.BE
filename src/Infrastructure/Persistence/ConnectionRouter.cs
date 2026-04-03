@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using BuildingBlocks.Results;
 
 namespace Infrastructure.Persistence;
 
@@ -90,7 +91,7 @@ public sealed class ConnectionRouter : IConnectionRouter
     {
         if (string.IsNullOrEmpty(_options.PrimaryConnection))
         {
-            throw new InvalidOperationException("Primary database connection string is not configured");
+            throw new InvalidOperationException(ErrorCodes.PersistencePrimaryConnectionMissing);
         }
 
         return _options.PrimaryConnection;

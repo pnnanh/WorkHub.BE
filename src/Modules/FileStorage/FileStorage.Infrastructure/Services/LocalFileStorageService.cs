@@ -1,16 +1,19 @@
 using BuildingBlocks.Results;
 using FileStorage.Domain.Services;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace FileStorage.Infrastructure.Services;
 
 public sealed class LocalFileStorageService : IFileStorageService
 {
     private readonly string _uploadPath;
+    private readonly ILogger<LocalFileStorageService> _logger;
 
-    public LocalFileStorageService(IConfiguration configuration)
+    public LocalFileStorageService(IConfiguration configuration, ILogger<LocalFileStorageService> logger)
     {
         _uploadPath = configuration["FileStorage:LocalPath"] ?? "uploads";
+        _logger = logger;
         
         // Ensure upload directory exists
         if (!Directory.Exists(_uploadPath))
@@ -49,8 +52,9 @@ public sealed class LocalFileStorageService : IFileStorageService
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Failed to save file {FileName}", fileName);
             return Result<string>.Failure(
-                Error.Internal("FileStorage.SaveFailed", $"Failed to save file: {ex.Message}"));
+                Error.Internal(ErrorCodes.FileStorageSaveFailed, "Failed to save file"));
         }
     }
 
@@ -65,7 +69,7 @@ public sealed class LocalFileStorageService : IFileStorageService
             if (!File.Exists(fullPath))
             {
                 return Result<Stream>.Failure(
-                    Error.NotFound("FileStorage.FileNotFound", "Physical file not found"));
+                    Error.NotFound(ErrorCodes.FileStorageFileNotFound, "Physical file not found"));
             }
 
             var memoryStream = new MemoryStream();
@@ -77,8 +81,9 @@ public sealed class LocalFileStorageService : IFileStorageService
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Failed to read file {StoragePath}", storagePath);
             return Result<Stream>.Failure(
-                Error.Internal("FileStorage.ReadFailed", $"Failed to read file: {ex.Message}"));
+                Error.Internal(ErrorCodes.FileStorageReadFailed, "Failed to read file"));
         }
     }
 
@@ -99,8 +104,9 @@ public sealed class LocalFileStorageService : IFileStorageService
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Failed to delete file {StoragePath}", storagePath);
             return System.Threading.Tasks.Task.FromResult(
-                Result.Failure(Error.Internal("FileStorage.DeleteFailed", $"Failed to delete file: {ex.Message}")));
+                Result.Failure(Error.Internal(ErrorCodes.FileStorageDeleteFailed, "Failed to delete file")));
         }
     }
 

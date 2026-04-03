@@ -30,7 +30,7 @@ internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCom
             cancellationToken);
 
         if (calendarEvent is null)
-            return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.CalendarEventNotFound, "Calendar event not found"));
 
         // Check for overlaps with updated time
         var timeRange = Calendar.Domain.ValueObjects.DateTimeRange.Create(request.StartTime, request.EndTime, _dateTimeProvider.UtcNow);
@@ -46,7 +46,7 @@ internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCom
         if (hasOverlap)
         {
             return Result.Failure(
-                Error.Validation("CalendarEvent.Overlap", "Updated event overlaps with an existing event"));
+                Error.Validation(ErrorCodes.CalendarEventOverlap, "Updated event overlaps with an existing event"));
         }
 
         var updateResult = calendarEvent.Update(

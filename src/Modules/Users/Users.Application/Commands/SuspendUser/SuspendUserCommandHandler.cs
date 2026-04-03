@@ -28,7 +28,7 @@ internal sealed class SuspendUserCommandHandler : ICommandHandler<SuspendUserCom
         if (user is null)
         {
             return Result.Failure(
-                Error.NotFound("User.NotFound", "User not found"));
+                Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
         }
 
         var suspendResult = user.Suspend(request.Reason, _dateTimeProvider.UtcNow);

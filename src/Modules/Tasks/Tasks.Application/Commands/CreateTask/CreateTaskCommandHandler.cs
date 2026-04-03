@@ -34,11 +34,11 @@ internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskComma
         if (exists)
         {
             return Result<Guid>.Failure(
-                Error.Validation("Task.TitleAlreadyExists", "A task with this title already exists in the organization"));
+                Error.Validation(ErrorCodes.TaskTitleAlreadyExists, "A task with this title already exists in the organization"));
         }
 
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var taskResult = TaskAggregate.Create(
             request.OrganizationId,

@@ -24,11 +24,11 @@ internal sealed class GetCurrentUserQueryHandler : IQueryHandler<GetCurrentUserQ
     {
         var userId = _currentUserService.UserId;
         if (userId is null)
-            return Result<UserProfileDto>.Failure(Error.Unauthorized("User.NotAuthenticated", "User is not authenticated"));
+            return Result<UserProfileDto>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User is not authenticated"));
 
         var user = await _repository.GetByIdAsync(new UserId(userId.Value), ct);
         if (user is null)
-            return Result<UserProfileDto>.Failure(Error.NotFound("User.NotFound", "User not found"));
+            return Result<UserProfileDto>.Failure(Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
 
         var dto = new UserProfileDto(
             user.Id.Value,

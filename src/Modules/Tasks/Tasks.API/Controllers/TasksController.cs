@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using BuildingBlocks.Api;
 using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
@@ -177,7 +177,7 @@ public sealed class TasksController : ControllerBase
     public async Task<IActionResult> AddChecklistItem(Guid id, [FromBody] AddChecklistItemRequest request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
-            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var command = new AddChecklistItemCommand(id, request.Description, userId);
         var result = await _sender.Send(command, cancellationToken);
@@ -189,7 +189,7 @@ public sealed class TasksController : ControllerBase
     public async Task<IActionResult> ToggleChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
-            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var command = new ToggleChecklistItemCommand(id, itemId, userId);
         var result = await _sender.Send(command, cancellationToken);
@@ -201,7 +201,7 @@ public sealed class TasksController : ControllerBase
     public async Task<IActionResult> DeleteChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
-            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var command = new DeleteChecklistItemCommand(id, itemId, userId);
         var result = await _sender.Send(command, cancellationToken);
@@ -213,7 +213,7 @@ public sealed class TasksController : ControllerBase
     public async Task<IActionResult> SetReminder(Guid id, [FromBody] SetReminderRequest request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
-            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var command = new SetReminderCommand(id, request.ReminderAt, userId);
         var result = await _sender.Send(command, cancellationToken);
@@ -225,7 +225,7 @@ public sealed class TasksController : ControllerBase
     public async Task<IActionResult> RemoveReminder(Guid id, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
-            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var command = new RemoveReminderCommand(id, userId);
         var result = await _sender.Send(command, cancellationToken);
@@ -266,7 +266,7 @@ public sealed class TasksController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (currentUserService.UserId is not { } userId)
-            return ResultExtensions.ToProblemDetails(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var query = new ListTasksQuery(
             null,

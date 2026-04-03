@@ -29,7 +29,7 @@ internal sealed class UnassignTaskCommandHandler : ICommandHandler<UnassignTaskC
             cancellationToken);
 
         if (task is null)
-            return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         var unassignResult = task.Unassign();
         if (unassignResult.IsFailure)

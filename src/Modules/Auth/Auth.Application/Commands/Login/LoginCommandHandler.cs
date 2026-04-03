@@ -41,7 +41,7 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
         if (user.Status != UserStatus.Active)
         {
             return Result<LoginResponse>.Failure(
-                Error.Validation("Auth.UserNotActive", "User account is not active. Please verify your email."));
+                Error.Validation(ErrorCodes.AuthUserNotActive, "User account is not active. Please verify your email."));
         }
 
         var accessToken = _jwtTokenGenerator.Generate(

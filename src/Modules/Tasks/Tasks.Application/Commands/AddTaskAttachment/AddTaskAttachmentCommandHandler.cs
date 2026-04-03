@@ -29,7 +29,7 @@ internal sealed class AddTaskAttachmentCommandHandler : ICommandHandler<AddTaskA
             cancellationToken);
 
         if (task is null)
-            return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         var addResult = task.AddAttachment(request.FileId);
         if (addResult.IsFailure)

@@ -24,7 +24,7 @@ internal sealed class GetNotificationsQueryHandler
         CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<List<NotificationDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<List<NotificationDto>>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var dtos = await _readStore.GetByUserAsync(
             currentUserId,

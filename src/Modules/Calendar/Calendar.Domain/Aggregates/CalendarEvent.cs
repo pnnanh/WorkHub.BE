@@ -145,15 +145,15 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
     {
         if (TimeRange.StartTime < utcNow)
             return Result.Failure(
-                Error.Validation("CalendarEvent.EventStarted", "Cannot add attendees to past or ongoing events"));
+                Error.Validation(ErrorCodes.CalendarEventEventStarted, "Cannot add attendees to past or ongoing events"));
 
         if (_attendees.Any(a => a.UserId == userId))
             return Result.Failure(
-                Error.Validation("CalendarEvent.AttendeeAlreadyExists", "User is already an attendee"));
+                Error.Validation(ErrorCodes.CalendarEventAttendeeAlreadyExists, "User is already an attendee"));
 
         if (userId == CreatorId)
             return Result.Failure(
-                Error.Validation("CalendarEvent.CreatorAsAttendee", "Creator cannot be added as attendee"));
+                Error.Validation(ErrorCodes.CalendarEventCreatorAsAttendee, "Creator cannot be added as attendee"));
 
         var attendee = new EventAttendee(
             Guid.NewGuid(),
@@ -172,12 +172,12 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
     {
         if (TimeRange.StartTime < utcNow)
             return Result.Failure(
-                Error.Validation("CalendarEvent.EventStarted", "Cannot remove attendees from past or ongoing events"));
+                Error.Validation(ErrorCodes.CalendarEventEventStarted, "Cannot remove attendees from past or ongoing events"));
 
         var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
         if (attendee is null)
             return Result.Failure(
-                Error.NotFound("CalendarEvent.AttendeeNotFound", "Attendee not found"));
+                Error.NotFound(ErrorCodes.CalendarEventAttendeeNotFound, "Attendee not found"));
 
         _attendees.Remove(attendee);
 
@@ -192,17 +192,17 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         var attendee = _attendees.FirstOrDefault(a => a.UserId == userId);
         if (attendee is null)
             return Result.Failure(
-                Error.Validation("CalendarEvent.NotAnAttendee", "User is not an attendee of this event"));
+                Error.Validation(ErrorCodes.CalendarEventNotAnAttendee, "User is not an attendee of this event"));
 
         // Cannot respond to past events
         if (TimeRange.EndTime < utcNow)
             return Result.Failure(
-                Error.Validation("CalendarEvent.EventEnded", "Cannot respond to past events"));
+                Error.Validation(ErrorCodes.CalendarEventEventEnded, "Cannot respond to past events"));
 
         // Cannot be the creator responding
         if (userId == CreatorId)
             return Result.Failure(
-                Error.Validation("CalendarEvent.CreatorCannotRespond", "Event creator cannot respond to their own event"));
+                Error.Validation(ErrorCodes.CalendarEventCreatorCannotRespond, "Event creator cannot respond to their own event"));
 
         // Update response
         attendee.UpdateResponse(status, utcNow);

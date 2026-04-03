@@ -23,7 +23,7 @@ internal sealed class GetFileMetadataQueryHandler
 
         if (dto is null)
             return Result<FileMetadataDto>.Failure(
-                Error.NotFound("File.NotFound", "File not found"));
+                Error.NotFound(ErrorCodes.FileNotFound, "File not found"));
 
         return Result<FileMetadataDto>.Success(dto);
     }

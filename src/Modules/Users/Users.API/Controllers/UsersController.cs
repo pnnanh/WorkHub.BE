@@ -1,4 +1,4 @@
-﻿using BuildingBlocks.Api;
+using BuildingBlocks.Api;
 using BuildingBlocks.Pagination;
 using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
@@ -73,7 +73,7 @@ public class UsersController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.UserId)
-            return ResultExtensions.ToProblemDetails(Error.Validation("User.IdMismatch", "User ID in URL does not match request body"));
+            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.UserIdMismatch, "User ID in URL does not match request body"));
 
         var result = await _sender.Send(command, cancellationToken);
 
@@ -93,7 +93,7 @@ public class UsersController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.UserId)
-            return ResultExtensions.ToProblemDetails(Error.Validation("User.IdMismatch", "User ID in URL does not match request body"));
+            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.UserIdMismatch, "User ID in URL does not match request body"));
 
         var result = await _sender.Send(command, cancellationToken);
 

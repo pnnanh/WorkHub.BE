@@ -29,7 +29,7 @@ internal sealed class UpdateAgendaItemCommandHandler : ICommandHandler<UpdateAge
             cancellationToken);
 
         if (meeting is null)
-            return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         var result = meeting.UpdateAgendaItem(request.AgendaItemId, request.Title, request.Description, request.DurationMinutes);
         if (result.IsFailure)

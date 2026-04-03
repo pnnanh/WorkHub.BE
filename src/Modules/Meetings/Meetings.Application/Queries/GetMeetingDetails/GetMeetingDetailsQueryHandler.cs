@@ -26,7 +26,7 @@ internal sealed class GetMeetingDetailsQueryHandler
         if (meeting is null)
         {
             return Result<MeetingDetailsDto>.Failure(
-                Error.NotFound("Meeting.NotFound", "Meeting not found"));
+                Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
         }
 
         var attendeeDtos = meeting.Attendees.Select(a => new MeetingAttendeeDto(

@@ -29,7 +29,7 @@ internal sealed class GetEventAttendeesQueryHandler : IQueryHandler<GetEventAtte
 
         if (calendarEvent is null)
             return Result<List<EventAttendeeDto>>.Failure(
-                Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
+                Error.NotFound(ErrorCodes.CalendarEventNotFound, "Calendar event not found"));
 
         var userIds = calendarEvent.Attendees.Select(a => a.UserId).ToList();
         var userNames = await _calendarUserReadStore.GetUserNamesByIdsAsync(userIds, cancellationToken);

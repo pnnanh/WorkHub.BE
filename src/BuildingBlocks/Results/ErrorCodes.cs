@@ -1,136 +1,271 @@
 namespace BuildingBlocks.Results;
 
 /// <summary>
-/// Centralized error codes for the entire application
-/// Format: DOMAIN_CATEGORY_SPECIFIC_ERROR
-/// Example: AUTH_VALIDATION_INVALID_EMAIL
+/// Centralized application error codes.
+/// Wire format uses dot notation so FE can parse and translate codes consistently.
+/// Source code should always reference these constants instead of hardcoded literals.
 /// </summary>
 public static class ErrorCodes
 {
-    // ===================================
-    // AUTHENTICATION & AUTHORIZATION
-    // ===================================
-    
-    public const string AUTH_INVALID_CREDENTIALS = "AUTH_INVALID_CREDENTIALS";
-    public const string AUTH_TOKEN_EXPIRED = "AUTH_TOKEN_EXPIRED";
-    public const string AUTH_TOKEN_INVALID = "AUTH_TOKEN_INVALID";
-    public const string AUTH_UNAUTHORIZED = "AUTH_UNAUTHORIZED";
-    public const string AUTH_FORBIDDEN = "AUTH_FORBIDDEN";
-    public const string AUTH_EMAIL_NOT_CONFIRMED = "AUTH_EMAIL_NOT_CONFIRMED";
-    public const string AUTH_ACCOUNT_LOCKED = "AUTH_ACCOUNT_LOCKED";
-    
-    // ===================================
-    // VALIDATION ERRORS
-    // ===================================
-    
-    public const string VALIDATION_REQUIRED_FIELD = "VALIDATION_REQUIRED_FIELD";
-    public const string VALIDATION_INVALID_EMAIL = "VALIDATION_INVALID_EMAIL";
-    public const string VALIDATION_INVALID_FORMAT = "VALIDATION_INVALID_FORMAT";
-    public const string VALIDATION_LENGTH_EXCEEDED = "VALIDATION_LENGTH_EXCEEDED";
-    public const string VALIDATION_LENGTH_TOO_SHORT = "VALIDATION_LENGTH_TOO_SHORT";
-    public const string VALIDATION_INVALID_RANGE = "VALIDATION_INVALID_RANGE";
-    public const string VALIDATION_INVALID_ENUM = "VALIDATION_INVALID_ENUM";
-    public const string VALIDATION_DUPLICATE_VALUE = "VALIDATION_DUPLICATE_VALUE";
-    
-    // ===================================
-    // USER ERRORS
-    // ===================================
-    
-    public const string USER_NOT_FOUND = "USER_NOT_FOUND";
-    public const string USER_ALREADY_EXISTS = "USER_ALREADY_EXISTS";
-    public const string USER_EMAIL_ALREADY_EXISTS = "USER_EMAIL_ALREADY_EXISTS";
-    public const string USER_INVALID_PASSWORD = "USER_INVALID_PASSWORD";
-    public const string USER_PASSWORD_TOO_WEAK = "USER_PASSWORD_TOO_WEAK";
-    public const string USER_PROFILE_INCOMPLETE = "USER_PROFILE_INCOMPLETE";
-    
-    // ===================================
-    // ORGANIZATION ERRORS
-    // ===================================
-    
-    public const string ORG_NOT_FOUND = "ORG_NOT_FOUND";
-    public const string ORG_ALREADY_EXISTS = "ORG_ALREADY_EXISTS";
-    public const string ORG_MEMBER_NOT_FOUND = "ORG_MEMBER_NOT_FOUND";
-    public const string ORG_MEMBER_ALREADY_EXISTS = "ORG_MEMBER_ALREADY_EXISTS";
-    public const string ORG_INSUFFICIENT_PERMISSIONS = "ORG_INSUFFICIENT_PERMISSIONS";
-    
-    // ===================================
-    // TEAM ERRORS
-    // ===================================
-    
-    public const string TEAM_NOT_FOUND = "TEAM_NOT_FOUND";
-    public const string TEAM_ALREADY_EXISTS = "TEAM_ALREADY_EXISTS";
-    public const string TEAM_MEMBER_NOT_FOUND = "TEAM_MEMBER_NOT_FOUND";
-    public const string TEAM_MEMBER_ALREADY_EXISTS = "TEAM_MEMBER_ALREADY_EXISTS";
-    
-    // ===================================
-    // TASK ERRORS
-    // ===================================
-    
-    public const string TASK_NOT_FOUND = "TASK_NOT_FOUND";
-    public const string TASK_ALREADY_COMPLETED = "TASK_ALREADY_COMPLETED";
-    public const string TASK_INVALID_STATUS_TRANSITION = "TASK_INVALID_STATUS_TRANSITION";
-    public const string TASK_ASSIGNEE_NOT_IN_TEAM = "TASK_ASSIGNEE_NOT_IN_TEAM";
-    public const string TASK_COMMENT_NOT_FOUND = "TASK_COMMENT_NOT_FOUND";
-    
-    // ===================================
-    // MEETING ERRORS
-    // ===================================
-    
-    public const string MEETING_NOT_FOUND = "MEETING_NOT_FOUND";
-    public const string MEETING_ALREADY_STARTED = "MEETING_ALREADY_STARTED";
-    public const string MEETING_ALREADY_ENDED = "MEETING_ALREADY_ENDED";
-    public const string MEETING_TIME_CONFLICT = "MEETING_TIME_CONFLICT";
-    public const string MEETING_ATTENDEE_NOT_FOUND = "MEETING_ATTENDEE_NOT_FOUND";
-    
-    // ===================================
-    // CHAT ERRORS
-    // ===================================
-    
-    public const string CHAT_ROOM_NOT_FOUND = "CHAT_ROOM_NOT_FOUND";
-    public const string CHAT_MESSAGE_NOT_FOUND = "CHAT_MESSAGE_NOT_FOUND";
-    public const string CHAT_NOT_MEMBER = "CHAT_NOT_MEMBER";
-    public const string CHAT_ALREADY_MEMBER = "CHAT_ALREADY_MEMBER";
-    
-    // ===================================
-    // NOTIFICATION ERRORS
-    // ===================================
-    
-    public const string NOTIFICATION_NOT_FOUND = "NOTIFICATION_NOT_FOUND";
-    public const string NOTIFICATION_ALREADY_READ = "NOTIFICATION_ALREADY_READ";
-    
-    // ===================================
-    // FILE STORAGE ERRORS
-    // ===================================
-    
-    public const string FILE_NOT_FOUND = "FILE_NOT_FOUND";
-    public const string FILE_TOO_LARGE = "FILE_TOO_LARGE";
-    public const string FILE_INVALID_TYPE = "FILE_INVALID_TYPE";
-    public const string FILE_UPLOAD_FAILED = "FILE_UPLOAD_FAILED";
-    public const string FILE_DOWNLOAD_FAILED = "FILE_DOWNLOAD_FAILED";
-    
-    // ===================================
-    // CALENDAR ERRORS
-    // ===================================
-    
-    public const string CALENDAR_EVENT_NOT_FOUND = "CALENDAR_EVENT_NOT_FOUND";
-    public const string CALENDAR_EVENT_CONFLICT = "CALENDAR_EVENT_CONFLICT";
-    
-    // ===================================
-    // GENERAL ERRORS
-    // ===================================
-    
-    public const string GENERAL_INTERNAL_ERROR = "GENERAL_INTERNAL_ERROR";
-    public const string GENERAL_NOT_FOUND = "GENERAL_NOT_FOUND";
-    public const string GENERAL_CONFLICT = "GENERAL_CONFLICT";
-    public const string GENERAL_BAD_REQUEST = "GENERAL_BAD_REQUEST";
-    public const string GENERAL_SERVICE_UNAVAILABLE = "GENERAL_SERVICE_UNAVAILABLE";
-    public const string GENERAL_RATE_LIMIT_EXCEEDED = "GENERAL_RATE_LIMIT_EXCEEDED";
-    
-    // ===================================
-    // BUSINESS RULE ERRORS
-    // ===================================
-    
-    public const string BUSINESS_RULE_VIOLATION = "BUSINESS_RULE_VIOLATION";
-    public const string BUSINESS_OPERATION_NOT_ALLOWED = "BUSINESS_OPERATION_NOT_ALLOWED";
-    public const string BUSINESS_CONCURRENCY_CONFLICT = "BUSINESS_CONCURRENCY_CONFLICT";
+    public const string AddressCityEmpty = "Address.CityEmpty";
+    public const string AddressCountryEmpty = "Address.CountryEmpty";
+    public const string AddressPostalCodeEmpty = "Address.PostalCodeEmpty";
+    public const string AddressStateEmpty = "Address.StateEmpty";
+    public const string AddressStreetEmpty = "Address.StreetEmpty";
+    public const string AgendaItemInvalidDuration = "AgendaItem.InvalidDuration";
+    public const string AgendaItemNotFound = "AgendaItem.NotFound";
+    public const string AgendaItemTitleRequired = "AgendaItem.TitleRequired";
+    public const string AuditLogEntityTypeRequired = "AuditLog.EntityTypeRequired";
+    public const string AuditLogInvalidEntityId = "AuditLog.InvalidEntityId";
+    public const string AuditLogInvalidUserId = "AuditLog.InvalidUserId";
+    public const string AuditLogUserEmailRequired = "AuditLog.UserEmailRequired";
+    public const string AuthAccountLocked = "Auth.AccountLocked";
+    public const string AuthEmailExists = "Auth.EmailExists";
+    public const string AuthEmailNotConfirmed = "Auth.EmailNotConfirmed";
+    public const string AuthForbidden = "Auth.Forbidden";
+    public const string AuthInvalidCredentials = "Auth.InvalidCredentials";
+    public const string AuthInvalidRefreshToken = "Auth.InvalidRefreshToken";
+    public const string AuthInvalidToken = "Auth.InvalidToken";
+    public const string AuthPasswordDigit = "Auth.Password.Digit";
+    public const string AuthPasswordEmpty = "Auth.Password.Empty";
+    public const string AuthPasswordLength = "Auth.Password.Length";
+    public const string AuthPasswordLowercase = "Auth.Password.Lowercase";
+    public const string AuthPasswordUppercase = "Auth.Password.Uppercase";
+    public const string AuthTokenExpired = "Auth.TokenExpired";
+    public const string AuthTokenInvalid = "Auth.TokenInvalid";
+    public const string AuthTokenMismatch = "Auth.TokenMismatch";
+    public const string AuthTokenNotFound = "Auth.TokenNotFound";
+    public const string AuthTokenRevoked = "Auth.TokenRevoked";
+    public const string AuthSessionInvalidated = "Auth.SessionInvalidated";
+    public const string AuthPasswordResetTokenGenerationFailed = "Auth.PasswordResetTokenGenerationFailed";
+    public const string AuthUnauthorized = "Auth.Unauthorized";
+    public const string AuthUserNotActive = "Auth.UserNotActive";
+    public const string AuthUserNotFound = "Auth.UserNotFound";
+    public const string CalendarDateRangeTooLarge = "Calendar.DateRangeTooLarge";
+    public const string CalendarEventAttendeeAlreadyExists = "CalendarEvent.AttendeeAlreadyExists";
+    public const string CalendarEventAttendeeNotFound = "CalendarEvent.AttendeeNotFound";
+    public const string CalendarEventCreatorAsAttendee = "CalendarEvent.CreatorAsAttendee";
+    public const string CalendarEventCreatorCannotRespond = "CalendarEvent.CreatorCannotRespond";
+    public const string CalendarEventEventEnded = "CalendarEvent.EventEnded";
+    public const string CalendarEventEventStarted = "CalendarEvent.EventStarted";
+    public const string CalendarEventNotAnAttendee = "CalendarEvent.NotAnAttendee";
+    public const string CalendarEventNotCreator = "CalendarEvent.NotCreator";
+    public const string CalendarEventNotFound = "CalendarEvent.NotFound";
+    public const string CalendarEventOverlap = "CalendarEvent.Overlap";
+    public const string CalendarEventTitleEmpty = "CalendarEvent.Title.Empty";
+    public const string CalendarEventTitleTooLong = "CalendarEvent.Title.TooLong";
+    public const string CalendarEventTitleTooShort = "CalendarEvent.Title.TooShort";
+    public const string CacheTagInvalidationFailed = "Cache.TagInvalidationFailed";
+    public const string ChatRoomCannotAddToDirectChat = "ChatRoom.CannotAddToDirectChat";
+    public const string ChatRoomCannotChangeCreatorRole = "ChatRoom.CannotChangeCreatorRole";
+    public const string ChatRoomCannotChangeRoleInDirectChat = "ChatRoom.CannotChangeRoleInDirectChat";
+    public const string ChatRoomCannotRemoveCreator = "ChatRoom.CannotRemoveCreator";
+    public const string ChatRoomCannotRemoveFromDirectChat = "ChatRoom.CannotRemoveFromDirectChat";
+    public const string ChatRoomCannotTransferInDirectChat = "ChatRoom.CannotTransferInDirectChat";
+    public const string ChatRoomCannotTransferToSelf = "ChatRoom.CannotTransferToSelf";
+    public const string ChatRoomCannotUpdateDirectChat = "ChatRoom.CannotUpdateDirectChat";
+    public const string ChatRoomCreatorCannotLeave = "ChatRoom.CreatorCannotLeave";
+    public const string ChatRoomDirectRoomMembers = "ChatRoom.DirectRoomMembers";
+    public const string ChatRoomGroupMinMembers = "ChatRoom.GroupMinMembers";
+    public const string ChatRoomGroupNameRequired = "ChatRoom.GroupNameRequired";
+    public const string ChatRoomInsufficientPermission = "ChatRoom.InsufficientPermission";
+    public const string ChatRoomMemberAlreadyExists = "ChatRoom.MemberAlreadyExists";
+    public const string ChatRoomMemberNotFound = "ChatRoom.MemberNotFound";
+    public const string ChatRoomNameTooLong = "ChatRoom.NameTooLong";
+    public const string ChatRoomNewCreatorNotMember = "ChatRoom.NewCreatorNotMember";
+    public const string ChatRoomNotCreator = "ChatRoom.NotCreator";
+    public const string ChatRoomNotFound = "ChatRoom.NotFound";
+    public const string ChatRoomNotMember = "ChatRoom.NotMember";
+    public const string ChatRoomOnlyCreatorCanChangeRole = "ChatRoom.OnlyCreatorCanChangeRole";
+    public const string ChatRoomUseTransferForCreator = "ChatRoom.UseTransferForCreator";
+    public const string DateTimeRangeInvalidRange = "DateTimeRange.InvalidRange";
+    public const string DateTimeRangePastStartTime = "DateTimeRange.PastStartTime";
+    public const string DomainEventHandlerMethodNotFound = "DomainEvent.HandlerMethodNotFound";
+    public const string DomainEventHandlerInvalidReturnType = "DomainEvent.HandlerInvalidReturnType";
+    public const string EmailEmpty = "Email.Empty";
+    public const string EmailSendGridApiKeyMissing = "Email.SendGridApiKeyMissing";
+    public const string EmailInvalidFormat = "Email.InvalidFormat";
+    public const string EmailTemplateNotFound = "Email.TemplateNotFound";
+    public const string EmailTooLong = "Email.TooLong";
+    public const string FileEmpty = "File.Empty";
+    public const string FileNotFound = "File.NotFound";
+    public const string FileNotOwner = "File.NotOwner";
+    public const string FileTooLarge = "File.TooLarge";
+    public const string FileMetadataContentTypeRequired = "FileMetadata.ContentTypeRequired";
+    public const string FileMetadataFileNameRequired = "FileMetadata.FileNameRequired";
+    public const string FileMetadataFileNameTooLong = "FileMetadata.FileNameTooLong";
+    public const string FileMetadataFileTooLarge = "FileMetadata.FileTooLarge";
+    public const string FileMetadataInvalidSize = "FileMetadata.InvalidSize";
+    public const string FileMetadataInvalidUploadedBy = "FileMetadata.InvalidUploadedBy";
+    public const string FileMetadataOriginalFileNameRequired = "FileMetadata.OriginalFileNameRequired";
+    public const string FileMetadataStoragePathRequired = "FileMetadata.StoragePathRequired";
+    public const string FileStorageDeleteFailed = "FileStorage.DeleteFailed";
+    public const string FileStorageFileNotFound = "FileStorage.FileNotFound";
+    public const string FileStorageReadFailed = "FileStorage.ReadFailed";
+    public const string FileStorageSaveFailed = "FileStorage.SaveFailed";
+    public const string GeneralBadRequest = "General.BadRequest";
+    public const string GeneralConflict = "General.Conflict";
+    public const string GeneralInternalError = "General.InternalError";
+    public const string GeneralNotFound = "General.NotFound";
+    public const string GeneralRateLimitExceeded = "General.RateLimitExceeded";
+    public const string GeneralServiceUnavailable = "General.ServiceUnavailable";
+    public const string ConfigurationDefaultConnectionMissing = "Configuration.DefaultConnectionMissing";
+    public const string ConfigurationJwtSecretKeyMissing = "Configuration.JwtSecretKeyMissing";
+    public const string IdempotencyDuplicateRequest = "Idempotency.DuplicateRequest";
+    public const string InvitationInvalid = "Invitation.Invalid";
+    public const string MeetingAlreadyStarted = "Meeting.AlreadyStarted";
+    public const string MeetingAttendeeAlreadyExists = "Meeting.AttendeeAlreadyExists";
+    public const string MeetingAttendeeNotFound = "Meeting.AttendeeNotFound";
+    public const string MeetingAttendeesRequired = "Meeting.Attendees.Required";
+    public const string MeetingCancellationReasonTooLong = "Meeting.CancellationReasonTooLong";
+    public const string MeetingCannotAddAgenda = "Meeting.CannotAddAgenda";
+    public const string MeetingCannotAddAttendee = "Meeting.CannotAddAttendee";
+    public const string MeetingCannotDeleteAgenda = "Meeting.CannotDeleteAgenda";
+    public const string MeetingCannotRemoveAttendee = "Meeting.CannotRemoveAttendee";
+    public const string MeetingCannotReschedule = "Meeting.CannotReschedule";
+    public const string MeetingCannotUpdate = "Meeting.CannotUpdate";
+    public const string MeetingInvalidTimeRange = "Meeting.InvalidTimeRange";
+    public const string MeetingMeetingEnded = "Meeting.MeetingEnded";
+    public const string MeetingMinutesUpdateExpired = "Meeting.MinutesUpdateExpired";
+    public const string MeetingNotAnAttendee = "Meeting.NotAnAttendee";
+    public const string MeetingNotAuthorized = "Meeting.NotAuthorized";
+    public const string MeetingNotCompleted = "Meeting.NotCompleted";
+    public const string MeetingNotFound = "Meeting.NotFound";
+    public const string MeetingNotInProgress = "Meeting.NotInProgress";
+    public const string MeetingNotOrganizer = "Meeting.NotOrganizer";
+    public const string MeetingNotStarted = "Meeting.NotStarted";
+    public const string MeetingNotStartTime = "Meeting.NotStartTime";
+    public const string MeetingOrganizerAsAttendee = "Meeting.OrganizerAsAttendee";
+    public const string MeetingOrganizerCannotRespond = "Meeting.OrganizerCannotRespond";
+    public const string MeetingPastStartTime = "Meeting.PastStartTime";
+    public const string MeetingTitleEmpty = "Meeting.Title.Empty";
+    public const string MeetingTitleTooLong = "Meeting.Title.TooLong";
+    public const string MeetingTitleTooShort = "Meeting.Title.TooShort";
+    public const string MessagingRabbitMqConnectionFailed = "Messaging.RabbitMqConnectionFailed";
+    public const string MessageAlreadyDeleted = "Message.AlreadyDeleted";
+    public const string MessageCannotEditDeleted = "Message.CannotEditDeleted";
+    public const string MessageCannotReactToDeleted = "Message.CannotReactToDeleted";
+    public const string MessageContentEmpty = "Message.Content.Empty";
+    public const string MessageContentTooLong = "Message.Content.TooLong";
+    public const string MessageDeleteTimeExpired = "Message.DeleteTimeExpired";
+    public const string MessageEditTimeExpired = "Message.EditTimeExpired";
+    public const string MessageNotFound = "Message.NotFound";
+    public const string MessageNotSender = "Message.NotSender";
+    public const string MessageReactionNotFound = "Message.ReactionNotFound";
+    public const string MessageTooManyAttachments = "Message.TooManyAttachments";
+    public const string NotificationAlreadyRead = "Notification.AlreadyRead";
+    public const string NotificationInvalidUserId = "Notification.InvalidUserId";
+    public const string NotificationMessageRequired = "Notification.MessageRequired";
+    public const string NotificationMessageTooLong = "Notification.MessageTooLong";
+    public const string NotificationNotFound = "Notification.NotFound";
+    public const string NotificationTitleRequired = "Notification.TitleRequired";
+    public const string NotificationTitleTooLong = "Notification.Title.TooLong";
+    public const string OrganizationAlreadyArchived = "Organization.AlreadyArchived";
+    public const string OrganizationArchived = "Organization.Archived";
+    public const string OrganizationIdMismatch = "Organization.IdMismatch";
+    public const string OrganizationInsufficientPermissions = "Organization.InsufficientPermissions";
+    public const string OrganizationLastOwner = "Organization.LastOwner";
+    public const string OrganizationMemberAlreadyExists = "Organization.MemberAlreadyExists";
+    public const string OrganizationMemberNotFound = "Organization.MemberNotFound";
+    public const string OrganizationNameAlreadyExists = "Organization.NameAlreadyExists";
+    public const string OrganizationNameEmpty = "Organization.Name.Empty";
+    public const string OrganizationNameTooLong = "Organization.Name.TooLong";
+    public const string OrganizationNameTooShort = "Organization.Name.TooShort";
+    public const string OrganizationNotAuthorized = "Organization.NotAuthorized";
+    public const string OrganizationNotFound = "Organization.NotFound";
+    public const string OrganizationNotOwner = "Organization.NotOwner";
+    public const string OrganizationSelfTransfer = "Organization.SelfTransfer";
+    public const string OutboxAggregateIdMissing = "Outbox.AggregateIdMissing";
+    public const string OutboxAggregateIdUnsupportedType = "Outbox.AggregateIdUnsupportedType";
+    public const string PhoneNumberEmpty = "PhoneNumber.Empty";
+    public const string PhoneNumberInvalidFormat = "PhoneNumber.InvalidFormat";
+    public const string PhoneNumberInvalidLength = "PhoneNumber.InvalidLength";
+    public const string PersistencePrimaryConnectionMissing = "Persistence.PrimaryConnectionMissing";
+    public const string PersistenceReadOnlyContextWriteAttempt = "Persistence.ReadOnlyContextWriteAttempt";
+    public const string PersistenceTransactionAlreadyInProgress = "Persistence.TransactionAlreadyInProgress";
+    public const string PersistenceTransactionNotStarted = "Persistence.TransactionNotStarted";
+    public const string RefreshTokenAlreadyRevoked = "RefreshToken.AlreadyRevoked";
+    public const string RefreshTokenInvalidUser = "RefreshToken.InvalidUser";
+    public const string ResultSuccessCannotHaveError = "Result.SuccessCannotHaveError";
+    public const string ResultFailureMustHaveError = "Result.FailureMustHaveError";
+    public const string ResultValueAccessOnFailure = "Result.ValueAccessOnFailure";
+    public const string SuggestMeetingTimesInvalidDuration = "SuggestMeetingTimes.InvalidDuration";
+    public const string SuggestMeetingTimesNoAttendees = "SuggestMeetingTimes.NoAttendees";
+    public const string CqrsHandlerMethodNotFound = "Cqrs.HandlerMethodNotFound";
+    public const string CqrsHandlerInvalidReturnType = "Cqrs.HandlerInvalidReturnType";
+    public const string CqrsValidationFailureFactoryMissing = "Cqrs.ValidationFailureFactoryMissing";
+    public const string TaskAlreadyCompleted = "Task.AlreadyCompleted";
+    public const string TaskAssigneeNotInTeam = "Task.AssigneeNotInTeam";
+    public const string TaskCancelled = "Task.Cancelled";
+    public const string TaskCannotUnassign = "Task.CannotUnassign";
+    public const string TaskChecklistEmpty = "Task.Checklist.Empty";
+    public const string TaskChecklistMaxItems = "Task.Checklist.MaxItems";
+    public const string TaskChecklistNotFound = "Task.Checklist.NotFound";
+    public const string TaskChecklistTooLong = "Task.Checklist.TooLong";
+    public const string TaskCommentEditExpired = "Task.Comment.EditExpired";
+    public const string TaskCommentEmpty = "Task.Comment.Empty";
+    public const string TaskCommentNotFound = "Task.Comment.NotFound";
+    public const string TaskCommentTooLong = "Task.Comment.TooLong";
+    public const string TaskCommentUnauthorized = "Task.Comment.Unauthorized";
+    public const string TaskCompleted = "Task.Completed";
+    public const string TaskDueDatePast = "Task.DueDate.Past";
+    public const string TaskInvalidStatus = "Task.InvalidStatus";
+    public const string TaskInvalidStatusTransition = "Task.InvalidStatusTransition";
+    public const string TaskNotFound = "Task.NotFound";
+    public const string TaskReminderAfterDueDate = "Task.Reminder.AfterDueDate";
+    public const string TaskReminderPast = "Task.Reminder.Past";
+    public const string TaskTitleAlreadyExists = "Task.TitleAlreadyExists";
+    public const string TaskTitleEmpty = "Task.Title.Empty";
+    public const string TaskTitleTooLong = "Task.Title.TooLong";
+    public const string TaskTitleTooShort = "Task.Title.TooShort";
+    public const string TeamAlreadyArchived = "Team.AlreadyArchived";
+    public const string TeamArchived = "Team.Archived";
+    public const string TeamCannotRemoveLead = "Team.CannotRemoveLead";
+    public const string TeamIdMismatch = "Team.IdMismatch";
+    public const string TeamInsufficientPermissions = "Team.InsufficientPermissions";
+    public const string TeamLeadNotOrganizationMember = "Team.LeadNotOrganizationMember";
+    public const string TeamMemberAlreadyExists = "Team.MemberAlreadyExists";
+    public const string TeamMemberNotFound = "Team.MemberNotFound";
+    public const string TeamNameAlreadyExists = "Team.NameAlreadyExists";
+    public const string TeamNameEmpty = "Team.Name.Empty";
+    public const string TeamNameTooLong = "Team.Name.TooLong";
+    public const string TeamNameTooShort = "Team.Name.TooShort";
+    public const string TeamNewLeadNotMember = "Team.NewLeadNotMember";
+    public const string TeamNotArchived = "Team.NotArchived";
+    public const string TeamNotFound = "Team.NotFound";
+    public const string TeamUserNotOrganizationMember = "Team.UserNotOrganizationMember";
+    public const string UserAlreadyActive = "User.AlreadyActive";
+    public const string UserAlreadyExists = "User.AlreadyExists";
+    public const string UserAlreadyInactive = "User.AlreadyInactive";
+    public const string UserAlreadySuspended = "User.AlreadySuspended";
+    public const string UserAlreadyVerified = "User.AlreadyVerified";
+    public const string UserBioTooLong = "User.BioTooLong";
+    public const string UserEmailAlreadyExists = "User.EmailAlreadyExists";
+    public const string UserIdMismatch = "User.IdMismatch";
+    public const string UserInvalidName = "User.InvalidName";
+    public const string UserInvalidPassword = "User.InvalidPassword";
+    public const string UserInvalidToken = "User.InvalidToken";
+    public const string UserNoResetToken = "User.NoResetToken";
+    public const string UserNotActive = "User.NotActive";
+    public const string UserNotAuthenticated = "User.NotAuthenticated";
+    public const string UserNotFound = "User.NotFound";
+    public const string UserNoVerificationToken = "User.NoVerificationToken";
+    public const string UserPasswordDigit = "User.Password.Digit";
+    public const string UserPasswordEmpty = "User.Password.Empty";
+    public const string UserPasswordLength = "User.Password.Length";
+    public const string UserPasswordLower = "User.Password.Lower";
+    public const string UserPasswordTooWeak = "User.PasswordTooWeak";
+    public const string UserPasswordUpper = "User.Password.Upper";
+    public const string UserReasonRequired = "User.ReasonRequired";
+    public const string UserSamePassword = "User.SamePassword";
+    public const string UserTokenExpired = "User.TokenExpired";
+    public const string FeatureNotImplemented = "Feature.NotImplemented";
+    public const string ValidationDuplicateValue = "Validation.DuplicateValue";
+    public const string ValidationFailed = "Validation.Failed";
+    public const string ValidationInvalidEmail = "Validation.InvalidEmail";
+    public const string ValidationInvalidFormat = "Validation.InvalidFormat";
+    public const string ValidationInvalidRange = "Validation.InvalidRange";
+    public const string ValidationLengthExceeded = "Validation.LengthExceeded";
+    public const string ValidationLengthTooShort = "Validation.LengthTooShort";
+    public const string ValidationRequiredField = "Validation.RequiredField";
 }

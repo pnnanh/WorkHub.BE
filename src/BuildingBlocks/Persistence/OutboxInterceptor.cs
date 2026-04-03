@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.Outbox;
+using BuildingBlocks.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -119,7 +120,7 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
     {
         var idProperty = aggregate.GetType().GetProperty("Id");
         if (idProperty is null)
-            throw new InvalidOperationException($"Aggregate {aggregate.GetType()} does not have an Id property");
+            throw new InvalidOperationException(ErrorCodes.OutboxAggregateIdMissing);
 
         var idValue = idProperty.GetValue(aggregate);
 
@@ -129,7 +130,7 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
             _ when idValue?.GetType().GetProperty("Value") is { } valueProp
                 => (Guid)valueProp.GetValue(idValue)!,
             _ => throw new InvalidOperationException(
-                $"Cannot extract Guid from aggregate {aggregate.GetType()}. Id type: {idValue?.GetType()}")
+                ErrorCodes.OutboxAggregateIdUnsupportedType)
         };
     }
 

@@ -30,14 +30,14 @@ internal sealed class DuplicateTaskCommandHandler : ICommandHandler<DuplicateTas
     public async Task<Result<Guid>> Handle(DuplicateTaskCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var originalTask = await _taskRepository.GetByIdAsync(
             TaskId.From(request.TaskId),
             cancellationToken);
 
         if (originalTask is null)
-            return Result<Guid>.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result<Guid>.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         // Create a duplicate with a modified title
         var duplicateTitle = $"{originalTask.Title} (Copy)";

@@ -33,14 +33,14 @@ internal sealed class UploadFileCommandHandler : ICommandHandler<UploadFileComma
     public async Task<Result<Guid>> Handle(UploadFileCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Validate file
         if (request.File.Length == 0)
-            return Result<Guid>.Failure(Error.Validation("File.Empty", "File cannot be empty"));
+            return Result<Guid>.Failure(Error.Validation(ErrorCodes.FileEmpty, "File cannot be empty"));
 
         if (request.File.Length > 52428800) // 50MB
-            return Result<Guid>.Failure(Error.Validation("File.TooLarge", "File size cannot exceed 50MB"));
+            return Result<Guid>.Failure(Error.Validation(ErrorCodes.FileTooLarge, "File size cannot exceed 50MB"));
 
         // Generate unique file name
         var extension = Path.GetExtension(request.File.FileName);

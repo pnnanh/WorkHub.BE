@@ -25,7 +25,7 @@ internal sealed class GetMeetingAttendeesQueryHandler
         CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result<List<MeetingAttendeeDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result<List<MeetingAttendeeDto>>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var meeting = await _meetingRepository.GetByIdAsync(
             MeetingId.From(request.MeetingId),
@@ -33,12 +33,12 @@ internal sealed class GetMeetingAttendeesQueryHandler
 
         if (meeting is null)
             return Result<List<MeetingAttendeeDto>>.Failure(
-                Error.NotFound("Meeting.NotFound", "Meeting not found"));
+                Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         // Check if current user is organizer or attendee
         if (meeting.OrganizerId != currentUserId && !meeting.IsAttendee(currentUserId))
             return Result<List<MeetingAttendeeDto>>.Failure(
-                Error.Forbidden("Meeting.NotAuthorized", "User is not authorized to view this meeting"));
+                Error.Forbidden(ErrorCodes.MeetingNotAuthorized, "User is not authorized to view this meeting"));
 
         var attendees = meeting.Attendees.Select(a => new MeetingAttendeeDto(
             a.UserId,

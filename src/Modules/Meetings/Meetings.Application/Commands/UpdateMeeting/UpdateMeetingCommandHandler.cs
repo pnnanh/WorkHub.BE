@@ -26,7 +26,7 @@ internal sealed class UpdateMeetingCommandHandler : ICommandHandler<UpdateMeetin
             cancellationToken);
 
         if (meeting is null)
-            return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         var updateResult = meeting.Update(
             request.Title,

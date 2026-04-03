@@ -24,7 +24,7 @@ internal sealed class ListMeetingsQueryHandler
         CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result<List<MeetingListItemDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result<List<MeetingListItemDto>>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var startDate = request.StartDate ?? DateTime.UtcNow.AddMonths(-1);
         var endDate = request.EndDate ?? DateTime.UtcNow.AddMonths(3);

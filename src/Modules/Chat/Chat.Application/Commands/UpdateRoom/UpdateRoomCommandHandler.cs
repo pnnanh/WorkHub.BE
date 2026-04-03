@@ -24,14 +24,14 @@ internal sealed class UpdateRoomCommandHandler : ICommandHandler<UpdateRoomComma
     public async Task<Result> Handle(UpdateRoomCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var room = await _chatRoomRepository.GetByIdAsync(
             Chat.Domain.Aggregates.ChatRoomId.From(request.RoomId),
             cancellationToken);
 
         if (room is null)
-            return Result.Failure(Error.NotFound("ChatRoom.NotFound", "Chat room not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.ChatRoomNotFound, "Chat room not found"));
 
         var result = room.UpdateDetails(currentUserId, request.Name);
         if (result.IsFailure)

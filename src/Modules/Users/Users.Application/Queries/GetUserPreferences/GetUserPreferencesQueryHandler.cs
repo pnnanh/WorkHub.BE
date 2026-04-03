@@ -7,17 +7,10 @@ internal sealed class GetUserPreferencesQueryHandler : IQueryHandler<GetUserPref
 {
     public Task<Result<UserPreferencesDto>> Handle(GetUserPreferencesQuery request, CancellationToken cancellationToken)
     {
-        // Placeholder: Would fetch user preferences from database
-        // For now, return default preferences
-        var dto = new UserPreferencesDto(
-            request.UserId,
-            "light",
-            "en",
-            "UTC",
-            true,
-            "yyyy-MM-dd"
-        );
-
-        return Task.FromResult(Result<UserPreferencesDto>.Success(dto));
+        return Task.FromResult(
+            Result<UserPreferencesDto>.Failure(
+                Error.Validation(
+                    ErrorCodes.FeatureNotImplemented,
+                    "User preference retrieval is not implemented yet")));
     }
 }

@@ -25,12 +25,11 @@ internal sealed class GetTaskHistoryQueryHandler
 
         if (task is null)
             return Result<List<TaskHistoryDto>>.Failure(
-                Error.NotFound("Task.NotFound", "Task not found"));
+                Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
-        // In a real implementation, this would query a separate TaskHistory table
-        // For now, return an empty list as a placeholder
-        var history = new List<TaskHistoryDto>();
-
-        return Result<List<TaskHistoryDto>>.Success(history);
+        return Result<List<TaskHistoryDto>>.Failure(
+            Error.Validation(
+                ErrorCodes.FeatureNotImplemented,
+                "Task history retrieval is not implemented yet"));
     }
 }

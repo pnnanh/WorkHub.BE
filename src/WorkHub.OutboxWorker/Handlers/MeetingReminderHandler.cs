@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BuildingBlocks.ScheduledJobs;
+using BuildingBlocks.Results;
 using Infrastructure.Email;
 using Microsoft.Extensions.Logging;
 
@@ -40,7 +41,7 @@ public sealed class MeetingReminderHandler : IScheduledJobHandler
         var payload = JsonSerializer.Deserialize<MeetingReminderPayload>(job.Payload);
         if (payload == null)
         {
-            throw new InvalidOperationException("Invalid meeting reminder payload");
+            throw new InvalidOperationException(ErrorCodes.GeneralBadRequest);
         }
 
         _logger.LogInformation(
@@ -59,7 +60,11 @@ public sealed class MeetingReminderHandler : IScheduledJobHandler
 
         if (!result.Success)
         {
-            throw new InvalidOperationException($"Failed to send email: {result.ErrorMessage}");
+            _logger.LogWarning(
+                "Meeting reminder email failed for meeting {MeetingId}: {Error}",
+                payload.MeetingId,
+                result.ErrorMessage);
+            throw new InvalidOperationException(ErrorCodes.GeneralServiceUnavailable);
         }
 
         _logger.LogDebug("Successfully sent meeting reminder for meeting {MeetingId}", payload.MeetingId);

@@ -33,7 +33,7 @@ internal sealed class ToggleChecklistItemCommandHandler : ICommandHandler<Toggle
             cancellationToken);
 
         if (task is null)
-            return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         var result = task.ToggleChecklistItem(request.ChecklistItemId, request.RequestingUserId, _dateTimeProvider.UtcNow);
         if (result.IsFailure)

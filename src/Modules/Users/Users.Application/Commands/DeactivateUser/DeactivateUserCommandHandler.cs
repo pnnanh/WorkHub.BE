@@ -28,7 +28,7 @@ internal sealed class DeactivateUserCommandHandler : ICommandHandler<DeactivateU
         if (user is null)
         {
             return Result.Failure(
-                Error.NotFound("User.NotFound", "User not found"));
+                Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
         }
 
         var deactivateResult = user.Deactivate(request.Reason, _dateTimeProvider.UtcNow);

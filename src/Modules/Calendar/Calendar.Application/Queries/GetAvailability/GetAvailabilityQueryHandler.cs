@@ -7,8 +7,10 @@ public sealed class GetAvailabilityQueryHandler : IQueryHandler<GetAvailabilityQ
 {
     public Task<Result<List<AvailabilitySlotDto>>> Handle(GetAvailabilityQuery request, CancellationToken cancellationToken)
     {
-        // Placeholder implementation - would calculate free slots
-        var result = new List<AvailabilitySlotDto>();
-        return Task.FromResult(Result<List<AvailabilitySlotDto>>.Success(result));
+        return Task.FromResult(
+            Result<List<AvailabilitySlotDto>>.Failure(
+                Error.Validation(
+                    ErrorCodes.FeatureNotImplemented,
+                    "Availability calculation is not implemented yet")));
     }
 }

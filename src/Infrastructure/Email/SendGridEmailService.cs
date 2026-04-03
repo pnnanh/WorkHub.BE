@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using BuildingBlocks.Results;
 using SendGrid;
 using SendGrid.Helpers.Mail;
 
@@ -23,7 +24,7 @@ public sealed class SendGridEmailService : ITemplatedEmailService
 
         if (string.IsNullOrEmpty(_options.SendGridApiKey))
         {
-            throw new InvalidOperationException("SendGrid API key is not configured");
+            throw new InvalidOperationException(ErrorCodes.EmailSendGridApiKeyMissing);
         }
 
         _client = new SendGridClient(_options.SendGridApiKey);

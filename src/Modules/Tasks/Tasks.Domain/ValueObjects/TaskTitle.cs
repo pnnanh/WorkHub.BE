@@ -16,15 +16,15 @@ public sealed record TaskTitle : ValueObject
     {
         if (string.IsNullOrWhiteSpace(title))
             return Result<TaskTitle>.Failure(
-                Error.Validation("Task.Title.Empty", "Task title is required"));
+                Error.Validation(ErrorCodes.TaskTitleEmpty, "Task title is required"));
 
         if (title.Length < 3)
             return Result<TaskTitle>.Failure(
-                Error.Validation("Task.Title.TooShort", "Task title must be at least 3 characters"));
+                Error.Validation(ErrorCodes.TaskTitleTooShort, "Task title must be at least 3 characters"));
 
         if (title.Length > 200)
             return Result<TaskTitle>.Failure(
-                Error.Validation("Task.Title.TooLong", "Task title cannot exceed 200 characters"));
+                Error.Validation(ErrorCodes.TaskTitleTooLong, "Task title cannot exceed 200 characters"));
 
         return Result<TaskTitle>.Success(new TaskTitle(title.Trim()));
     }

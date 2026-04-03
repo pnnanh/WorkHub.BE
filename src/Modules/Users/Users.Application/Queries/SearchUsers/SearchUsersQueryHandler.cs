@@ -7,14 +7,10 @@ public sealed class SearchUsersQueryHandler : IQueryHandler<SearchUsersQuery, Re
 {
     public Task<Result<SearchUsersResponse>> Handle(SearchUsersQuery request, CancellationToken cancellationToken)
     {
-        // Placeholder: Would search users in database
-        var response = new SearchUsersResponse(
-            Users: new List<UserSearchResultDto>(),
-            TotalCount: 0,
-            PageNumber: request.PageNumber,
-            PageSize: request.PageSize
-        );
-
-        return Task.FromResult(Result<SearchUsersResponse>.Success(response));
+        return Task.FromResult(
+            Result<SearchUsersResponse>.Failure(
+                Error.Validation(
+                    ErrorCodes.FeatureNotImplemented,
+                    "User search is not implemented yet")));
     }
 }

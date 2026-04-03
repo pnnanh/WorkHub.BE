@@ -4,6 +4,8 @@ public static class HealthCheckExtensions
 {
     public static IServiceCollection AddWorkHubHealthChecks(this IServiceCollection services)
     {
+        services.AddHttpClient();
+
         services.AddHealthChecks()
             .AddCheck<WebApi.HealthChecks.OutboxHealthCheck>("outbox", tags: new[] { "ready" })
             .AddCheck<WebApi.HealthChecks.CacheHealthCheck>("cache", tags: new[] { "ready" })
@@ -35,7 +37,10 @@ public static class HealthCheckExtensions
                         status = e.Value.Status.ToString(),
                         description = e.Value.Description,
                         duration = e.Value.Duration.TotalMilliseconds,
-                        data = e.Value.Data
+                        // Avoid serializing complex runtime objects from health checks.
+                        data = e.Value.Data.ToDictionary(
+                            kvp => kvp.Key,
+                            kvp => kvp.Value?.ToString())
                     }),
                     totalDuration = report.TotalDuration.TotalMilliseconds
                 });

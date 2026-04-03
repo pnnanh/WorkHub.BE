@@ -29,14 +29,14 @@ internal sealed class UpdateMinutesCommandHandler : ICommandHandler<UpdateMinute
     public async Task<Result> Handle(UpdateMinutesCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var meeting = await _meetingRepository.GetByIdAsync(
             MeetingId.From(request.MeetingId),
             cancellationToken);
 
         if (meeting is null)
-            return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         var updateResult = meeting.UpdateMinutes(currentUserId, request.Content, _dateTimeProvider.UtcNow);
         if (updateResult.IsFailure)

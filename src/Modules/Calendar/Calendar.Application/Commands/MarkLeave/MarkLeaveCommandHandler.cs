@@ -30,7 +30,7 @@ internal sealed class MarkLeaveCommandHandler : ICommandHandler<MarkLeaveCommand
     public async Task<Result<Guid>> Handle(MarkLeaveCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Create all-day leave event
         var startOfDay = request.StartDate.Date;

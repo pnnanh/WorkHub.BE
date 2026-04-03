@@ -30,7 +30,7 @@ internal sealed class AddChecklistItemCommandHandler : ICommandHandler<AddCheckl
             cancellationToken);
 
         if (task is null)
-            return Result<Guid>.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result<Guid>.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         var result = task.AddChecklistItem(request.Description, request.RequestingUserId, _dateTimeProvider.UtcNow);
         if (result.IsFailure)

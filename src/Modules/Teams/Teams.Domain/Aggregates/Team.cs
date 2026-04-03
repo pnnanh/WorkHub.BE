@@ -72,7 +72,7 @@ public sealed class Team : AggregateRoot<TeamId>
     {
         if (Status == TeamStatus.Archived)
             return Result.Failure(
-                Error.Validation("Team.Archived", "Cannot update archived team"));
+                Error.Validation(ErrorCodes.TeamArchived, "Cannot update archived team"));
 
         var nameResult = TeamName.Create(name);
         if (nameResult.IsFailure)
@@ -90,17 +90,17 @@ public sealed class Team : AggregateRoot<TeamId>
     {
         if (Status == TeamStatus.Archived)
             return Result.Failure(
-                Error.Validation("Team.Archived", "Cannot add members to archived team"));
+                Error.Validation(ErrorCodes.TeamArchived, "Cannot add members to archived team"));
 
         // Check if requesting user is lead
         if (requestingUserId != LeadId)
             return Result.Failure(
-                Error.Forbidden("Team.InsufficientPermissions", "Only team lead can add members"));
+                Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only team lead can add members"));
 
         // Check if user is already a member
         if (_members.Any(m => m.UserId == userId))
             return Result.Failure(
-                Error.Validation("Team.MemberAlreadyExists", "User is already a member of this team"));
+                Error.Validation(ErrorCodes.TeamMemberAlreadyExists, "User is already a member of this team"));
 
         var memberId = Guid.NewGuid();
         _members.Add(new TeamMember(
@@ -120,22 +120,22 @@ public sealed class Team : AggregateRoot<TeamId>
     {
         if (Status == TeamStatus.Archived)
             return Result.Failure(
-                Error.Validation("Team.Archived", "Cannot remove members from archived team"));
+                Error.Validation(ErrorCodes.TeamArchived, "Cannot remove members from archived team"));
 
         // Check if requesting user is lead
         if (requestingUserId != LeadId)
             return Result.Failure(
-                Error.Forbidden("Team.InsufficientPermissions", "Only team lead can remove members"));
+                Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only team lead can remove members"));
 
         // Cannot remove the lead
         if (userId == LeadId)
             return Result.Failure(
-                Error.Validation("Team.CannotRemoveLead", "Cannot remove team lead. Transfer leadership first."));
+                Error.Validation(ErrorCodes.TeamCannotRemoveLead, "Cannot remove team lead. Transfer leadership first."));
 
         var member = _members.FirstOrDefault(m => m.UserId == userId);
         if (member is null)
             return Result.Failure(
-                Error.NotFound("Team.MemberNotFound", "Member not found"));
+                Error.NotFound(ErrorCodes.TeamMemberNotFound, "Member not found"));
 
         _members.Remove(member);
 
@@ -148,18 +148,18 @@ public sealed class Team : AggregateRoot<TeamId>
     {
         if (Status == TeamStatus.Archived)
             return Result.Failure(
-                Error.Validation("Team.Archived", "Cannot transfer leadership of archived team"));
+                Error.Validation(ErrorCodes.TeamArchived, "Cannot transfer leadership of archived team"));
 
         // Only current lead can transfer
         if (requestingUserId != LeadId)
             return Result.Failure(
-                Error.Forbidden("Team.InsufficientPermissions", "Only current team lead can transfer leadership"));
+                Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only current team lead can transfer leadership"));
 
         // New lead must be a member
         var newLeadMember = _members.FirstOrDefault(m => m.UserId == newLeadId);
         if (newLeadMember is null)
             return Result.Failure(
-                Error.Validation("Team.NewLeadNotMember", "New lead must be a team member"));
+                Error.Validation(ErrorCodes.TeamNewLeadNotMember, "New lead must be a team member"));
 
         // Update old lead to member
         var oldLeadMember = _members.FirstOrDefault(m => m.UserId == LeadId);
@@ -181,12 +181,12 @@ public sealed class Team : AggregateRoot<TeamId>
     {
         if (Status == TeamStatus.Archived)
             return Result.Failure(
-                Error.Validation("Team.AlreadyArchived", "Team is already archived"));
+                Error.Validation(ErrorCodes.TeamAlreadyArchived, "Team is already archived"));
 
         // Only lead can archive
         if (requestingUserId != LeadId)
             return Result.Failure(
-                Error.Forbidden("Team.InsufficientPermissions", "Only team lead can archive the team"));
+                Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only team lead can archive the team"));
 
         Status = TeamStatus.Archived;
 
@@ -199,12 +199,12 @@ public sealed class Team : AggregateRoot<TeamId>
             {
                 if (Status != TeamStatus.Archived)
                     return Result.Failure(
-                        Error.Validation("Team.NotArchived", "Team is not archived"));
+                        Error.Validation(ErrorCodes.TeamNotArchived, "Team is not archived"));
 
                 // Only lead can unarchive
                 if (requestingUserId != LeadId)
                     return Result.Failure(
-                        Error.Forbidden("Team.InsufficientPermissions", "Only team lead can unarchive the team"));
+                        Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only team lead can unarchive the team"));
 
                 Status = TeamStatus.Active;
 

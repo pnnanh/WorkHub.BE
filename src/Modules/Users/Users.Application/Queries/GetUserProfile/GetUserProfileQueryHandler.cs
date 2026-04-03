@@ -18,7 +18,7 @@ internal sealed class GetUserProfileQueryHandler : IQueryHandler<GetUserProfileQ
     {
         var user = await _repository.GetByIdAsync(new UserId(query.UserId), ct);
         if (user is null)
-            return Result<UserProfileDto>.Failure(Error.NotFound("User.NotFound", "User not found"));
+            return Result<UserProfileDto>.Failure(Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
 
         var dto = new UserProfileDto(
             user.Id.Value,

@@ -33,15 +33,15 @@ internal sealed class DeleteFileCommandHandler : ICommandHandler<DeleteFileComma
             cancellationToken);
 
         if (fileMetadata is null)
-            return Result.Failure(Error.NotFound("File.NotFound", "File not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.FileNotFound, "File not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Only owner can delete
         if (fileMetadata.UploadedBy != currentUserId)
             return Result.Failure(
-                Error.Forbidden("File.NotOwner", "Only the owner can delete this file"));
+                Error.Forbidden(ErrorCodes.FileNotOwner, "Only the owner can delete this file"));
 
         // Delete physical file
         var deleteResult = await _fileStorageService.DeleteFileAsync(

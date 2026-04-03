@@ -67,7 +67,7 @@ public sealed class Task : AggregateRoot<TaskId>
 
         if (dueDate.HasValue && dueDate.Value < utcNow)
             return Result<Task>.Failure(
-                Error.Validation("Task.DueDate.Past", "Due date cannot be in the past"));
+                Error.Validation(ErrorCodes.TaskDueDatePast, "Due date cannot be in the past"));
 
         var id = TaskId.New();
         var task = new Task(id, organizationId, teamId, titleResult.Value, description, priority, creatorId, dueDate);
@@ -93,7 +93,7 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot update cancelled task"));
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot update cancelled task"));
 
         var titleResult = TaskTitle.Create(title);
         if (titleResult.IsFailure)
@@ -101,7 +101,7 @@ public sealed class Task : AggregateRoot<TaskId>
 
         if (dueDate.HasValue && dueDate.Value < utcNow && Status != TaskStatusEnum.Done)
             return Result.Failure(
-                Error.Validation("Task.DueDate.Past", "Due date cannot be in the past for incomplete tasks"));
+                Error.Validation(ErrorCodes.TaskDueDatePast, "Due date cannot be in the past for incomplete tasks"));
 
         Title = titleResult.Value;
         Description = description;
@@ -117,11 +117,11 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot assign cancelled task"));
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot assign cancelled task"));
 
         if (Status == TaskStatusEnum.Done)
             return Result.Failure(
-                Error.Validation("Task.Completed", "Cannot reassign completed task"));
+                Error.Validation(ErrorCodes.TaskCompleted, "Cannot reassign completed task"));
 
         AssigneeId = assigneeId;
 
@@ -135,14 +135,14 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot change status of cancelled task"));
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot change status of cancelled task"));
 
         if (Status == newStatus)
             return Result.Success(); // No change needed
 
         if (!IsValidStatusTransition(Status, newStatus))
             return Result.Failure(
-                Error.Validation("Task.InvalidStatusTransition", $"Invalid status transition from {Status} to {newStatus}"));
+                Error.Validation(ErrorCodes.TaskInvalidStatusTransition, $"Invalid status transition from {Status} to {newStatus}"));
 
         var oldStatus = Status;
         Status = newStatus;
@@ -165,7 +165,7 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot complete cancelled task"));
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot complete cancelled task"));
 
         if (Status == TaskStatusEnum.Done)
             return Result.Success(); // Already completed
@@ -183,11 +183,11 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (string.IsNullOrWhiteSpace(content))
             return Result.Failure(
-                Error.Validation("Task.Comment.Empty", "Comment content is required"));
+                Error.Validation(ErrorCodes.TaskCommentEmpty, "Comment content is required"));
 
         if (content.Length > 2000)
             return Result.Failure(
-                Error.Validation("Task.Comment.TooLong", "Comment cannot exceed 2000 characters"));
+                Error.Validation(ErrorCodes.TaskCommentTooLong, "Comment cannot exceed 2000 characters"));
 
         var commentId = Guid.NewGuid();
         var comment = new TaskComment(commentId, Id.Value, userId, content.Trim(), utcNow);
@@ -205,7 +205,7 @@ public sealed class Task : AggregateRoot<TaskId>
 
         if (Status == TaskStatusEnum.Done)
             return Result.Failure(
-                Error.Validation("Task.AlreadyCompleted", "Cannot cancel completed task"));
+                Error.Validation(ErrorCodes.TaskAlreadyCompleted, "Cannot cancel completed task"));
 
         Status = TaskStatusEnum.Cancelled;
 
@@ -218,25 +218,25 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (string.IsNullOrWhiteSpace(newContent))
             return Result.Failure(
-                Error.Validation("Task.Comment.Empty", "Comment content is required"));
+                Error.Validation(ErrorCodes.TaskCommentEmpty, "Comment content is required"));
 
         if (newContent.Length > 2000)
             return Result.Failure(
-                Error.Validation("Task.Comment.TooLong", "Comment cannot exceed 2000 characters"));
+                Error.Validation(ErrorCodes.TaskCommentTooLong, "Comment cannot exceed 2000 characters"));
 
         var comment = _comments.FirstOrDefault(c => c.Id == commentId && c.DeletedAt == null);
         if (comment is null)
             return Result.Failure(
-                Error.NotFound("Task.Comment.NotFound", "Comment not found"));
+                Error.NotFound(ErrorCodes.TaskCommentNotFound, "Comment not found"));
 
         if (comment.UserId != requestingUserId)
             return Result.Failure(
-                Error.Validation("Task.Comment.Unauthorized", "Only the comment author can edit it"));
+                Error.Validation(ErrorCodes.TaskCommentUnauthorized, "Only the comment author can edit it"));
 
         var createdTime = comment.CreatedAt;
         if (utcNow.Subtract(createdTime).TotalHours > 24)
             return Result.Failure(
-                Error.Validation("Task.Comment.EditExpired", "Comments can only be edited within 24 hours"));
+                Error.Validation(ErrorCodes.TaskCommentEditExpired, "Comments can only be edited within 24 hours"));
 
         comment.Edit(newContent.Trim(), utcNow);
 
@@ -250,11 +250,11 @@ public sealed class Task : AggregateRoot<TaskId>
         var comment = _comments.FirstOrDefault(c => c.Id == commentId && c.DeletedAt == null);
         if (comment is null)
             return Result.Failure(
-                Error.NotFound("Task.Comment.NotFound", "Comment not found"));
+                Error.NotFound(ErrorCodes.TaskCommentNotFound, "Comment not found"));
 
         if (comment.UserId != requestingUserId && CreatorId != requestingUserId)
             return Result.Failure(
-                Error.Validation("Task.Comment.Unauthorized", "Only the comment author or task creator can delete it"));
+                Error.Validation(ErrorCodes.TaskCommentUnauthorized, "Only the comment author or task creator can delete it"));
 
         comment.Delete(utcNow);
 
@@ -267,19 +267,19 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (string.IsNullOrWhiteSpace(description))
             return Result.Failure(
-                Error.Validation("Task.Checklist.Empty", "Checklist item description is required"));
+                Error.Validation(ErrorCodes.TaskChecklistEmpty, "Checklist item description is required"));
 
         if (description.Length > 500)
             return Result.Failure(
-                Error.Validation("Task.Checklist.TooLong", "Checklist item description cannot exceed 500 characters"));
+                Error.Validation(ErrorCodes.TaskChecklistTooLong, "Checklist item description cannot exceed 500 characters"));
 
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot add checklist items to cancelled task"));
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot add checklist items to cancelled task"));
 
         if (_checklistItems.Count >= 50)
             return Result.Failure(
-                Error.Validation("Task.Checklist.MaxItems", "Checklist cannot exceed 50 items"));
+                Error.Validation(ErrorCodes.TaskChecklistMaxItems, "Checklist cannot exceed 50 items"));
 
         var itemId = Guid.NewGuid();
         var order = _checklistItems.Count + 1;
@@ -296,11 +296,11 @@ public sealed class Task : AggregateRoot<TaskId>
         var item = _checklistItems.FirstOrDefault(i => i.Id == itemId);
         if (item is null)
             return Result.Failure(
-                Error.NotFound("Task.Checklist.NotFound", "Checklist item not found"));
+                Error.NotFound(ErrorCodes.TaskChecklistNotFound, "Checklist item not found"));
 
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot modify checklist of cancelled task"));
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot modify checklist of cancelled task"));
 
         item.Toggle(requestingUserId, utcNow);
 
@@ -314,11 +314,11 @@ public sealed class Task : AggregateRoot<TaskId>
         var item = _checklistItems.FirstOrDefault(i => i.Id == itemId);
         if (item is null)
             return Result.Failure(
-                Error.NotFound("Task.Checklist.NotFound", "Checklist item not found"));
+                Error.NotFound(ErrorCodes.TaskChecklistNotFound, "Checklist item not found"));
 
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot modify checklist of cancelled task"));
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot modify checklist of cancelled task"));
 
         _checklistItems.Remove(item);
 
@@ -331,15 +331,15 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (reminderTime <= utcNow)
             return Result.Failure(
-                Error.Validation("Task.Reminder.Past", "Reminder time must be in the future"));
+                Error.Validation(ErrorCodes.TaskReminderPast, "Reminder time must be in the future"));
 
         if (Status == TaskStatusEnum.Cancelled || Status == TaskStatusEnum.Done)
             return Result.Failure(
-                Error.Validation("Task.InvalidStatus", "Cannot set reminder for cancelled or completed tasks"));
+                Error.Validation(ErrorCodes.TaskInvalidStatus, "Cannot set reminder for cancelled or completed tasks"));
 
         if (DueDate.HasValue && reminderTime > DueDate.Value)
             return Result.Failure(
-                Error.Validation("Task.Reminder.AfterDueDate", "Reminder time cannot be after due date"));
+                Error.Validation(ErrorCodes.TaskReminderAfterDueDate, "Reminder time cannot be after due date"));
 
         ReminderAt = reminderTime;
 
@@ -364,7 +364,7 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (Status == TaskStatusEnum.Cancelled || Status == TaskStatusEnum.Done)
             return Result.Failure(
-                Error.Validation("Task.CannotUnassign", "Cannot unassign completed or cancelled task"));
+                Error.Validation(ErrorCodes.TaskCannotUnassign, "Cannot unassign completed or cancelled task"));
 
         if (AssigneeId is null)
             return Result.Success(); // Already unassigned
@@ -381,7 +381,7 @@ public sealed class Task : AggregateRoot<TaskId>
     {
         if (Status == TaskStatusEnum.Cancelled)
             return Result.Failure(
-                Error.Validation("Task.Cancelled", "Cannot add attachments to cancelled task"));
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot add attachments to cancelled task"));
 
         RaiseDomainEvent(new TaskAttachmentAddedDomainEvent(Id.Value, fileId));
 

@@ -26,7 +26,7 @@ internal sealed class DeleteChecklistItemCommandHandler : ICommandHandler<Delete
             cancellationToken);
 
         if (task is null)
-            return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         var result = task.DeleteChecklistItem(request.ChecklistItemId, request.RequestingUserId);
         if (result.IsFailure)

@@ -39,7 +39,7 @@ internal sealed class ListTeamsQueryHandler
         {
             // Get teams user is a member of
             if (_currentUserService.UserId is not { } currentUserId)
-        return Result<PagedList<TeamListItemDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result<PagedList<TeamListItemDto>>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
             teams = await _readStore.GetUserTeamsAsync(
                 currentUserId,

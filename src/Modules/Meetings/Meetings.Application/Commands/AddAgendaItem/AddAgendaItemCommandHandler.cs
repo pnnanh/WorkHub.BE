@@ -26,7 +26,7 @@ internal sealed class AddAgendaItemCommandHandler : ICommandHandler<AddAgendaIte
             cancellationToken);
 
         if (meeting is null)
-            return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         var addResult = meeting.AddAgendaItem(request.Title, request.Description, request.DurationMinutes);
         if (addResult.IsFailure)

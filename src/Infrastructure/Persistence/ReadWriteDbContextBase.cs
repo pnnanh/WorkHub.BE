@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using BuildingBlocks.Results;
 
 namespace Infrastructure.Persistence;
 
@@ -31,7 +32,7 @@ public abstract class ReadOnlyDbContextBase : DbContext, IReadOnlyDbContext
     /// </summary>
     public override int SaveChanges()
     {
-        throw new InvalidOperationException("This is a read-only context. Use the write context for modifications.");
+        throw new InvalidOperationException(ErrorCodes.PersistenceReadOnlyContextWriteAttempt);
     }
 
     /// <summary>
@@ -39,7 +40,7 @@ public abstract class ReadOnlyDbContextBase : DbContext, IReadOnlyDbContext
     /// </summary>
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        throw new InvalidOperationException("This is a read-only context. Use the write context for modifications.");
+        throw new InvalidOperationException(ErrorCodes.PersistenceReadOnlyContextWriteAttempt);
     }
 }
 
@@ -59,7 +60,7 @@ public abstract class WriteDbContextBase : DbContext, IWriteDbContext
     {
         if (_currentTransaction != null)
         {
-            throw new InvalidOperationException("A transaction is already in progress");
+            throw new InvalidOperationException(ErrorCodes.PersistenceTransactionAlreadyInProgress);
         }
 
         _currentTransaction = await Database.BeginTransactionAsync(cancellationToken);
@@ -69,7 +70,7 @@ public abstract class WriteDbContextBase : DbContext, IWriteDbContext
     {
         if (_currentTransaction == null)
         {
-            throw new InvalidOperationException("No transaction in progress");
+            throw new InvalidOperationException(ErrorCodes.PersistenceTransactionNotStarted);
         }
 
         try

@@ -30,7 +30,7 @@ internal sealed class UpdateTaskCommandHandler : ICommandHandler<UpdateTaskComma
             cancellationToken);
 
         if (task is null)
-            return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         var updateResult = task.Update(
             request.Title,

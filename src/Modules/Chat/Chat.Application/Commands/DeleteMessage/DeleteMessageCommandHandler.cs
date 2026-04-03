@@ -33,14 +33,14 @@ internal sealed class DeleteMessageCommandHandler : ICommandHandler<DeleteMessag
             cancellationToken);
 
         if (message is null)
-            return Result.Failure(Error.NotFound("Message.NotFound", "Message not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MessageNotFound, "Message not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         if (message.SenderId != currentUserId)
             return Result.Failure(
-                Error.Forbidden("Message.NotSender", "Only the sender can delete the message"));
+                Error.Forbidden(ErrorCodes.MessageNotSender, "Only the sender can delete the message"));
 
         var deleteResult = message.DeleteMessage(_dateTimeProvider.UtcNow);
         if (deleteResult.IsFailure)

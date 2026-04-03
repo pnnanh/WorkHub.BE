@@ -30,7 +30,7 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
     public async Task<Result<Guid>> Handle(CreateMeetingCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var parameters = new CreateMeetingParams(
             OrganizerId: currentUserId,

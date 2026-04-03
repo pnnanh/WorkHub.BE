@@ -24,7 +24,7 @@ internal sealed class MarkAllAsReadCommandHandler : ICommandHandler<MarkAllAsRea
     public async Task<Result> Handle(MarkAllAsReadCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         await _notificationRepository.MarkAllAsReadAsync(currentUserId, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

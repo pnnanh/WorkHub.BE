@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using BuildingBlocks.Results;
 using StackExchange.Redis;
 
 namespace Infrastructure.Caching;
@@ -108,7 +109,7 @@ public sealed class RedisTaggedCacheService : ITaggedCacheService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error invalidating cache by tag {Tag}", tag);
-            throw new InvalidOperationException($"Failed to invalidate cache by tag '{tag}'.", ex);
+            throw new InvalidOperationException(ErrorCodes.CacheTagInvalidationFailed, ex);
         }
     }
 

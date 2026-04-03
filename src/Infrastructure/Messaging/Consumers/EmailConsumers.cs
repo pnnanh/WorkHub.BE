@@ -1,4 +1,5 @@
 using BuildingBlocks.Messaging;
+using BuildingBlocks.Results;
 using Infrastructure.Email;
 using Infrastructure.Messaging.Events;
 using Microsoft.Extensions.Logging;
@@ -52,7 +53,7 @@ public sealed class SendEmailConsumer : IMessageConsumer<SendEmailEvent>
                 _logger.LogWarning(
                     "Failed to send email {EventId} to {Recipient}: {Error}",
                     message.EventId, message.To, result.ErrorMessage);
-                throw new InvalidOperationException(result.ErrorMessage);
+                throw new InvalidOperationException(ErrorCodes.GeneralServiceUnavailable);
             }
         }
         catch (Exception ex)
@@ -62,7 +63,7 @@ public sealed class SendEmailConsumer : IMessageConsumer<SendEmailEvent>
                 "Failed to send email {EventId} to {Recipient}",
                 message.EventId, message.To);
             throw new InvalidOperationException(
-                $"Failed to send email for event '{message.EventId}' to '{message.To}'.",
+                ErrorCodes.GeneralServiceUnavailable,
                 ex);
         }
     }
@@ -125,7 +126,10 @@ public sealed class SendTemplatedEmailConsumer : IMessageConsumer<SendTemplatedE
             }
             else
             {
-                throw new InvalidOperationException(result.ErrorMessage);
+                _logger.LogWarning(
+                    "Failed to send templated email {EventId} to {Recipient}: {Error}",
+                    message.EventId, message.To, result.ErrorMessage);
+                throw new InvalidOperationException(ErrorCodes.GeneralServiceUnavailable);
             }
         }
         catch (Exception ex)
@@ -135,7 +139,7 @@ public sealed class SendTemplatedEmailConsumer : IMessageConsumer<SendTemplatedE
                 "Failed to send templated email {EventId} to {Recipient}",
                 message.EventId, message.To);
             throw new InvalidOperationException(
-                $"Failed to send templated email for event '{message.EventId}' to '{message.To}'.",
+                ErrorCodes.GeneralServiceUnavailable,
                 ex);
         }
     }
@@ -235,7 +239,7 @@ public sealed class SendBulkEmailConsumer : IMessageConsumer<SendBulkEmailEvent>
         if (failureCount > 0 && successCount == 0)
         {
             throw new InvalidOperationException(
-                $"All emails in bulk batch {message.EventId} failed");
+                ErrorCodes.GeneralServiceUnavailable);
         }
     }
 }

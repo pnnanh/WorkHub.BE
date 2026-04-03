@@ -1,5 +1,6 @@
 using FluentValidation;
 using BuildingBlocks.Cqrs;
+using BuildingBlocks.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,7 +19,7 @@ public static class ModuleRegistrationExtensions
         services.AddDbContext<TContext>((sp, options) =>
         {
             var connectionString = configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found");
+                ?? throw new InvalidOperationException(ErrorCodes.ConfigurationDefaultConnectionMissing);
             var interceptor = sp.GetRequiredService<OutboxInterceptor>();
             options.UseSqlServer(
                 connectionString,

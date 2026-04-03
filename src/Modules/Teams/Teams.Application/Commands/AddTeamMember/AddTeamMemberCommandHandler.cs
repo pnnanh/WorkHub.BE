@@ -33,11 +33,11 @@ internal sealed class AddTeamMemberCommandHandler : ICommandHandler<AddTeamMembe
             cancellationToken);
 
         if (team is null)
-            return Result.Failure(Error.NotFound("Team.NotFound", "Team not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TeamNotFound, "Team not found"));
 
         var userExists = await _teamMembershipLookupService.UserExistsAsync(request.UserId, cancellationToken);
         if (!userExists)
-            return Result.Failure(Error.NotFound("User.NotFound", "User not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
 
         var isOrganizationMember = await _teamMembershipLookupService.IsUserMemberOfOrganizationAsync(
             team.OrganizationId,
@@ -46,11 +46,11 @@ internal sealed class AddTeamMemberCommandHandler : ICommandHandler<AddTeamMembe
 
         if (!isOrganizationMember)
             return Result.Failure(
-                Error.Validation("Team.UserNotOrganizationMember",
+                Error.Validation(ErrorCodes.TeamUserNotOrganizationMember,
                     "User must be a member of the organization"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var addResult = team.AddMember(request.UserId, currentUserId, DateTimeOffset.UtcNow.UtcDateTime);
         if (addResult.IsFailure)

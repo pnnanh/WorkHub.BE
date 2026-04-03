@@ -30,7 +30,7 @@ internal sealed class RescheduleMeetingCommandHandler : ICommandHandler<Reschedu
             cancellationToken);
 
         if (meeting is null)
-            return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         var rescheduleResult = meeting.Reschedule(request.NewStartTime, request.NewEndTime, _dateTimeProvider.UtcNow);
         if (rescheduleResult.IsFailure)

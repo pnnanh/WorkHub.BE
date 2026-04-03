@@ -7,8 +7,10 @@ public sealed class CheckConflictQueryHandler : IQueryHandler<CheckConflictQuery
 {
     public Task<Result<ConflictCheckResult>> Handle(CheckConflictQuery request, CancellationToken cancellationToken)
     {
-        // Placeholder implementation - would query calendar events for overlaps
-        var result = new ConflictCheckResult(false, new List<ConflictingEventDto>());
-        return Task.FromResult(Result<ConflictCheckResult>.Success(result));
+        return Task.FromResult(
+            Result<ConflictCheckResult>.Failure(
+                Error.Validation(
+                    ErrorCodes.FeatureNotImplemented,
+                    "Calendar conflict checks are not implemented yet")));
     }
 }

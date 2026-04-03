@@ -12,6 +12,13 @@ namespace BuildingBlocks.Outbox;
 /// </summary>
 public sealed class OutboxProcessor
 {
+    // Events are serialized with camelCase (see OutboxInterceptor); use case-insensitive
+    // deserialization so property names round-trip correctly regardless of casing.
+    private static readonly JsonSerializerOptions DeserializerOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     private readonly IOutboxRepository _outboxRepository;
     private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<OutboxProcessor> _logger;
@@ -45,19 +52,16 @@ public sealed class OutboxProcessor
         }
 
         _logger.LogInformation(
-            "Processing {Count} unprocessed outbox messages with parallelism {Parallelism}",
-            messages.Count,
-            _options.MaxDegreeOfParallelism);
+            "Processing {Count} unprocessed outbox messages",
+            messages.Count);
 
-        // Process messages in parallel with controlled concurrency
-        await Parallel.ForEachAsync(
-            messages,
-            new ParallelOptions
-            {
-                MaxDegreeOfParallelism = _options.MaxDegreeOfParallelism,
-                CancellationToken = cancellationToken
-            },
-            async (message, ct) => await ProcessSingleMessageAsync(message, ct));
+        // Process messages sequentially — OutboxRepository uses a shared scoped DbContext
+        // which is not thread-safe under concurrent access
+        foreach (var message in messages)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await ProcessSingleMessageAsync(message, cancellationToken);
+        }
 
         _logger.LogInformation("Completed processing outbox batch");
     }
@@ -122,7 +126,11 @@ public sealed class OutboxProcessor
         OutboxMessage message,
         CancellationToken cancellationToken)
     {
-        var eventType = Type.GetType(message.EventType);
+        var eventType = Type.GetType(message.EventType)
+            ?? AppDomain.CurrentDomain.GetAssemblies()
+                .Select(a => a.GetType(message.EventType))
+                .FirstOrDefault(t => t is not null);
+
         if (eventType is null)
         {
             throw new InvalidOperationException(
@@ -130,7 +138,7 @@ public sealed class OutboxProcessor
                 $"Ensure the assembly containing this type is loaded.");
         }
 
-        var domainEvent = JsonSerializer.Deserialize(message.EventData, eventType);
+        var domainEvent = JsonSerializer.Deserialize(message.EventData, eventType, DeserializerOptions);
         if (domainEvent is null)
         {
             throw new InvalidOperationException(
