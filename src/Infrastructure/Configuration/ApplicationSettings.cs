@@ -47,12 +47,25 @@ public sealed class ApplicationSettings
     }
 
     /// <summary>
-    /// Gets the full email verification URL with optional token
+    /// Gets the full email verification URL with optional user and token parameters
     /// </summary>
-    public string GetVerifyEmailUrl(string? token = null)
+    public string GetVerifyEmailUrl(Guid? userId = null, string? token = null)
     {
         var url = CombineUrl(FrontendUrl, VerifyEmailPath);
-        return string.IsNullOrEmpty(token) ? url : $"{url}?token={Uri.EscapeDataString(token)}";
+
+        var query = new List<string>();
+
+        if (userId.HasValue)
+        {
+            query.Add($"userId={Uri.EscapeDataString(userId.Value.ToString())}");
+        }
+
+        if (!string.IsNullOrEmpty(token))
+        {
+            query.Add($"token={Uri.EscapeDataString(token)}");
+        }
+
+        return query.Count == 0 ? url : $"{url}?{string.Join("&", query)}";
     }
 
     private static string CombineUrl(string baseUrl, string path)

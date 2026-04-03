@@ -26,7 +26,7 @@ internal sealed class AddMinutesCommandHandler : ICommandHandler<AddMinutesComma
             cancellationToken);
 
         if (meeting is null)
-            return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         var actionItems = request.ActionItems?
             .Select(a => (a.Description, a.AssignedToId, a.DueDate))

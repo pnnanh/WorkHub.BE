@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using BuildingBlocks.Results;
 
 namespace BuildingBlocks.Domain;
 
@@ -26,12 +27,12 @@ public sealed class CustomEventPublisher : IEventPublisher
         }
 
         var handleMethod = handlerType.GetMethod("Handle")
-            ?? throw new InvalidOperationException($"Handle method not found on {handlerType.FullName}");
+            ?? throw new InvalidOperationException(ErrorCodes.DomainEventHandlerMethodNotFound);
 
         foreach (var handler in handlers)
         {
             var task = handleMethod.Invoke(handler, new object[] { domainEvent, cancellationToken }) as Task
-                ?? throw new InvalidOperationException($"Handle method on {handlerType.FullName} did not return a Task");
+                ?? throw new InvalidOperationException(ErrorCodes.DomainEventHandlerInvalidReturnType);
 
             await task;
         }

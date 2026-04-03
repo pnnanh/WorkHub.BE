@@ -29,10 +29,10 @@ internal sealed class MarkAsReadCommandHandler : ICommandHandler<MarkAsReadComma
             cancellationToken);
 
         if (chatRoom is null)
-            return Result.Failure(Error.NotFound("ChatRoom.NotFound", "Chat room not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.ChatRoomNotFound, "Chat room not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var result = chatRoom.UpdateLastRead(currentUserId, request.LastReadMessageId);
         if (result.IsFailure)

@@ -10,7 +10,7 @@ using KeyNotFound = System.Collections.Generic.KeyNotFoundException;
 namespace WebApi.Middlewares;
 
 /// <summary>
-/// Global exception handler — single authoritative handler for all paths (MVC, GraphQL, Minimal API).
+/// Global exception handler â€” single authoritative handler for all paths (MVC, GraphQL, Minimal API).
 /// Covers all exception types previously split across GlobalExceptionFilter (now removed) and this handler.
 /// </summary>
 public sealed class GlobalExceptionHandler : IExceptionHandler
@@ -51,6 +51,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 Instance = httpContext.Request.Path,
                 Extensions =
                 {
+                    ["errorCode"] = DomainErrorCodes.ValidationFailed,
                     ["traceId"] = traceId,
                     ["timestamp"] = DateTime.UtcNow
                 }
@@ -71,17 +72,17 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         var (statusCode, error) = exception switch
         {
             KeyNotFound => (StatusCodes.Status404NotFound,
-                DomainError.NotFound(DomainErrorCodes.GENERAL_NOT_FOUND, exception.Message)),
+                DomainError.NotFound(DomainErrorCodes.GeneralNotFound, exception.Message)),
 
             InvalidOperationException => (StatusCodes.Status400BadRequest,
-                DomainError.Validation(DomainErrorCodes.GENERAL_BAD_REQUEST, exception.Message)),
+                DomainError.Validation(DomainErrorCodes.GeneralBadRequest, exception.Message)),
 
-            // 401 Unauthorized — not authenticated. (403 Forbidden handled separately via ForbidResult)
+            // 401 Unauthorized â€” not authenticated. (403 Forbidden handled separately via ForbidResult)
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized,
-                DomainError.Unauthorized(DomainErrorCodes.AUTH_UNAUTHORIZED, "Unauthorized access")),
+                DomainError.Unauthorized(DomainErrorCodes.AuthUnauthorized, "Unauthorized access")),
 
             _ => (StatusCodes.Status500InternalServerError,
-                DomainError.Internal(DomainErrorCodes.GENERAL_INTERNAL_ERROR, "An internal server error occurred"))
+                DomainError.Internal(DomainErrorCodes.GeneralInternalError, "An internal server error occurred"))
         };
 
         var problemDetails = new ProblemDetails

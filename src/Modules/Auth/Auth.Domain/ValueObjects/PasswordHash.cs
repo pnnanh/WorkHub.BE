@@ -20,23 +20,23 @@ public sealed record PasswordHash : ValueObject
     {
         if (string.IsNullOrWhiteSpace(rawPassword))
             return Result<PasswordHash>.Failure(
-                Error.Validation("Auth.Password.Empty", "Password is required"));
+                Error.Validation(ErrorCodes.AuthPasswordEmpty, "Password is required"));
 
         if (rawPassword.Length < 8)
             return Result<PasswordHash>.Failure(
-                Error.Validation("Auth.Password.Length", "Password must be at least 8 characters"));
+                Error.Validation(ErrorCodes.AuthPasswordLength, "Password must be at least 8 characters"));
 
         if (!rawPassword.Any(char.IsUpper))
             return Result<PasswordHash>.Failure(
-                Error.Validation("Auth.Password.Uppercase", "Password must contain at least one uppercase letter"));
+                Error.Validation(ErrorCodes.AuthPasswordUppercase, "Password must contain at least one uppercase letter"));
 
         if (!rawPassword.Any(char.IsLower))
             return Result<PasswordHash>.Failure(
-                Error.Validation("Auth.Password.Lowercase", "Password must contain at least one lowercase letter"));
+                Error.Validation(ErrorCodes.AuthPasswordLowercase, "Password must contain at least one lowercase letter"));
 
         if (!rawPassword.Any(char.IsDigit))
             return Result<PasswordHash>.Failure(
-                Error.Validation("Auth.Password.Digit", "Password must contain at least one digit"));
+                Error.Validation(ErrorCodes.AuthPasswordDigit, "Password must contain at least one digit"));
 
         var hash = Hash(rawPassword);
         return Result<PasswordHash>.Success(new PasswordHash(hash));

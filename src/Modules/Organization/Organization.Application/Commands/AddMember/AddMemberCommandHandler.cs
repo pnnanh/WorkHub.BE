@@ -33,14 +33,14 @@ internal sealed class AddMemberCommandHandler : ICommandHandler<AddMemberCommand
             cancellationToken);
 
         if (organization is null)
-            return Result.Failure(Error.NotFound("Organization.NotFound", "Organization not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.OrganizationNotFound, "Organization not found"));
 
         var userExists = await _organizationUserLookupService.ExistsAsync(request.UserId, cancellationToken);
         if (!userExists)
-            return Result.Failure(Error.NotFound("User.NotFound", "User not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var addResult = organization.AddMember(request.UserId, request.Role, currentUserId, DateTimeOffset.UtcNow.UtcDateTime);
         if (addResult.IsFailure)

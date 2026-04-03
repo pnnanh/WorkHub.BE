@@ -41,19 +41,19 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         // Validation
         if (type == ChatRoomType.Direct && memberIds.Count != 2)
             return Result<ChatRoom>.Failure(
-                Error.Validation("ChatRoom.DirectRoomMembers", "Direct chat must have exactly 2 members"));
+                Error.Validation(ErrorCodes.ChatRoomDirectRoomMembers, "Direct chat must have exactly 2 members"));
 
         if (type == ChatRoomType.Group && memberIds.Count < 2)
             return Result<ChatRoom>.Failure(
-                Error.Validation("ChatRoom.GroupMinMembers", "Group chat must have at least 2 members"));
+                Error.Validation(ErrorCodes.ChatRoomGroupMinMembers, "Group chat must have at least 2 members"));
 
         if (type == ChatRoomType.Group && string.IsNullOrWhiteSpace(name))
             return Result<ChatRoom>.Failure(
-                Error.Validation("ChatRoom.GroupNameRequired", "Group chat must have a name"));
+                Error.Validation(ErrorCodes.ChatRoomGroupNameRequired, "Group chat must have a name"));
 
         if (!string.IsNullOrWhiteSpace(name) && name.Length > 100)
             return Result<ChatRoom>.Failure(
-                Error.Validation("ChatRoom.NameTooLong", "Room name cannot exceed 100 characters"));
+                Error.Validation(ErrorCodes.ChatRoomNameTooLong, "Room name cannot exceed 100 characters"));
 
         var id = ChatRoomId.New();
         var chatRoom = new ChatRoom(id, name, type, creatorId, utcNow);
@@ -91,11 +91,11 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
     {
         if (Type == ChatRoomType.Direct)
             return Result.Failure(
-                Error.Validation("ChatRoom.CannotAddToDirectChat", "Cannot add members to direct chat"));
+                Error.Validation(ErrorCodes.ChatRoomCannotAddToDirectChat, "Cannot add members to direct chat"));
 
         if (_members.Any(m => m.UserId == userId))
             return Result.Failure(
-                Error.Validation("ChatRoom.MemberAlreadyExists", "User is already a member"));
+                Error.Validation(ErrorCodes.ChatRoomMemberAlreadyExists, "User is already a member"));
 
         _members.Add(new RoomMember(
             Guid.NewGuid(),
@@ -113,16 +113,16 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
     {
         if (Type == ChatRoomType.Direct)
             return Result.Failure(
-                Error.Validation("ChatRoom.CannotRemoveFromDirectChat", "Cannot remove members from direct chat"));
+                Error.Validation(ErrorCodes.ChatRoomCannotRemoveFromDirectChat, "Cannot remove members from direct chat"));
 
         if (userId == CreatorId)
             return Result.Failure(
-                Error.Validation("ChatRoom.CannotRemoveCreator", "Cannot remove the creator"));
+                Error.Validation(ErrorCodes.ChatRoomCannotRemoveCreator, "Cannot remove the creator"));
 
         var member = _members.FirstOrDefault(m => m.UserId == userId);
         if (member is null)
             return Result.Failure(
-                Error.NotFound("ChatRoom.MemberNotFound", "Member not found"));
+                Error.NotFound(ErrorCodes.ChatRoomMemberNotFound, "Member not found"));
 
         _members.Remove(member);
 
@@ -136,7 +136,7 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         var member = _members.FirstOrDefault(m => m.UserId == userId);
         if (member is null)
             return Result.Failure(
-                Error.NotFound("ChatRoom.MemberNotFound", "Member not found"));
+                Error.NotFound(ErrorCodes.ChatRoomMemberNotFound, "Member not found"));
 
         member.UpdateLastRead(messageId);
 
@@ -155,12 +155,12 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         // Cannot leave if creator
         if (userId == CreatorId)
             return Result.Failure(
-                Error.Validation("ChatRoom.CreatorCannotLeave", "Creator cannot leave the room. Transfer leadership first."));
+                Error.Validation(ErrorCodes.ChatRoomCreatorCannotLeave, "Creator cannot leave the room. Transfer leadership first."));
 
         var member = _members.FirstOrDefault(m => m.UserId == userId);
         if (member is null)
             return Result.Failure(
-                Error.NotFound("ChatRoom.MemberNotFound", "User is not a member of this room"));
+                Error.NotFound(ErrorCodes.ChatRoomMemberNotFound, "User is not a member of this room"));
 
         _members.Remove(member);
 
@@ -175,11 +175,11 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         var member = _members.FirstOrDefault(m => m.UserId == requestingUserId);
         if (member is null)
             return Result.Failure(
-                Error.Validation("ChatRoom.NotMember", "User is not a member"));
+                Error.Validation(ErrorCodes.ChatRoomNotMember, "User is not a member"));
 
         if (member.Role != RoomMemberRole.Creator && member.Role != RoomMemberRole.Admin)
             return Result.Failure(
-                Error.Validation("ChatRoom.InsufficientPermission", "Only creators and admins can add members"));
+                Error.Validation(ErrorCodes.ChatRoomInsufficientPermission, "Only creators and admins can add members"));
 
         return Result.Success();
     }
@@ -190,11 +190,11 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
             var member = _members.FirstOrDefault(m => m.UserId == requestingUserId);
             if (member is null)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.NotMember", "User is not a member"));
+                    Error.Validation(ErrorCodes.ChatRoomNotMember, "User is not a member"));
 
             if (member.Role != RoomMemberRole.Creator && member.Role != RoomMemberRole.Admin)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.InsufficientPermission", "Only creators and admins can remove members"));
+                    Error.Validation(ErrorCodes.ChatRoomInsufficientPermission, "Only creators and admins can remove members"));
 
             return Result.Success();
         }
@@ -203,20 +203,20 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         {
             if (Type == ChatRoomType.Direct)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.CannotTransferInDirectChat", "Cannot transfer creator in direct chat"));
+                    Error.Validation(ErrorCodes.ChatRoomCannotTransferInDirectChat, "Cannot transfer creator in direct chat"));
 
             if (currentUserId != CreatorId)
                 return Result.Failure(
-                    Error.Forbidden("ChatRoom.NotCreator", "Only the current creator can transfer ownership"));
+                    Error.Forbidden(ErrorCodes.ChatRoomNotCreator, "Only the current creator can transfer ownership"));
 
             if (currentUserId == newCreatorId)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.CannotTransferToSelf", "Cannot transfer to yourself"));
+                    Error.Validation(ErrorCodes.ChatRoomCannotTransferToSelf, "Cannot transfer to yourself"));
 
             var newCreatorMember = _members.FirstOrDefault(m => m.UserId == newCreatorId);
             if (newCreatorMember is null)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.NewCreatorNotMember", "New creator must be a member of the room"));
+                    Error.Validation(ErrorCodes.ChatRoomNewCreatorNotMember, "New creator must be a member of the room"));
 
             var currentCreatorMember = _members.FirstOrDefault(m => m.UserId == currentUserId);
             if (currentCreatorMember is not null)
@@ -236,24 +236,24 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         {
             if (Type == ChatRoomType.Direct)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.CannotChangeRoleInDirectChat", "Cannot change roles in direct chat"));
+                    Error.Validation(ErrorCodes.ChatRoomCannotChangeRoleInDirectChat, "Cannot change roles in direct chat"));
 
             if (requestingUserId != CreatorId)
                 return Result.Failure(
-                    Error.Forbidden("ChatRoom.OnlyCreatorCanChangeRole", "Only the creator can change member roles"));
+                    Error.Forbidden(ErrorCodes.ChatRoomOnlyCreatorCanChangeRole, "Only the creator can change member roles"));
 
             if (targetUserId == CreatorId)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.CannotChangeCreatorRole", "Cannot change the creator's role"));
+                    Error.Validation(ErrorCodes.ChatRoomCannotChangeCreatorRole, "Cannot change the creator's role"));
 
             if (newRole == RoomMemberRole.Creator)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.UseTransferForCreator", "Use transfer creator to change creator"));
+                    Error.Validation(ErrorCodes.ChatRoomUseTransferForCreator, "Use transfer creator to change creator"));
 
             var targetMember = _members.FirstOrDefault(m => m.UserId == targetUserId);
             if (targetMember is null)
                 return Result.Failure(
-                    Error.NotFound("ChatRoom.MemberNotFound", "Member not found"));
+                    Error.NotFound(ErrorCodes.ChatRoomMemberNotFound, "Member not found"));
 
             targetMember.UpdateRole(newRole);
 
@@ -266,20 +266,20 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         {
             if (Type == ChatRoomType.Direct)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.CannotUpdateDirectChat", "Cannot update direct chat details"));
+                    Error.Validation(ErrorCodes.ChatRoomCannotUpdateDirectChat, "Cannot update direct chat details"));
 
             var member = _members.FirstOrDefault(m => m.UserId == requestingUserId);
             if (member is null)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.NotMember", "User is not a member"));
+                    Error.Validation(ErrorCodes.ChatRoomNotMember, "User is not a member"));
 
             if (member.Role != RoomMemberRole.Creator && member.Role != RoomMemberRole.Admin)
                 return Result.Failure(
-                    Error.Forbidden("ChatRoom.InsufficientPermission", "Only creators and admins can update room details"));
+                    Error.Forbidden(ErrorCodes.ChatRoomInsufficientPermission, "Only creators and admins can update room details"));
 
             if (!string.IsNullOrWhiteSpace(newName) && newName.Length > 100)
                 return Result.Failure(
-                    Error.Validation("ChatRoom.NameTooLong", "Room name cannot exceed 100 characters"));
+                    Error.Validation(ErrorCodes.ChatRoomNameTooLong, "Room name cannot exceed 100 characters"));
 
             Name = newName;
 

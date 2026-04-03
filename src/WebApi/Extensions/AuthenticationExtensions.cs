@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using ErrorCodes = BuildingBlocks.Results.ErrorCodes;
 
 namespace WebApi.Extensions;
 
@@ -12,7 +13,7 @@ public static class AuthenticationExtensions
     {
         var jwtSettings = configuration.GetSection("Jwt");
         var secretKey = jwtSettings["SecretKey"]
-            ?? throw new InvalidOperationException("JWT SecretKey is not configured");
+            ?? throw new InvalidOperationException(ErrorCodes.ConfigurationJwtSecretKeyMissing);
 
         services
             .AddAuthentication(options =>

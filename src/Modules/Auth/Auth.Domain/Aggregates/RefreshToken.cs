@@ -36,7 +36,7 @@ public class RefreshToken : AggregateRoot<RefreshTokenId>
     {
         if (userId == Guid.Empty)
             return Result<RefreshToken>.Failure(
-                Error.Validation("RefreshToken.InvalidUser", "User ID is required"));
+                Error.Validation(ErrorCodes.RefreshTokenInvalidUser, "User ID is required"));
 
         var token = GenerateSecureToken();
         var expiresAt = utcNow.AddDays(validityDays);
@@ -55,7 +55,7 @@ public class RefreshToken : AggregateRoot<RefreshTokenId>
     {
         if (IsRevoked)
             return Result.Failure(
-                Error.Validation("RefreshToken.AlreadyRevoked", "Token is already revoked"));
+                Error.Validation(ErrorCodes.RefreshTokenAlreadyRevoked, "Token is already revoked"));
 
         IsRevoked = true;
         RevokedAt = utcNow;

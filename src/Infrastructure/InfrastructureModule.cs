@@ -2,8 +2,10 @@ using BuildingBlocks.Idempotency;
 using BuildingBlocks.Messaging;
 using BuildingBlocks.Outbox;
 using BuildingBlocks.Cqrs;
+using BuildingBlocks.Results;
 using BuildingBlocks.Domain;
 using Infrastructure.Caching;
+using Infrastructure.Configuration;
 using Infrastructure.Email;
 using Infrastructure.Messaging;
 using Infrastructure.Observability;
@@ -81,8 +83,15 @@ public static class InfrastructureModule
 
         services.AddSingleton<ICacheInvalidationService, CacheInvalidationService>();
 
+        // Register application-wide settings
+        services.Configure<ApplicationSettings>(configuration.GetSection(ApplicationSettings.SectionName));
+
+        // Register Infrastructure domain event handlers (email senders, etc.)
+        services.RegisterCustomMediatorAbstractionsFromAssemblies(typeof(InfrastructureModule).Assembly);
+
         // Register email services
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
         services.AddSingleton<IEmailTemplateService, EmailTemplateService>();
         
         // Register email service based on provider configuration
@@ -140,6 +149,7 @@ public static class InfrastructureModule
         }
 
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
         services.AddSingleton<IEmailTemplateService, EmailTemplateService>();
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
@@ -299,13 +309,11 @@ public static class InfrastructureModule
                     logger.LogError(ex, "Failed to connect to RabbitMQ after 3 attempts. " +
                         "RabbitMQ messaging will not be available. " +
                         "Please ensure RabbitMQ is running or disable RabbitMQ in configuration.");
-                    throw new InvalidOperationException(
-                        $"Unable to connect to RabbitMQ at {factory.HostName}:{factory.Port}. " +
-                        "Please ensure RabbitMQ is running or set 'RabbitMQ:Enabled' to false in configuration.", ex);
+                    throw new InvalidOperationException(ErrorCodes.MessagingRabbitMqConnectionFailed, ex);
                 }
             }
             
-            throw new InvalidOperationException("Failed to establish RabbitMQ connection.");
+            throw new InvalidOperationException(ErrorCodes.MessagingRabbitMqConnectionFailed);
         });
 
         // Register message bus

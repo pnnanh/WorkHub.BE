@@ -33,13 +33,13 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         if (user is null)
         {
             return Result<AuthUserInfo>.Failure(
-                Error.NotFound("Auth.InvalidCredentials", "Invalid email or password"));
+                Error.Unauthorized(ErrorCodes.AuthInvalidCredentials, "Invalid email or password"));
         }
 
         if (!user.VerifyPassword(password))
         {
             return Result<AuthUserInfo>.Failure(
-                Error.NotFound("Auth.InvalidCredentials", "Invalid email or password"));
+                Error.Unauthorized(ErrorCodes.AuthInvalidCredentials, "Invalid email or password"));
         }
 
         return Result<AuthUserInfo>.Success(ToUserInfo(user));
@@ -64,7 +64,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         if (emailExists)
         {
             return Result<Guid>.Failure(
-                Error.Conflict("Auth.EmailExists", "Email is already registered"));
+                Error.Conflict(ErrorCodes.AuthEmailExists, "Email is already registered"));
         }
 
         var emailResult = Email.Create(email);
@@ -91,7 +91,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         if (user is null)
         {
             return Result.Failure(
-                Error.NotFound("Auth.UserNotFound", "User not found"));
+                Error.NotFound(ErrorCodes.AuthUserNotFound, "User not found"));
         }
 
         var changeResult = user.ChangePassword(oldPassword, newPassword, _dateTimeProvider.UtcNow);
@@ -131,7 +131,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         if (user is null)
         {
             return Result.Failure(
-                Error.NotFound("Auth.InvalidToken", "Invalid or expired reset token"));
+                Error.NotFound(ErrorCodes.AuthInvalidToken, "Invalid or expired reset token"));
         }
 
         var resetResult = user.ResetPassword(resetToken, newPassword, _dateTimeProvider.UtcNow);
@@ -153,7 +153,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         if (user is null)
         {
             return Result.Failure(
-                Error.NotFound("Auth.UserNotFound", "User not found"));
+                Error.NotFound(ErrorCodes.AuthUserNotFound, "User not found"));
         }
 
         var verifyResult = user.VerifyEmail(verificationToken, _dateTimeProvider.UtcNow);

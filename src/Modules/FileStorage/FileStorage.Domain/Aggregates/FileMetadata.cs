@@ -62,31 +62,31 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
     {
         if (string.IsNullOrWhiteSpace(fileName))
             return Result<FileMetadata>.Failure(
-                Error.Validation("FileMetadata.FileNameRequired", "File name is required"));
+                Error.Validation(ErrorCodes.FileMetadataFileNameRequired, "File name is required"));
 
         if (string.IsNullOrWhiteSpace(originalFileName))
             return Result<FileMetadata>.Failure(
-                Error.Validation("FileMetadata.OriginalFileNameRequired", "Original file name is required"));
+                Error.Validation(ErrorCodes.FileMetadataOriginalFileNameRequired, "Original file name is required"));
 
         if (string.IsNullOrWhiteSpace(contentType))
             return Result<FileMetadata>.Failure(
-                Error.Validation("FileMetadata.ContentTypeRequired", "Content type is required"));
+                Error.Validation(ErrorCodes.FileMetadataContentTypeRequired, "Content type is required"));
 
         if (size <= 0)
             return Result<FileMetadata>.Failure(
-                Error.Validation("FileMetadata.InvalidSize", "File size must be greater than 0"));
+                Error.Validation(ErrorCodes.FileMetadataInvalidSize, "File size must be greater than 0"));
 
         if (size > MaxFileSizeBytes)
             return Result<FileMetadata>.Failure(
-                Error.Validation("FileMetadata.FileTooLarge", "File size cannot exceed 50MB"));
+                Error.Validation(ErrorCodes.FileMetadataFileTooLarge, "File size cannot exceed 50MB"));
 
         if (string.IsNullOrWhiteSpace(storagePath))
             return Result<FileMetadata>.Failure(
-                Error.Validation("FileMetadata.StoragePathRequired", "Storage path is required"));
+                Error.Validation(ErrorCodes.FileMetadataStoragePathRequired, "Storage path is required"));
 
         if (uploadedBy == Guid.Empty)
             return Result<FileMetadata>.Failure(
-                Error.Validation("FileMetadata.InvalidUploadedBy", "UploadedBy is required"));
+                Error.Validation(ErrorCodes.FileMetadataInvalidUploadedBy, "UploadedBy is required"));
 
         var id = FileMetadataId.New();
         var fileMetadata = new FileMetadata(
@@ -138,11 +138,11 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
             {
                 if (string.IsNullOrWhiteSpace(newFileName))
                     return Result.Failure(
-                        Error.Validation("FileMetadata.FileNameRequired", "File name is required"));
+                        Error.Validation(ErrorCodes.FileMetadataFileNameRequired, "File name is required"));
 
                 if (newFileName.Length > 255)
                     return Result.Failure(
-                        Error.Validation("FileMetadata.FileNameTooLong", "File name cannot exceed 255 characters"));
+                        Error.Validation(ErrorCodes.FileMetadataFileNameTooLong, "File name cannot exceed 255 characters"));
 
                 OriginalFileName = newFileName;
 

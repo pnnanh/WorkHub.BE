@@ -29,10 +29,10 @@ internal sealed class RemoveReactionCommandHandler : ICommandHandler<RemoveReact
             cancellationToken);
 
         if (message is null)
-            return Result.Failure(Error.NotFound("Message.NotFound", "Message not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MessageNotFound, "Message not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var removeResult = message.RemoveReaction(currentUserId);
         if (removeResult.IsFailure)

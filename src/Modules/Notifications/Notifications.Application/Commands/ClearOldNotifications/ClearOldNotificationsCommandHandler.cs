@@ -24,7 +24,7 @@ internal sealed class ClearOldNotificationsCommandHandler : ICommandHandler<Clea
     public async Task<Result<int>> Handle(ClearOldNotificationsCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result<int>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result<int>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Clear read notifications older than 30 days
         var cutoffDate = DateTime.UtcNow.AddDays(-30);

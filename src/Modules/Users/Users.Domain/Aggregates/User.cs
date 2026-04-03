@@ -38,14 +38,14 @@ public class User : AggregateRoot<UserId>
         VerificationTokenExpiresAt = utcNow.AddHours(24);
         CreatedAt = utcNow;
 
-        RaiseDomainEvent(new UserRegisteredDomainEvent(Id.Value, Email.Value, FirstName, LastName));
+        RaiseDomainEvent(new UserRegisteredDomainEvent(Id.Value, Email.Value, FirstName, LastName, verificationToken));
         RaiseDomainEvent(new UserRegisteredIntegrationEvent(Id.Value, Email.Value, FirstName, LastName));
     }
 
     public static Result<User> Create(Email email, string firstName, string lastName, string rawPassword, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
-            return Result<User>.Failure(Error.Validation("User.InvalidName", "First and last name are required"));
+            return Result<User>.Failure(Error.Validation(ErrorCodes.UserInvalidName, "First and last name are required"));
 
         var hashResult = SetPasswordInternal(rawPassword);
         if (hashResult.IsFailure)
@@ -59,16 +59,16 @@ public class User : AggregateRoot<UserId>
     public Result VerifyEmail(string token, DateTime utcNow)
     {
         if (Status == UserStatus.Active)
-            return Result.Failure(Error.Validation("User.AlreadyVerified", "Email is already verified"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserAlreadyVerified, "Email is already verified"));
 
         if (string.IsNullOrWhiteSpace(VerificationToken))
-            return Result.Failure(Error.Validation("User.NoVerificationToken", "No verification token found"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserNoVerificationToken, "No verification token found"));
 
         if (utcNow > VerificationTokenExpiresAt)
-            return Result.Failure(Error.Validation("User.TokenExpired", "Verification token has expired"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserTokenExpired, "Verification token has expired"));
 
         if (!VerificationToken.Equals(token, StringComparison.Ordinal))
-            return Result.Failure(Error.Validation("User.InvalidToken", "Invalid verification token"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserInvalidToken, "Invalid verification token"));
 
         Status = UserStatus.Active;
         VerificationToken = null;
@@ -83,13 +83,13 @@ public class User : AggregateRoot<UserId>
     public Result UpdateProfile(string firstName, string lastName, PhoneNumber? phone, string? avatar, string? bio, DateTime utcNow)
     {
         if (Status != UserStatus.Active)
-            return Result.Failure(Error.Validation("User.NotActive", "Only active users can update profile"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserNotActive, "Only active users can update profile"));
 
         if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
-            return Result.Failure(Error.Validation("User.InvalidName", "First and last name are required"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserInvalidName, "First and last name are required"));
 
         if (!string.IsNullOrWhiteSpace(bio) && bio.Length > 500)
-            return Result.Failure(Error.Validation("User.BioTooLong", "Bio cannot exceed 500 characters"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserBioTooLong, "Bio cannot exceed 500 characters"));
 
         FirstName = firstName.Trim();
         LastName = lastName.Trim();
@@ -107,10 +107,10 @@ public class User : AggregateRoot<UserId>
     public Result ChangePassword(string oldPassword, string newPassword, DateTime utcNow)
     {
         if (!VerifyPassword(oldPassword))
-            return Result.Failure(Error.Validation("User.InvalidPassword", "Current password is incorrect"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserInvalidPassword, "Current password is incorrect"));
 
         if (oldPassword == newPassword)
-            return Result.Failure(Error.Validation("User.SamePassword", "New password must be different from current password"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserSamePassword, "New password must be different from current password"));
 
         var hashResult = SetPasswordInternal(newPassword);
         if (hashResult.IsFailure)
@@ -125,7 +125,7 @@ public class User : AggregateRoot<UserId>
     public Result<string> GeneratePasswordResetToken(DateTime utcNow)
     {
         if (Status != UserStatus.Active)
-            return Result<string>.Failure(Error.Validation("User.NotActive", "Only active users can reset password"));
+            return Result<string>.Failure(Error.Validation(ErrorCodes.UserNotActive, "Only active users can reset password"));
 
         var token = GenerateSecureToken();
         ResetToken = token;
@@ -144,13 +144,13 @@ public class User : AggregateRoot<UserId>
     public Result ResetPassword(string token, string newPassword, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(ResetToken))
-            return Result.Failure(Error.Validation("User.NoResetToken", "No reset token found"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserNoResetToken, "No reset token found"));
 
         if (utcNow > ResetTokenExpiresAt)
-            return Result.Failure(Error.Validation("User.TokenExpired", "Reset token has expired"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserTokenExpired, "Reset token has expired"));
 
         if (!ResetToken.Equals(token, StringComparison.Ordinal))
-            return Result.Failure(Error.Validation("User.InvalidToken", "Invalid reset token"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserInvalidToken, "Invalid reset token"));
 
         var hashResult = SetPasswordInternal(newPassword);
         if (hashResult.IsFailure)
@@ -169,10 +169,10 @@ public class User : AggregateRoot<UserId>
     public Result Deactivate(string reason, DateTime utcNow)
     {
         if (Status == UserStatus.Inactive)
-            return Result.Failure(Error.Validation("User.AlreadyInactive", "User is already inactive"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserAlreadyInactive, "User is already inactive"));
 
         if (string.IsNullOrWhiteSpace(reason))
-            return Result.Failure(Error.Validation("User.ReasonRequired", "Deactivation reason is required"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserReasonRequired, "Deactivation reason is required"));
 
         Status = UserStatus.Inactive;
         UpdatedAt = utcNow;
@@ -185,7 +185,7 @@ public class User : AggregateRoot<UserId>
     public Result Activate(DateTime utcNow)
     {
         if (Status == UserStatus.Active)
-            return Result.Failure(Error.Validation("User.AlreadyActive", "User is already active"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserAlreadyActive, "User is already active"));
 
         Status = UserStatus.Active;
         UpdatedAt = utcNow;
@@ -198,7 +198,7 @@ public class User : AggregateRoot<UserId>
     public Result Suspend(string? reason, DateTime utcNow)
     {
         if (Status == UserStatus.Suspended)
-            return Result.Failure(Error.Validation("User.AlreadySuspended", "User is already suspended"));
+            return Result.Failure(Error.Validation(ErrorCodes.UserAlreadySuspended, "User is already suspended"));
 
         Status = UserStatus.Suspended;
         UpdatedAt = utcNow;
@@ -216,15 +216,15 @@ public class User : AggregateRoot<UserId>
     private static Result<string> SetPasswordInternal(string password)
     {
         if (string.IsNullOrWhiteSpace(password))
-            return Result<string>.Failure(Error.Validation("User.Password.Empty", "Password is required"));
+            return Result<string>.Failure(Error.Validation(ErrorCodes.UserPasswordEmpty, "Password is required"));
         if (password.Length < 8)
-            return Result<string>.Failure(Error.Validation("User.Password.Length", "Password must be at least 8 characters"));
+            return Result<string>.Failure(Error.Validation(ErrorCodes.UserPasswordLength, "Password must be at least 8 characters"));
         if (!password.Any(char.IsUpper))
-            return Result<string>.Failure(Error.Validation("User.Password.Upper", "Password must contain uppercase"));
+            return Result<string>.Failure(Error.Validation(ErrorCodes.UserPasswordUpper, "Password must contain uppercase"));
         if (!password.Any(char.IsLower))
-            return Result<string>.Failure(Error.Validation("User.Password.Lower", "Password must contain lowercase"));
+            return Result<string>.Failure(Error.Validation(ErrorCodes.UserPasswordLower, "Password must contain lowercase"));
         if (!password.Any(char.IsDigit))
-            return Result<string>.Failure(Error.Validation("User.Password.Digit", "Password must contain digit"));
+            return Result<string>.Failure(Error.Validation(ErrorCodes.UserPasswordDigit, "Password must contain digit"));
 
         var hash = PasswordHashing.Hash(password);
         return Result<string>.Success(hash);

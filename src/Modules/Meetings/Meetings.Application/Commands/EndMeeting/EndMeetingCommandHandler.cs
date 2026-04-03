@@ -33,14 +33,14 @@ internal sealed class EndMeetingCommandHandler : ICommandHandler<EndMeetingComma
             cancellationToken);
 
         if (meeting is null)
-            return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         if (meeting.OrganizerId != currentUserId)
             return Result.Failure(
-                Error.Forbidden("Meeting.NotOrganizer", "Only the organizer can end the meeting"));
+                Error.Forbidden(ErrorCodes.MeetingNotOrganizer, "Only the organizer can end the meeting"));
 
         var endResult = meeting.End(_dateTimeProvider.UtcNow);
         if (endResult.IsFailure)

@@ -25,7 +25,7 @@ internal sealed class GetRecentFilesQueryHandler
         CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<RecentFilesResult>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<RecentFilesResult>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var (fileDtos, totalCount) = await _readStore.GetRecentByUserAsync(
             currentUserId,

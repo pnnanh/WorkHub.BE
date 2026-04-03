@@ -56,10 +56,7 @@ public static class ResultExtensions
 
         if (error.Metadata is not null)
         {
-            foreach (var (key, value) in error.Metadata)
-            {
-                problemDetails.Extensions[key] = value;
-            }
+            problemDetails.Extensions["metadata"] = error.Metadata;
         }
 
         return new ObjectResult(problemDetails) { StatusCode = statusCode };

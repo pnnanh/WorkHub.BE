@@ -11,7 +11,7 @@ public class Result<T> : Result
     public T Value =>
         IsSuccess
             ? _value!
-            : throw new InvalidOperationException("Cannot access value of a failure result");
+            : throw new ResultInvariantViolationException(ErrorCodes.ResultValueAccessOnFailure);
 
     protected internal Result(T? value, bool isSuccess, Error error)
         : base(isSuccess, error)

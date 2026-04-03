@@ -31,7 +31,10 @@ internal sealed class ForgotPasswordCommandHandler : ICommandHandler<ForgotPassw
         if (!outcome.TokenGenerated)
         {
             _logger.LogWarning("Failed to generate reset token for user {UserId}", outcome.UserId);
-            return Result.Success();
+            return Result.Failure(
+                Error.Internal(
+                    ErrorCodes.AuthPasswordResetTokenGenerationFailed,
+                    "Unable to process password reset request"));
         }
 
         _logger.LogInformation("Password reset token generated for {Email}", request.Email);

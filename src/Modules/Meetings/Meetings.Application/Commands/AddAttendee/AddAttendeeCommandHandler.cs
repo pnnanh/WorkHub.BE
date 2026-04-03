@@ -26,7 +26,7 @@ internal sealed class AddAttendeeCommandHandler : ICommandHandler<AddAttendeeCom
             cancellationToken);
 
         if (meeting is null)
-            return Result.Failure(Error.NotFound("Meeting.NotFound", "Meeting not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.MeetingNotFound, "Meeting not found"));
 
         var addResult = meeting.AddAttendee(request.UserId, request.IsRequired);
         if (addResult.IsFailure)

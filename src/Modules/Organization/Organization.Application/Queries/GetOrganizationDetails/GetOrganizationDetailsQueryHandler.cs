@@ -26,7 +26,7 @@ internal sealed class GetOrganizationDetailsQueryHandler
         if (organization is null)
         {
             return Result<OrganizationDetailsDto>.Failure(
-                Error.NotFound("Organization.NotFound", "Organization not found"));
+                Error.NotFound(ErrorCodes.OrganizationNotFound, "Organization not found"));
         }
 
         var dto = new OrganizationDetailsDto(

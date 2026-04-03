@@ -1,4 +1,5 @@
 using BuildingBlocks.Messaging;
+using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
 using Infrastructure.Messaging.Events;
 using Microsoft.Extensions.Logging;
@@ -53,7 +54,7 @@ public sealed class SendNotificationConsumer : IMessageConsumer<SendNotification
                 "Failed to process notification {EventId} for user {UserId}",
                 message.EventId, message.UserId);
             throw new InvalidOperationException(
-                $"Failed to process notification '{message.EventId}' for user '{message.UserId}'.",
+                ErrorCodes.GeneralInternalError,
                 ex);
         }
     }
@@ -117,7 +118,7 @@ public sealed class SendBatchNotificationConsumer : IMessageConsumer<SendBatchNo
         if (failureCount > 0 && successCount == 0)
         {
             throw new InvalidOperationException(
-                $"All notifications in batch {message.EventId} failed");
+                ErrorCodes.GeneralServiceUnavailable);
         }
     }
 }

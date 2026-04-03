@@ -1,9 +1,7 @@
 # ============================================
 # WorkHub Backend - Docker Compose
-# Development Environment
+# Production Environment with All Services
 # ============================================
-
-version: '3.8'
 
 services:
   # ============================================
@@ -16,18 +14,23 @@ services:
       - ACCEPT_EULA=Y
       - SA_PASSWORD=WorkHub@2025!
       - MSSQL_PID=Developer
+      - MSSQL_MEMORY_LIMIT_MB=1024
     ports:
       - "1433:1433"
     volumes:
       - sqlserver-data:/var/opt/mssql
     networks:
       - workhub-network
+    deploy:
+      resources:
+        limits:
+          memory: 1.5G
     healthcheck:
-      test: /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P WorkHub@2025! -Q "SELECT 1" || exit 1
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$${SA_PASSWORD}\" -Q \"SELECT 1\" || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
-      start_period: 10s
+      start_period: 45s
 
   # ============================================
   # Redis Cache
@@ -35,13 +38,17 @@ services:
   redis:
     image: redis:7-alpine
     container_name: workhub-redis
-    command: redis-server --appendonly yes --requirepass WorkHub@2025!
+    command: redis-server --appendonly yes --requirepass WorkHub@2025! --maxmemory 256mb --maxmemory-policy allkeys-lru
     ports:
       - "6379:6379"
     volumes:
       - redis-data:/data
     networks:
       - workhub-network
+    deploy:
+      resources:
+        limits:
+          memory: 300M
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "WorkHub@2025!", "ping"]
       interval: 10s
@@ -52,7 +59,7 @@ services:
   # RabbitMQ Message Broker
   # ============================================
   rabbitmq:
-    image: rabbitmq:3-management-alpine
+    image: rabbitmq:3-alpine
     container_name: workhub-rabbitmq
     environment:
       - RABBITMQ_DEFAULT_USER=workhub
@@ -60,67 +67,116 @@ services:
       - RABBITMQ_DEFAULT_VHOST=/
     ports:
       - "5672:5672"   # AMQP port
-      - "15672:15672" # Management UI
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     networks:
       - workhub-network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
     healthcheck:
       test: rabbitmq-diagnostics -q ping
       interval: 10s
       timeout: 3s
       retries: 5
 
+  # NOTE: Elasticsearch, Redis Commander, and Adminer disabled to save RAM
+  # Uncomment below if RAM allows (requires at least 4GB for Docker)
+
   # ============================================
-  # Elasticsearch (Optional - for search)
+  # WorkHub WebApi (ASP.NET Core)
   # ============================================
-  elasticsearch:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
-    container_name: workhub-elasticsearch
-    environment:
-      - discovery.type=single-node
-      - xpack.security.enabled=false
-      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+  webapi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime-webapi
+    container_name: workhub-webapi
     ports:
-      - "9200:9200"
-      - "9300:9300"
-    volumes:
-      - elasticsearch-data:/usr/share/elasticsearch/data
+      - "5000:5000"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - DisableHttpsRedirection=true
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=WorkHub;User Id=sa;Password=WorkHub@2025!;TrustServerCertificate=True;MultipleActiveResultSets=true
+      - ASPNETCORE_URLS=http://+:5000
+      - DOTNET_GCHeapHardLimit=268435456
+      - Email__Provider=Smtp
+      - Email__SmtpHost=smtp.gmail.com
+      - Email__SmtpPort=587
+      - Email__SmtpEnableSsl=true
+      - Email__SmtpUsername=workhub.demo.2026@gmail.com
+      - Email__SmtpPassword=qcrpquqhqbgxkfjv
+      - Email__FromEmail=workhub.demo.2026@gmail.com
+      - Email__FromName=WorkHub
+    env_file:
+      - .env.development
     networks:
       - workhub-network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     healthcheck:
-      test: curl -s http://localhost:9200 >/dev/null || exit 1
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
       interval: 30s
       timeout: 10s
-      retries: 5
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
 
   # ============================================
-  # Redis Commander (Redis UI)
+  # WorkHub Outbox Worker (Background Service)
   # ============================================
-  redis-commander:
-    image: rediscommander/redis-commander:latest
-    container_name: workhub-redis-ui
+  outbox-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime-outbox-worker
+    container_name: workhub-outbox-worker
     environment:
-      - REDIS_HOSTS=local:redis:6379:0:WorkHub@2025!
-    ports:
-      - "8081:8081"
+      - ASPNETCORE_ENVIRONMENT=Development
+      - DOTNET_GCHeapHardLimit=268435456
+      - Email__Provider=Smtp
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=WorkHub;User Id=sa;Password=WorkHub@2025!;TrustServerCertificate=True;MultipleActiveResultSets=true
+      - Email__SmtpHost=smtp.gmail.com
+      - Email__SmtpPort=587
+      - Email__SmtpEnableSsl=true
+      - Email__SmtpUsername=workhub.demo.2026@gmail.com
+      - Email__SmtpPassword=qcrpquqhqbgxkfjv
+      - Email__FromEmail=workhub.demo.2026@gmail.com
+      - Email__FromName=WorkHub
+      - RabbitMQ__Enabled=true
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__Port=5672
+      - RabbitMQ__UserName=workhub
+      - RabbitMQ__Password=WorkHub@2025!
+      - RabbitMQ__VirtualHost=/
+      - Application__FrontendUrl=http://localhost:3000
+      - Application__VerifyEmailPath=/verify-email
+    env_file:
+      - .env.development
     networks:
       - workhub-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     depends_on:
-      - redis
-
-  # ============================================
-  # SQL Server Management Tool (Optional)
-  # ============================================
-  adminer:
-    image: adminer:latest
-    container_name: workhub-adminer
-    ports:
-      - "8080:8080"
-    networks:
-      - workhub-network
-    depends_on:
-      - sqlserver
+      sqlserver:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
 
 # ============================================
 # Networks
@@ -139,5 +195,6 @@ volumes:
     driver: local
   rabbitmq-data:
     driver: local
-  elasticsearch-data:
-    driver: local
+  # Tạm tắt Elasticsearch để tiết kiệm RAM, nếu cần thì mở lại
+  # elasticsearch-data:
+  #   driver: local

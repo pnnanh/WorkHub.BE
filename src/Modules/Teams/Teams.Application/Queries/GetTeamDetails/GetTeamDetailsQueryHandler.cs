@@ -26,7 +26,7 @@ internal sealed class GetTeamDetailsQueryHandler
         if (team is null)
         {
             return Result<TeamDetailsDto>.Failure(
-                Error.NotFound("Team.NotFound", "Team not found"));
+                Error.NotFound(ErrorCodes.TeamNotFound, "Team not found"));
         }
 
         var dto = new TeamDetailsDto(

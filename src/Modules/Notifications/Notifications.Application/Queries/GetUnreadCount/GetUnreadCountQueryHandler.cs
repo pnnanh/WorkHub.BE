@@ -21,7 +21,7 @@ internal sealed class GetUnreadCountQueryHandler : IQueryHandler<GetUnreadCountQ
     public async Task<Result<int>> Handle(GetUnreadCountQuery request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<int>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<int>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var count = await _readStore.GetUnreadCountAsync(currentUserId, cancellationToken);
 

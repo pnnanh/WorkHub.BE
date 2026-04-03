@@ -30,7 +30,7 @@ internal sealed class SetReminderCommandHandler : ICommandHandler<SetReminderCom
             cancellationToken);
 
         if (task is null)
-            return Result.Failure(Error.NotFound("Task.NotFound", "Task not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         var result = task.SetReminder(request.ReminderAt, request.RequestingUserId, _dateTimeProvider.UtcNow);
         if (result.IsFailure)

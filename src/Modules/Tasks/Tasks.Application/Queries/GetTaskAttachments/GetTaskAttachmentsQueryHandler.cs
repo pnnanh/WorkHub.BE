@@ -25,7 +25,7 @@ internal sealed class GetTaskAttachmentsQueryHandler
 
         if (task is null)
             return Result<List<TaskAttachmentDto>>.Failure(
-                Error.NotFound("Task.NotFound", "Task not found"));
+                Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         // In a real implementation, this would query the FileStorage module
         // to get files related to this task

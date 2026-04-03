@@ -7,18 +7,10 @@ internal sealed class GetNotificationSettingsQueryHandler : IQueryHandler<GetNot
 {
     public Task<Result<NotificationSettingsDto>> Handle(GetNotificationSettingsQuery request, CancellationToken cancellationToken)
     {
-        // Placeholder: Would fetch notification settings from database
-        // For now, return default settings
-        var dto = new NotificationSettingsDto(
-            request.UserId,
-            true,  // EmailNotifications
-            true,  // PushNotifications
-            true,  // TaskAssignments
-            true,  // MeetingInvites
-            true,  // Comments
-            true   // Mentions
-        );
-
-        return Task.FromResult(Result<NotificationSettingsDto>.Success(dto));
+        return Task.FromResult(
+            Result<NotificationSettingsDto>.Failure(
+                Error.Validation(
+                    ErrorCodes.FeatureNotImplemented,
+                    "Notification setting retrieval is not implemented yet")));
     }
 }

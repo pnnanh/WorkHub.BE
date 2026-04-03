@@ -23,10 +23,10 @@ public sealed class CustomRequestSender : IRequestSender
         var handler = _serviceProvider.GetRequiredService(handlerType);
 
         var handleMethod = handlerType.GetMethod("Handle")
-            ?? throw new InvalidOperationException($"Handle method not found on {handlerType.FullName}");
+            ?? throw new InvalidOperationException(ErrorCodes.CqrsHandlerMethodNotFound);
 
         var task = handleMethod.Invoke(handler, new object[] { command, cancellationToken }) as Task
-            ?? throw new InvalidOperationException($"Handle method on {handlerType.FullName} did not return a Task");
+            ?? throw new InvalidOperationException(ErrorCodes.CqrsHandlerInvalidReturnType);
 
         await task;
     }
@@ -44,10 +44,10 @@ public sealed class CustomRequestSender : IRequestSender
         var handler = _serviceProvider.GetRequiredService(handlerType);
 
         var handleMethod = handlerType.GetMethod("Handle")
-            ?? throw new InvalidOperationException($"Handle method not found on {handlerType.FullName}");
+            ?? throw new InvalidOperationException(ErrorCodes.CqrsHandlerMethodNotFound);
 
         var task = handleMethod.Invoke(handler, new object[] { command, cancellationToken }) as Task<TResponse>
-            ?? throw new InvalidOperationException($"Handle method on {handlerType.FullName} did not return Task<{typeof(TResponse).Name}>");
+            ?? throw new InvalidOperationException(ErrorCodes.CqrsHandlerInvalidReturnType);
 
         return await task;
     }
@@ -65,10 +65,10 @@ public sealed class CustomRequestSender : IRequestSender
         var handler = _serviceProvider.GetRequiredService(handlerType);
 
         var handleMethod = handlerType.GetMethod("Handle")
-            ?? throw new InvalidOperationException($"Handle method not found on {handlerType.FullName}");
+            ?? throw new InvalidOperationException(ErrorCodes.CqrsHandlerMethodNotFound);
 
         var task = handleMethod.Invoke(handler, new object[] { query, cancellationToken }) as Task<TResponse>
-            ?? throw new InvalidOperationException($"Handle method on {handlerType.FullName} did not return Task<{typeof(TResponse).Name}>");
+            ?? throw new InvalidOperationException(ErrorCodes.CqrsHandlerInvalidReturnType);
 
         return await task;
     }
@@ -107,7 +107,7 @@ public sealed class CustomRequestSender : IRequestSender
         }
 
         var errorMessage = string.Join("; ", failures.Select(f => f.ErrorMessage));
-        var error = Error.Validation("Validation.Failed", errorMessage);
+        var error = Error.Validation(ErrorCodes.ValidationFailed, errorMessage);
 
         if (typeof(TResponse) == typeof(Result))
         {
@@ -118,7 +118,7 @@ public sealed class CustomRequestSender : IRequestSender
         if (failureFactory is null)
         {
             throw new InvalidOperationException(
-                $"Type {typeof(TResponse).FullName} must expose static Failure(Error) to support validation parity.");
+                ErrorCodes.CqrsValidationFailureFactoryMissing);
         }
 
         var failure = failureFactory.Invoke(null, new object[] { error });

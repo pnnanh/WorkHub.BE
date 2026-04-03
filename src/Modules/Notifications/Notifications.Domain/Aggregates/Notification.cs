@@ -58,23 +58,23 @@ public sealed class Notification : AggregateRoot<NotificationId>
     {
         if (userId == Guid.Empty)
             return Result<Notification>.Failure(
-                Error.Validation("Notification.InvalidUserId", "User ID is required"));
+                Error.Validation(ErrorCodes.NotificationInvalidUserId, "User ID is required"));
 
         if (string.IsNullOrWhiteSpace(title))
             return Result<Notification>.Failure(
-                Error.Validation("Notification.TitleRequired", "Notification title is required"));
+                Error.Validation(ErrorCodes.NotificationTitleRequired, "Notification title is required"));
 
         if (title.Length > 200)
             return Result<Notification>.Failure(
-                Error.Validation("Notification.TitleTooLong", "Title cannot exceed 200 characters"));
+                Error.Validation(ErrorCodes.NotificationTitleTooLong, "Title cannot exceed 200 characters"));
 
         if (string.IsNullOrWhiteSpace(message))
             return Result<Notification>.Failure(
-                Error.Validation("Notification.MessageRequired", "Notification message is required"));
+                Error.Validation(ErrorCodes.NotificationMessageRequired, "Notification message is required"));
 
         if (message.Length > 1000)
             return Result<Notification>.Failure(
-                Error.Validation("Notification.MessageTooLong", "Message cannot exceed 1000 characters"));
+                Error.Validation(ErrorCodes.NotificationMessageTooLong, "Message cannot exceed 1000 characters"));
 
         var id = NotificationId.New();
         var notification = new Notification(
@@ -103,7 +103,7 @@ public sealed class Notification : AggregateRoot<NotificationId>
     {
         if (IsRead)
             return Result.Failure(
-                Error.Validation("Notification.AlreadyRead", "Notification is already read"));
+                Error.Validation(ErrorCodes.NotificationAlreadyRead, "Notification is already read"));
 
         IsRead = true;
         ReadAt = utcNow;

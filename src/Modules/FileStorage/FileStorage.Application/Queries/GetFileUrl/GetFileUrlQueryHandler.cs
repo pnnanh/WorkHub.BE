@@ -26,7 +26,7 @@ internal sealed class GetFileUrlQueryHandler : IQueryHandler<GetFileUrlQuery, Re
             cancellationToken);
 
         if (fileMetadata is null)
-            return Result<FileUrlDto>.Failure(Error.NotFound("File.NotFound", "File not found"));
+            return Result<FileUrlDto>.Failure(Error.NotFound(ErrorCodes.FileNotFound, "File not found"));
 
         var expiresAt = DateTime.UtcNow.AddMinutes(request.ExpiryMinutes);
         var urlResult = await _fileStorageService.GetTemporaryUrlAsync(

@@ -18,11 +18,11 @@ public sealed record DateTimeRange : ValueObject
     {
         if (endTime <= startTime)
             return Result<DateTimeRange>.Failure(
-                Error.Validation("DateTimeRange.InvalidRange", "End time must be after start time"));
+                Error.Validation(ErrorCodes.DateTimeRangeInvalidRange, "End time must be after start time"));
 
         if (startTime < utcNow.AddMinutes(-5)) // Allow 5 minutes buffer for past events
             return Result<DateTimeRange>.Failure(
-                Error.Validation("DateTimeRange.PastStartTime", "Start time cannot be in the past"));
+                Error.Validation(ErrorCodes.DateTimeRangePastStartTime, "Start time cannot be in the past"));
 
         return Result<DateTimeRange>.Success(new DateTimeRange(startTime, endTime));
     }

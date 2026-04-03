@@ -25,18 +25,18 @@ internal sealed class CancelInvitationCommandHandler : ICommandHandler<CancelInv
     public async Task<Result> Handle(CancelInvitationCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var organization = await _organizationRepository.GetByIdAsync(
             OrganizationId.From(request.OrganizationId),
             cancellationToken);
 
         if (organization is null)
-            return Result.Failure(Error.NotFound("Organization.NotFound", "Organization not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.OrganizationNotFound, "Organization not found"));
 
         // Check if user has permission
         if (!organization.IsAdminOrOwner(currentUserId))
-            return Result.Failure(Error.Forbidden("Organization.NotAuthorized", "User is not authorized to cancel invitations"));
+            return Result.Failure(Error.Forbidden(ErrorCodes.OrganizationNotAuthorized, "User is not authorized to cancel invitations"));
 
         var cancelResult = organization.CancelInvitation(request.InvitationId);
         if (cancelResult.IsFailure)

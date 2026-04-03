@@ -12,10 +12,10 @@ public class Result : IResult
     protected Result(bool isSuccess, Error error)
     {
         if (isSuccess && error != Error.None)
-            throw new InvalidOperationException("Success result cannot have an error");
+            throw new ResultInvariantViolationException(ErrorCodes.ResultSuccessCannotHaveError);
 
         if (!isSuccess && error == Error.None)
-            throw new InvalidOperationException("Failure result must have an error");
+            throw new ResultInvariantViolationException(ErrorCodes.ResultFailureMustHaveError);
 
         IsSuccess = isSuccess;
         Error = error;

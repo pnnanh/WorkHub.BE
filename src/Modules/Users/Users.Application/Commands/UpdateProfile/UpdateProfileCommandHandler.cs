@@ -29,7 +29,7 @@ internal sealed class UpdateProfileCommandHandler : ICommandHandler<UpdateProfil
         if (user is null)
         {
             return Result.Failure(
-                Error.NotFound("User.NotFound", "User not found"));
+                Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
         }
 
         PhoneNumber? phone = null;

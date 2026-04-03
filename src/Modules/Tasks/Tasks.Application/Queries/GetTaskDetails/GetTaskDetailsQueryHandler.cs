@@ -26,7 +26,7 @@ internal sealed class GetTaskDetailsQueryHandler
         if (task is null)
         {
             return Result<TaskDetailsDto>.Failure(
-                Error.NotFound("Task.NotFound", "Task not found"));
+                Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
         }
 
         var dto = new TaskDetailsDto(

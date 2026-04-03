@@ -24,13 +24,13 @@ internal sealed class GetCalendarQueryHandler
         CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result<List<CalendarEventDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result<List<CalendarEventDto>>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Validate date range (max 3 months)
         if ((request.EndDate - request.StartDate).TotalDays > 90)
         {
             return Result<List<CalendarEventDto>>.Failure(
-                Error.Validation("Calendar.DateRangeTooLarge", "Date range cannot exceed 3 months"));
+                Error.Validation(ErrorCodes.CalendarDateRangeTooLarge, "Date range cannot exceed 3 months"));
         }
 
         var events = await _calendarEventRepository.GetByUserIdAsync(

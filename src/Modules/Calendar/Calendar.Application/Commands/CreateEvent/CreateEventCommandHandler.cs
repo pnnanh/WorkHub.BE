@@ -30,7 +30,7 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
     public async Task<Result<Guid>> Handle(CreateEventCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Check for overlapping events
         var timeRange = DateTimeRange.Create(request.StartTime, request.EndTime, _dateTimeProvider.UtcNow);
@@ -46,7 +46,7 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
         if (hasOverlap)
         {
             return Result<Guid>.Failure(
-                Error.Validation("CalendarEvent.Overlap", "Event overlaps with an existing event"));
+                Error.Validation(ErrorCodes.CalendarEventOverlap, "Event overlaps with an existing event"));
         }
 
         var parameters = new CreateCalendarEventParams(

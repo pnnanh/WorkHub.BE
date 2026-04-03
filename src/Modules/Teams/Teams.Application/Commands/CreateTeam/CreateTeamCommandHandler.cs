@@ -36,7 +36,7 @@ internal sealed class CreateTeamCommandHandler : ICommandHandler<CreateTeamComma
 
         if (!organizationExists)
             return Result<Guid>.Failure(
-                Error.NotFound("Organization.NotFound", "Organization not found"));
+                Error.NotFound(ErrorCodes.OrganizationNotFound, "Organization not found"));
 
         var exists = await _teamRepository.ExistsByNameAsync(
             request.OrganizationId,
@@ -45,11 +45,11 @@ internal sealed class CreateTeamCommandHandler : ICommandHandler<CreateTeamComma
 
         if (exists)
             return Result<Guid>.Failure(
-                Error.Validation("Team.NameAlreadyExists",
+                Error.Validation(ErrorCodes.TeamNameAlreadyExists,
                     "A team with this name already exists in the organization"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var leadId = request.LeadId ?? currentUserId;
 
@@ -60,7 +60,7 @@ internal sealed class CreateTeamCommandHandler : ICommandHandler<CreateTeamComma
 
         if (!leadIsOrganizationMember)
             return Result<Guid>.Failure(
-                Error.Validation("Team.LeadNotOrganizationMember",
+                Error.Validation(ErrorCodes.TeamLeadNotOrganizationMember,
                     "Team lead must be a member of the organization"));
 
         var teamResult = TeamAggregate.Create(

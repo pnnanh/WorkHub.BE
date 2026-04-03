@@ -29,10 +29,10 @@ internal sealed class UpdateMemberRoleCommandHandler : ICommandHandler<UpdateMem
             cancellationToken);
 
         if (organization is null)
-            return Result.Failure(Error.NotFound("Organization.NotFound", "Organization not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.OrganizationNotFound, "Organization not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var updateResult = organization.UpdateMemberRole(request.UserId, request.NewRole, currentUserId);
         if (updateResult.IsFailure)

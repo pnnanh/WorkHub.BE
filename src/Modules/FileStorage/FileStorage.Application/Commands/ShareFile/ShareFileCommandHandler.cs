@@ -29,17 +29,17 @@ internal sealed class ShareFileCommandHandler : ICommandHandler<ShareFileCommand
     public async Task<Result<ShareFileResult>> Handle(ShareFileCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<ShareFileResult>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<ShareFileResult>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var fileMetadata = await _fileMetadataRepository.GetByIdAsync(
             FileMetadataId.From(request.FileId),
             cancellationToken);
 
         if (fileMetadata is null)
-            return Result<ShareFileResult>.Failure(Error.NotFound("File.NotFound", "File not found"));
+            return Result<ShareFileResult>.Failure(Error.NotFound(ErrorCodes.FileNotFound, "File not found"));
 
         if (fileMetadata.UploadedBy != currentUserId)
-            return Result<ShareFileResult>.Failure(Error.Forbidden("File.NotOwner", "Only the file owner can share files"));
+            return Result<ShareFileResult>.Failure(Error.Forbidden(ErrorCodes.FileNotOwner, "Only the file owner can share files"));
 
         string? publicUrl = null;
         DateTime? expiresAt = null;

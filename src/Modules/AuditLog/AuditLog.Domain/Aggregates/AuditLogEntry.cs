@@ -62,19 +62,19 @@ public sealed class AuditLogEntry : Entity<AuditLogId>
     {
         if (userId == Guid.Empty)
             return Result<AuditLogEntry>.Failure(
-                Error.Validation("AuditLog.InvalidUserId", "User ID is required"));
+                Error.Validation(ErrorCodes.AuditLogInvalidUserId, "User ID is required"));
 
         if (string.IsNullOrWhiteSpace(userEmail))
             return Result<AuditLogEntry>.Failure(
-                Error.Validation("AuditLog.UserEmailRequired", "User email is required"));
+                Error.Validation(ErrorCodes.AuditLogUserEmailRequired, "User email is required"));
 
         if (string.IsNullOrWhiteSpace(entityType))
             return Result<AuditLogEntry>.Failure(
-                Error.Validation("AuditLog.EntityTypeRequired", "Entity type is required"));
+                Error.Validation(ErrorCodes.AuditLogEntityTypeRequired, "Entity type is required"));
 
         if (entityId == Guid.Empty)
             return Result<AuditLogEntry>.Failure(
-                Error.Validation("AuditLog.InvalidEntityId", "Entity ID is required"));
+                Error.Validation(ErrorCodes.AuditLogInvalidEntityId, "Entity ID is required"));
 
         var id = AuditLogId.New();
         var auditLog = new AuditLogEntry(

@@ -7,7 +7,10 @@ internal sealed class UpdateUserPreferencesCommandHandler : ICommandHandler<Upda
 {
     public Task<Result> Handle(UpdateUserPreferencesCommand request, CancellationToken cancellationToken)
     {
-        // Placeholder: Would update user preferences in database
-        return Task.FromResult(Result.Success());
+        return Task.FromResult(
+            Result.Failure(
+                Error.Validation(
+                    ErrorCodes.FeatureNotImplemented,
+                    "User preference updates are not implemented yet")));
     }
 }

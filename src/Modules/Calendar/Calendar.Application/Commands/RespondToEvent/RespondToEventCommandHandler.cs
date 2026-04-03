@@ -33,10 +33,10 @@ internal sealed class RespondToEventCommandHandler : ICommandHandler<RespondToEv
             cancellationToken);
 
         if (calendarEvent is null)
-            return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.CalendarEventNotFound, "Calendar event not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var result = calendarEvent.RespondToEvent(currentUserId, request.Response, _dateTimeProvider.UtcNow);
         if (result.IsFailure)

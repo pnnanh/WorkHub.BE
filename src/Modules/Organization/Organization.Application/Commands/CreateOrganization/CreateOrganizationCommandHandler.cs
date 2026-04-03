@@ -32,12 +32,12 @@ internal sealed class CreateOrganizationCommandHandler
         if (exists)
         {
             return Result<Guid>.Failure(
-                Error.Validation("Organization.NameAlreadyExists", 
+                Error.Validation(ErrorCodes.OrganizationNameAlreadyExists, 
                     "An organization with this name already exists"));
         }
 
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result<Guid>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Create organization
         var organizationResult = OrganizationAggregate.Create(

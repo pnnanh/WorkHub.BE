@@ -24,17 +24,17 @@ internal sealed class SearchMessagesQueryHandler : IQueryHandler<SearchMessagesQ
     public async Task<Result<SearchMessagesResult>> Handle(SearchMessagesQuery request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<SearchMessagesResult>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<SearchMessagesResult>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var room = await _chatRoomRepository.GetByIdAsync(
             Chat.Domain.Aggregates.ChatRoomId.From(request.RoomId),
             cancellationToken);
 
         if (room is null)
-            return Result<SearchMessagesResult>.Failure(Error.NotFound("ChatRoom.NotFound", "Chat room not found"));
+            return Result<SearchMessagesResult>.Failure(Error.NotFound(ErrorCodes.ChatRoomNotFound, "Chat room not found"));
 
         if (!room.IsMember(currentUserId))
-            return Result<SearchMessagesResult>.Failure(Error.Forbidden("ChatRoom.NotMember", "User is not a member of this room"));
+            return Result<SearchMessagesResult>.Failure(Error.Forbidden(ErrorCodes.ChatRoomNotMember, "User is not a member of this room"));
 
         var (messages, totalCount) = await _messageRepository.SearchAsync(
             request.RoomId,

@@ -30,7 +30,7 @@ internal sealed class UpdateOrganizationCommandHandler : ICommandHandler<UpdateO
         if (organization is null)
         {
             return Result.Failure(
-                Error.NotFound("Organization.NotFound", "Organization not found"));
+                Error.NotFound(ErrorCodes.OrganizationNotFound, "Organization not found"));
         }
 
         var updateResult = organization.Update(

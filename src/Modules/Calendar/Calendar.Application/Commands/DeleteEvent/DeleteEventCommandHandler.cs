@@ -29,15 +29,15 @@ internal sealed class DeleteEventCommandHandler : ICommandHandler<DeleteEventCom
             cancellationToken);
 
         if (calendarEvent is null)
-            return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.CalendarEventNotFound, "Calendar event not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Only creator can delete
         if (calendarEvent.CreatorId != currentUserId)
             return Result.Failure(
-                Error.Forbidden("CalendarEvent.NotCreator", "Only the event creator can delete the event"));
+                Error.Forbidden(ErrorCodes.CalendarEventNotCreator, "Only the event creator can delete the event"));
 
         // Soft delete via UpdatedAt (or implement IsDeleted if needed)
         // Domain event will be raised in future Delete method on aggregate

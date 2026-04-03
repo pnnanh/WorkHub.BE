@@ -1,8 +1,10 @@
 using BuildingBlocks.Outbox;
 using BuildingBlocks.ScheduledJobs;
 using BuildingBlocks.Cqrs;
+using BuildingBlocks.Results;
 using Infrastructure;
 using Infrastructure.Caching;
+using Infrastructure.Configuration;
 using Infrastructure.Email;
 using Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +28,17 @@ try
 {
     Log.Information("Starting WorkHub Outbox Worker Service");
 
+    // Eagerly load all assemblies present in the application directory so that
+    // Type.GetType() can resolve domain event types stored in the Outbox by their
+    // full namespace-qualified names (e.g. "Users.Domain.Events.UserRegisteredDomainEvent").
+    // .NET only loads assemblies on first use, so domain assemblies referenced only
+    // transitively may not be in AppDomain when the OutboxProcessor runs.
+    foreach (var file in Directory.GetFiles(AppContext.BaseDirectory, "*.dll"))
+    {
+        try { Assembly.LoadFrom(file); }
+        catch { /* Skip native / already-loaded / incompatible assemblies */ }
+    }
+
     var builder = Host.CreateApplicationBuilder(args);
 
     // Logging
@@ -33,7 +46,7 @@ try
 
     // DbContext: dedicated OutboxDbContext (module-agnostic)
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-        ?? throw new InvalidOperationException("DefaultConnection not configured");
+        ?? throw new InvalidOperationException(ErrorCodes.ConfigurationDefaultConnectionMissing);
 
     builder.Services.AddDbContext<OutboxDbContext>(options =>
     {
@@ -47,14 +60,18 @@ try
     // Provide generic DbContext for repository
     builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<OutboxDbContext>());
 
-    // Register only worker-local handler abstractions to avoid resolving module handlers
-    // that require dependencies not registered in this worker process.
+    // Register handler abstractions from both the worker assembly and the shared Infrastructure
+    // assembly (which contains domain event handlers such as email senders).
     var workerAssemblies = new[]
     {
-        Assembly.GetExecutingAssembly()
+        Assembly.GetExecutingAssembly(),
+        typeof(InfrastructureModule).Assembly
     };
 
     builder.Services.RegisterCustomMediatorAbstractionsFromAssemblies(workerAssemblies);
+
+    // ApplicationSettings is required by infrastructure domain event handlers (e.g. email verification handler).
+    builder.Services.Configure<ApplicationSettings>(builder.Configuration.GetSection(ApplicationSettings.SectionName));
 
     // Outbox infrastructure
     builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();

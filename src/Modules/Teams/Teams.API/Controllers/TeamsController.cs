@@ -1,4 +1,4 @@
-﻿using BuildingBlocks.Api;
+using BuildingBlocks.Api;
 using BuildingBlocks.Pagination;
 using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
@@ -67,7 +67,7 @@ public sealed class TeamsController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.TeamId)
-            return ResultExtensions.ToProblemDetails(Error.Validation("Team.IdMismatch", "Team ID mismatch"));
+            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.TeamIdMismatch, "Team ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
@@ -98,7 +98,7 @@ public sealed class TeamsController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.TeamId)
-            return ResultExtensions.ToProblemDetails(Error.Validation("Team.IdMismatch", "Team ID mismatch"));
+            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.TeamIdMismatch, "Team ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 
@@ -130,7 +130,7 @@ public sealed class TeamsController : ControllerBase
         CancellationToken cancellationToken)
     {
         if (id != command.TeamId)
-            return ResultExtensions.ToProblemDetails(Error.Validation("Team.IdMismatch", "Team ID mismatch"));
+            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.TeamIdMismatch, "Team ID mismatch"));
 
         var result = await _sender.Send(command, cancellationToken);
 

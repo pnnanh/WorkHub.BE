@@ -16,15 +16,15 @@ public sealed record TeamName : ValueObject
     {
         if (string.IsNullOrWhiteSpace(name))
             return Result<TeamName>.Failure(
-                Error.Validation("Team.Name.Empty", "Team name is required"));
+                Error.Validation(ErrorCodes.TeamNameEmpty, "Team name is required"));
 
         if (name.Length < 2)
             return Result<TeamName>.Failure(
-                Error.Validation("Team.Name.TooShort", "Team name must be at least 2 characters"));
+                Error.Validation(ErrorCodes.TeamNameTooShort, "Team name must be at least 2 characters"));
 
         if (name.Length > 100)
             return Result<TeamName>.Failure(
-                Error.Validation("Team.Name.TooLong", "Team name cannot exceed 100 characters"));
+                Error.Validation(ErrorCodes.TeamNameTooLong, "Team name cannot exceed 100 characters"));
 
         return Result<TeamName>.Success(new TeamName(name.Trim()));
     }

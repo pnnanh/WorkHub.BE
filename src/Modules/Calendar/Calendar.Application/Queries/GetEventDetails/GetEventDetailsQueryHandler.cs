@@ -26,7 +26,7 @@ internal sealed class GetEventDetailsQueryHandler
         if (calendarEvent is null)
         {
             return Result<CalendarEventDetailsDto>.Failure(
-                Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
+                Error.NotFound(ErrorCodes.CalendarEventNotFound, "Calendar event not found"));
         }
 
         var attendeeDtos = calendarEvent.Attendees.Select(a => new EventAttendeeDto(

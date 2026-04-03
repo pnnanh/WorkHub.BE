@@ -35,20 +35,20 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
         if (oldToken is null)
         {
             return Result<RefreshTokenResponse>.Failure(
-                Error.NotFound("Auth.InvalidRefreshToken", "Invalid refresh token"));
+                Error.NotFound(ErrorCodes.AuthInvalidRefreshToken, "Invalid refresh token"));
         }
 
         if (!oldToken.IsValid(_dateTimeProvider.UtcNow))
         {
             return Result<RefreshTokenResponse>.Failure(
-                Error.Validation("Auth.TokenExpired", "Refresh token is expired or revoked"));
+                Error.Validation(ErrorCodes.AuthTokenExpired, "Refresh token is expired or revoked"));
         }
 
         var user = await _authUserLookupService.GetByIdAsync(oldToken.UserId, cancellationToken);
         if (user is null)
         {
             return Result<RefreshTokenResponse>.Failure(
-                Error.NotFound("Auth.UserNotFound", "User not found"));
+                Error.NotFound(ErrorCodes.AuthUserNotFound, "User not found"));
         }
 
         var revokeResult = oldToken.Revoke(_dateTimeProvider.UtcNow);

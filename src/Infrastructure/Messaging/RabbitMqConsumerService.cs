@@ -1,4 +1,5 @@
 using BuildingBlocks.Messaging;
+using BuildingBlocks.Results;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -63,7 +64,7 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
         {
             _logger.LogError(ex, "Fatal error in RabbitMQ consumer for {MessageType}", typeof(TMessage).Name);
             throw new InvalidOperationException(
-                $"RabbitMQ consumer failed for message type '{typeof(TMessage).Name}'.",
+                ErrorCodes.GeneralInternalError,
                 ex);
         }
     }
@@ -118,6 +119,14 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
             arguments: queueArgs,
             cancellationToken: cancellationToken);
 
+        // Ensure main events exchange exists before binding
+        await _channel.ExchangeDeclareAsync(
+            exchange: _options.EventsExchange,
+            type: ExchangeType.Topic,
+            durable: true,
+            autoDelete: false,
+            cancellationToken: cancellationToken);
+
         // Bind to events exchange
         await _channel.QueueBindAsync(
             queue: _queueName,
@@ -133,7 +142,7 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
     private async Task StartConsumingAsync(CancellationToken cancellationToken)
     {
         if (_channel == null)
-            throw new InvalidOperationException("Channel not initialized");
+            throw new InvalidOperationException(ErrorCodes.GeneralInternalError);
 
         var consumer = new AsyncEventingBasicConsumer(_channel);
 
@@ -183,7 +192,7 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
 
         if (message == null)
         {
-            throw new InvalidOperationException($"Failed to deserialize message to {typeof(TMessage).Name}");
+            throw new InvalidOperationException(ErrorCodes.GeneralBadRequest);
         }
 
         using var scope = _scopeFactory.CreateScope();

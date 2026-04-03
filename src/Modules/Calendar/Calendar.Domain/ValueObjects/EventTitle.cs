@@ -16,15 +16,15 @@ public sealed record EventTitle : ValueObject
     {
         if (string.IsNullOrWhiteSpace(title))
             return Result<EventTitle>.Failure(
-                Error.Validation("CalendarEvent.Title.Empty", "Event title is required"));
+                Error.Validation(ErrorCodes.CalendarEventTitleEmpty, "Event title is required"));
 
         if (title.Length < 3)
             return Result<EventTitle>.Failure(
-                Error.Validation("CalendarEvent.Title.TooShort", "Event title must be at least 3 characters"));
+                Error.Validation(ErrorCodes.CalendarEventTitleTooShort, "Event title must be at least 3 characters"));
 
         if (title.Length > 200)
             return Result<EventTitle>.Failure(
-                Error.Validation("CalendarEvent.Title.TooLong", "Event title cannot exceed 200 characters"));
+                Error.Validation(ErrorCodes.CalendarEventTitleTooLong, "Event title cannot exceed 200 characters"));
 
         return Result<EventTitle>.Success(new EventTitle(title.Trim()));
     }

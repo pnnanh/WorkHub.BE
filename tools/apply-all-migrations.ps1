@@ -15,6 +15,11 @@ $solutionRoot = Split-Path -Parent $scriptPath
 
 # Set paths
 $webApiProject = Join-Path $solutionRoot "src\WebApi\WebApi.csproj"
+$dockerConnectionString = if ($env:ConnectionStrings__DefaultConnection) {
+    $env:ConnectionStrings__DefaultConnection
+} else {
+    "Server=localhost,1433;Database=WorkHub;User Id=sa;Password=WorkHub@2025!;TrustServerCertificate=True;MultipleActiveResultSets=true"
+}
 
 # Check if WebApi project exists
 if (-not (Test-Path $webApiProject)) {
@@ -24,6 +29,7 @@ if (-not (Test-Path $webApiProject)) {
 
 Write-Host "Solution Root: $solutionRoot" -ForegroundColor Green
 Write-Host "Startup Project: $webApiProject" -ForegroundColor Green
+Write-Host "Target Database: $dockerConnectionString" -ForegroundColor Green
 Write-Host ""
 
 # Define all migrations to apply
@@ -125,6 +131,7 @@ foreach ($migration in $migrations) {
             --project $projectPath `
             --startup-project $webApiProject `
             --context $contextName `
+            --connection $dockerConnectionString `
             --verbose 2>&1
         
         if ($LASTEXITCODE -eq 0) {

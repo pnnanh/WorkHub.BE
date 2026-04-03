@@ -25,7 +25,7 @@ internal sealed class ListOrganizationsQueryHandler
         CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result<PagedList<OrganizationListItemDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result<PagedList<OrganizationListItemDto>>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var organizations = await _readStore.GetUserOrganizationsAsync(
             currentUserId,

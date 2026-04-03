@@ -30,7 +30,7 @@ internal sealed class AddAttendeeCommandHandler : ICommandHandler<AddAttendeeCom
             cancellationToken);
 
         if (calendarEvent is null)
-            return Result.Failure(Error.NotFound("CalendarEvent.NotFound", "Calendar event not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.CalendarEventNotFound, "Calendar event not found"));
 
         var addResult = calendarEvent.AddAttendee(request.UserId, _dateTimeProvider.UtcNow);
         if (addResult.IsFailure)

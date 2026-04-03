@@ -8,14 +8,14 @@ namespace BuildingBlocks.Validation;
 /// </summary>
 public static class ValidationBehavior
 {
-    public static async Task<Result?> ValidateAsync<TRequest>(
+    public static async Task<Result> ValidateAsync<TRequest>(
         TRequest request,
         IEnumerable<IValidator<TRequest>> validators,
         CancellationToken cancellationToken)
     {
         if (!validators.Any())
         {
-            return null;
+            return Result.Success();
         }
 
         var context = new ValidationContext<TRequest>(request);
@@ -31,10 +31,10 @@ public static class ValidationBehavior
         if (failures.Any())
         {
             var errorMessage = string.Join("; ", failures.Select(f => f.ErrorMessage));
-            var error = Error.Validation("Validation.Failed", errorMessage);
+            var error = Error.Validation(ErrorCodes.ValidationFailed, errorMessage);
             return Result.Failure(error);
         }
 
-        return null;
+        return Result.Success();
     }
 }

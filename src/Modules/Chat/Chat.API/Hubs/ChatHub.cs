@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
 using Microsoft.Extensions.Logging;
 using SharedKernel.Interfaces;
@@ -147,11 +148,10 @@ public sealed class ChatHub : Hub
             var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (userId == null)
             {
-                await Clients.Caller.SendAsync("MessageFailed", new
-                {
-                    Error = "Unauthorized",
-                    TemporaryId = request.TemporaryId
-                });
+                await SendMessageFailedAsync(
+                    ErrorCodes.AuthUnauthorized,
+                    "Unauthorized",
+                    request.TemporaryId);
                 return;
             }
 
@@ -163,12 +163,10 @@ public sealed class ChatHub : Hub
 
             if (result.IsFailure)
             {
-                await Clients.Caller.SendAsync("MessageFailed", new
-                {
-                    Error = result.Error.Message,
-                    Code = result.Error.Code,
-                    TemporaryId = request.TemporaryId
-                });
+                await SendMessageFailedAsync(
+                    result.Error.Code,
+                    result.Error.Message,
+                    request.TemporaryId);
 
                 _logger.LogWarning(
                     "Failed to persist message in room {RoomId} by user {UserId}. ErrorCode: {ErrorCode}",
@@ -203,12 +201,23 @@ public sealed class ChatHub : Hub
         {
             _logger.LogError(ex, "Error sending message to room {RoomId}", request.RoomId);
 
-            await Clients.Caller.SendAsync("MessageFailed", new
-            {
-                Error = "Failed to send message",
-                TemporaryId = request.TemporaryId
-            });
+            await SendMessageFailedAsync(
+                ErrorCodes.GeneralInternalError,
+                "Failed to send message",
+                request.TemporaryId);
         }
+    }
+
+    private Task SendMessageFailedAsync(string errorCode, string errorMessage, string? temporaryId)
+    {
+        return Clients.Caller.SendAsync("MessageFailed", new
+        {
+            Error = errorMessage,
+            ErrorCode = errorCode,
+            // Keep legacy key for backward compatibility with existing FE listeners.
+            Code = errorCode,
+            TemporaryId = temporaryId
+        });
     }
 
     public async Task NotifyTyping(string roomId)

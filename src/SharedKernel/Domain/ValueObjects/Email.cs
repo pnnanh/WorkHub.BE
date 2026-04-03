@@ -25,19 +25,19 @@ public sealed record Email : ValueObject
         if (string.IsNullOrWhiteSpace(email))
         {
             return Result<Email>.Failure(
-                Error.Validation("Email.Empty", "Email cannot be empty"));
+                Error.Validation(ErrorCodes.EmailEmpty, "Email cannot be empty"));
         }
 
         if (email.Length > 255)
         {
             return Result<Email>.Failure(
-                Error.Validation("Email.TooLong", "Email cannot exceed 255 characters"));
+                Error.Validation(ErrorCodes.EmailTooLong, "Email cannot exceed 255 characters"));
         }
 
         if (!EmailRegex.IsMatch(email))
         {
             return Result<Email>.Failure(
-                Error.Validation("Email.InvalidFormat", "Email format is invalid"));
+                Error.Validation(ErrorCodes.EmailInvalidFormat, "Email format is invalid"));
         }
 
         return Result<Email>.Success(new Email(email.ToLowerInvariant()));

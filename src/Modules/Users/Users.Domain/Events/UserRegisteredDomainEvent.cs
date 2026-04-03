@@ -6,5 +6,6 @@ public record UserRegisteredDomainEvent(
     Guid UserId,
     string Email,
     string FirstName,
-    string LastName
+    string LastName,
+    string VerificationToken
 ) : DomainEvent;

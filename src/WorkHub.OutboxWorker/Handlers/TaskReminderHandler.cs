@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BuildingBlocks.ScheduledJobs;
+using BuildingBlocks.Results;
 using Infrastructure.Email;
 using Microsoft.Extensions.Logging;
 
@@ -38,7 +39,7 @@ public sealed class TaskReminderHandler : IScheduledJobHandler
         var payload = JsonSerializer.Deserialize<TaskReminderPayload>(job.Payload);
         if (payload == null)
         {
-            throw new InvalidOperationException("Invalid task reminder payload");
+            throw new InvalidOperationException(ErrorCodes.GeneralBadRequest);
         }
 
         _logger.LogInformation(
@@ -57,7 +58,11 @@ public sealed class TaskReminderHandler : IScheduledJobHandler
 
         if (!result.Success)
         {
-            throw new InvalidOperationException($"Failed to send email: {result.ErrorMessage}");
+            _logger.LogWarning(
+                "Task reminder email failed for task {TaskId}: {Error}",
+                payload.TaskId,
+                result.ErrorMessage);
+            throw new InvalidOperationException(ErrorCodes.GeneralServiceUnavailable);
         }
 
         _logger.LogDebug("Successfully sent task reminder for task {TaskId}", payload.TaskId);

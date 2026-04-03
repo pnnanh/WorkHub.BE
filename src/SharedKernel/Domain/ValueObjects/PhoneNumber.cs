@@ -25,7 +25,7 @@ public sealed record PhoneNumber : ValueObject
         if (string.IsNullOrWhiteSpace(phoneNumber))
         {
             return Result<PhoneNumber>.Failure(
-                Error.Validation("PhoneNumber.Empty", "Phone number cannot be empty"));
+                Error.Validation(ErrorCodes.PhoneNumberEmpty, "Phone number cannot be empty"));
         }
 
         var cleanedNumber = phoneNumber.Replace(" ", "").Replace("-", "").Replace("(", "").Replace(")", "");
@@ -33,13 +33,13 @@ public sealed record PhoneNumber : ValueObject
         if (cleanedNumber.Length < 10 || cleanedNumber.Length > 15)
         {
             return Result<PhoneNumber>.Failure(
-                Error.Validation("PhoneNumber.InvalidLength", "Phone number must be between 10 and 15 digits"));
+                Error.Validation(ErrorCodes.PhoneNumberInvalidLength, "Phone number must be between 10 and 15 digits"));
         }
 
         if (!PhoneRegex.IsMatch(cleanedNumber))
         {
             return Result<PhoneNumber>.Failure(
-                Error.Validation("PhoneNumber.InvalidFormat", "Phone number format is invalid"));
+                Error.Validation(ErrorCodes.PhoneNumberInvalidFormat, "Phone number format is invalid"));
         }
 
         return Result<PhoneNumber>.Success(new PhoneNumber(cleanedNumber));

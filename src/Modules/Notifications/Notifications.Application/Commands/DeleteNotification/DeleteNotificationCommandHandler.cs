@@ -26,7 +26,7 @@ internal sealed class DeleteNotificationCommandHandler : ICommandHandler<DeleteN
             cancellationToken);
 
         if (notification is null)
-            return Result.Failure(Error.NotFound("Notification.NotFound", "Notification not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.NotificationNotFound, "Notification not found"));
 
         await _notificationRepository.DeleteAsync(notification, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

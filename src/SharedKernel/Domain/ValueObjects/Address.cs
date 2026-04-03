@@ -33,31 +33,31 @@ public sealed record Address : ValueObject
         if (string.IsNullOrWhiteSpace(street))
         {
             return Result<Address>.Failure(
-                Error.Validation("Address.StreetEmpty", "Street cannot be empty"));
+                Error.Validation(ErrorCodes.AddressStreetEmpty, "Street cannot be empty"));
         }
 
         if (string.IsNullOrWhiteSpace(city))
         {
             return Result<Address>.Failure(
-                Error.Validation("Address.CityEmpty", "City cannot be empty"));
+                Error.Validation(ErrorCodes.AddressCityEmpty, "City cannot be empty"));
         }
 
         if (string.IsNullOrWhiteSpace(state))
         {
             return Result<Address>.Failure(
-                Error.Validation("Address.StateEmpty", "State cannot be empty"));
+                Error.Validation(ErrorCodes.AddressStateEmpty, "State cannot be empty"));
         }
 
         if (string.IsNullOrWhiteSpace(postalCode))
         {
             return Result<Address>.Failure(
-                Error.Validation("Address.PostalCodeEmpty", "Postal code cannot be empty"));
+                Error.Validation(ErrorCodes.AddressPostalCodeEmpty, "Postal code cannot be empty"));
         }
 
         if (string.IsNullOrWhiteSpace(country))
         {
             return Result<Address>.Failure(
-                Error.Validation("Address.CountryEmpty", "Country cannot be empty"));
+                Error.Validation(ErrorCodes.AddressCountryEmpty, "Country cannot be empty"));
         }
 
         return Result<Address>.Success(new Address(street, city, state, postalCode, country));

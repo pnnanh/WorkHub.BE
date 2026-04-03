@@ -1,8 +1,12 @@
+using BuildingBlocks.Api;
+using BuildingBlocks.Results;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Caching.Distributed;
+using DomainError = BuildingBlocks.Results.Error;
+using DomainErrorCodes = BuildingBlocks.Results.ErrorCodes;
 
 namespace WebApi.Filters;
 
@@ -53,12 +57,19 @@ public sealed class IdempotencyFilter : IAsyncActionFilter
                 context.HttpContext.Request.Path,
                 context.HttpContext.Connection.RemoteIpAddress);
 
-            // Return 409 Conflict for duplicate request
-            context.Result = new ConflictObjectResult(new
+            var result = ResultExtensions.ToProblemDetails(
+                DomainError.Conflict(
+                    DomainErrorCodes.IdempotencyDuplicateRequest,
+                    "This request was already processed. Please wait before retrying."));
+
+            if (result.Value is ProblemDetails problemDetails)
             {
-                error = "DuplicateRequest",
-                message = "This request was already processed. Please wait before retrying."
-            });
+                problemDetails.Instance = context.HttpContext.Request.Path;
+                problemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+                problemDetails.Extensions["timestamp"] = DateTime.UtcNow;
+            }
+
+            context.Result = result;
             return;
         }
 

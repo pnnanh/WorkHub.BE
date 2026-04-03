@@ -1,3 +1,4 @@
+using DomainErrorCodes = BuildingBlocks.Results.ErrorCodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -22,7 +23,14 @@ public sealed class ValidationFilter : IAsyncActionFilter
             {
                 Status = StatusCodes.Status400BadRequest,
                 Title = "Validation Failed",
-                Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1"
+                Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1",
+                Instance = context.HttpContext.Request.Path,
+                Extensions =
+                {
+                    ["errorCode"] = DomainErrorCodes.ValidationFailed,
+                    ["traceId"] = context.HttpContext.TraceIdentifier,
+                    ["timestamp"] = DateTime.UtcNow
+                }
             };
 
             context.Result = new BadRequestObjectResult(problemDetails);

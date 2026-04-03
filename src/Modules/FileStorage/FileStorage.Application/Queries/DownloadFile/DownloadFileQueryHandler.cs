@@ -31,7 +31,7 @@ internal sealed class DownloadFileQueryHandler
 
         if (fileMetadata is null)
             return Result<FileDownloadDto>.Failure(
-                Error.NotFound("File.NotFound", "File not found"));
+                Error.NotFound(ErrorCodes.FileNotFound, "File not found"));
 
         var fileResult = await _fileStorageService.GetFileAsync(
             fileMetadata.StoragePath,

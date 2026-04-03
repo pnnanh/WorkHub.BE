@@ -29,10 +29,10 @@ internal sealed class RemoveTeamMemberCommandHandler : ICommandHandler<RemoveTea
             cancellationToken);
 
         if (team is null)
-            return Result.Failure(Error.NotFound("Team.NotFound", "Team not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.TeamNotFound, "Team not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var removeResult = team.RemoveMember(request.UserId, currentUserId);
         if (removeResult.IsFailure)

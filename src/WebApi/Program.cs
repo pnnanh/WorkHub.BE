@@ -33,11 +33,15 @@ builder.Services.AddSwaggerGen(options =>
 // ── Authentication & Authorization ────────────────────────────────────────
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddPermissionAuthorization();
-builder.Services.AddHttpsRedirection(options =>
+var disableHttpsRedirection = builder.Configuration.GetValue<bool>("DisableHttpsRedirection");
+if (!disableHttpsRedirection)
 {
-    options.RedirectStatusCode = StatusCodes.Status307TemporaryRedirect;
-    options.HttpsPort = 7117;
-});
+    builder.Services.AddHttpsRedirection(options =>
+    {
+        options.RedirectStatusCode = StatusCodes.Status307TemporaryRedirect;
+        options.HttpsPort = 7117;
+    });
+}
 
 // ── CORS ──────────────────────────────────────────────────────────────────
 builder.Services.AddCorsOptions(builder.Configuration, builder.Environment);
@@ -123,7 +127,8 @@ if (app.Environment.IsDevelopment())
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "WorkHub API V1"));
 }
 
-app.UseHttpsRedirection();
+if (!disableHttpsRedirection)
+    app.UseHttpsRedirection();
 app.UseCors();
 app.UseCorrelationId();
 

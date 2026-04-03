@@ -27,13 +27,13 @@ internal sealed class SuggestMeetingTimesQueryHandler
         if (request.AttendeeIds.Count == 0)
         {
             return Result<List<TimeSlotDto>>.Failure(
-                Error.Validation("SuggestMeetingTimes.NoAttendees", "At least one attendee is required"));
+                Error.Validation(ErrorCodes.SuggestMeetingTimesNoAttendees, "At least one attendee is required"));
         }
 
         if (request.DurationMinutes < 15 || request.DurationMinutes > 480)
         {
             return Result<List<TimeSlotDto>>.Failure(
-                Error.Validation("SuggestMeetingTimes.InvalidDuration", "Duration must be between 15 minutes and 8 hours"));
+                Error.Validation(ErrorCodes.SuggestMeetingTimesInvalidDuration, "Duration must be between 15 minutes and 8 hours"));
         }
 
         // Get all events for all attendees in the date range

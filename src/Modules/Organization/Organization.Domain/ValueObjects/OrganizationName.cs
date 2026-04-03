@@ -16,15 +16,15 @@ public sealed record OrganizationName : ValueObject
     {
         if (string.IsNullOrWhiteSpace(name))
             return Result<OrganizationName>.Failure(
-                Error.Validation("Organization.Name.Empty", "Organization name is required"));
+                Error.Validation(ErrorCodes.OrganizationNameEmpty, "Organization name is required"));
 
         if (name.Length < 2)
             return Result<OrganizationName>.Failure(
-                Error.Validation("Organization.Name.TooShort", "Organization name must be at least 2 characters"));
+                Error.Validation(ErrorCodes.OrganizationNameTooShort, "Organization name must be at least 2 characters"));
 
         if (name.Length > 100)
             return Result<OrganizationName>.Failure(
-                Error.Validation("Organization.Name.TooLong", "Organization name cannot exceed 100 characters"));
+                Error.Validation(ErrorCodes.OrganizationNameTooLong, "Organization name cannot exceed 100 characters"));
 
         return Result<OrganizationName>.Success(new OrganizationName(name.Trim()));
     }

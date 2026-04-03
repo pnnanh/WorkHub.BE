@@ -27,13 +27,13 @@ internal sealed class LogoutCommandHandler : ICommandHandler<LogoutCommand, Resu
         if (token is null)
         {
             return Result.Failure(
-                Error.NotFound("Auth.TokenNotFound", "Refresh token not found"));
+                Error.NotFound(ErrorCodes.AuthTokenNotFound, "Refresh token not found"));
         }
 
         if (token.UserId != request.UserId)
         {
             return Result.Failure(
-                Error.Validation("Auth.TokenMismatch", "Token does not belong to user"));
+                Error.Validation(ErrorCodes.AuthTokenMismatch, "Token does not belong to user"));
         }
 
         var revokeResult = token.Revoke(_dateTimeProvider.UtcNow);

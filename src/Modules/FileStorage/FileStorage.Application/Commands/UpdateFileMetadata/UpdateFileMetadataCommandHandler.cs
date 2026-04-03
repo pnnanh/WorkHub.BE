@@ -25,17 +25,17 @@ internal sealed class UpdateFileMetadataCommandHandler : ICommandHandler<UpdateF
     public async Task<Result> Handle(UpdateFileMetadataCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var fileMetadata = await _fileMetadataRepository.GetByIdAsync(
             FileMetadataId.From(request.FileId),
             cancellationToken);
 
         if (fileMetadata is null)
-            return Result.Failure(Error.NotFound("File.NotFound", "File not found"));
+            return Result.Failure(Error.NotFound(ErrorCodes.FileNotFound, "File not found"));
 
         if (fileMetadata.UploadedBy != currentUserId)
-            return Result.Failure(Error.Forbidden("File.NotOwner", "Only the file owner can update metadata"));
+            return Result.Failure(Error.Forbidden(ErrorCodes.FileNotOwner, "Only the file owner can update metadata"));
 
         if (!string.IsNullOrWhiteSpace(request.NewFileName))
         {

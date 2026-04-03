@@ -21,17 +21,17 @@ internal sealed class GetRoomMembersQueryHandler : IQueryHandler<GetRoomMembersQ
     public async Task<Result<List<RoomMemberDto>>> Handle(GetRoomMembersQuery request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<List<RoomMemberDto>>.Failure(Error.Unauthorized("User.NotAuthenticated", "User must be authenticated"));
+            return Result<List<RoomMemberDto>>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var room = await _chatRoomRepository.GetByIdAsync(
             Chat.Domain.Aggregates.ChatRoomId.From(request.RoomId),
             cancellationToken);
 
         if (room is null)
-            return Result<List<RoomMemberDto>>.Failure(Error.NotFound("ChatRoom.NotFound", "Chat room not found"));
+            return Result<List<RoomMemberDto>>.Failure(Error.NotFound(ErrorCodes.ChatRoomNotFound, "Chat room not found"));
 
         if (!room.IsMember(currentUserId))
-            return Result<List<RoomMemberDto>>.Failure(Error.Forbidden("ChatRoom.NotMember", "User is not a member of this room"));
+            return Result<List<RoomMemberDto>>.Failure(Error.Forbidden(ErrorCodes.ChatRoomNotMember, "User is not a member of this room"));
 
         var members = room.Members.Select(m => new RoomMemberDto(
             m.UserId,

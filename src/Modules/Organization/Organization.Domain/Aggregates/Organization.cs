@@ -82,7 +82,7 @@ public sealed class Organization : AggregateRoot<OrganizationId>
     {
         if (Status == OrganizationStatus.Archived)
             return Result.Failure(
-                Error.Validation("Organization.Archived", "Cannot update archived organization"));
+                Error.Validation(ErrorCodes.OrganizationArchived, "Cannot update archived organization"));
 
         var nameResult = OrganizationName.Create(name);
         if (nameResult.IsFailure)
@@ -102,18 +102,18 @@ public sealed class Organization : AggregateRoot<OrganizationId>
     {
         if (Status == OrganizationStatus.Archived)
             return Result.Failure(
-                Error.Validation("Organization.Archived", "Cannot add members to archived organization"));
+                Error.Validation(ErrorCodes.OrganizationArchived, "Cannot add members to archived organization"));
 
         // Check if requesting user has permission
         var requestingMember = _members.FirstOrDefault(m => m.UserId == requestingUserId);
         if (requestingMember is null || (requestingMember.Role != OrganizationMemberRole.Owner && requestingMember.Role != OrganizationMemberRole.Admin))
             return Result.Failure(
-                Error.Forbidden("Organization.InsufficientPermissions", "Only owners and admins can add members"));
+                Error.Forbidden(ErrorCodes.OrganizationInsufficientPermissions, "Only owners and admins can add members"));
 
         // Check if user is already a member
         if (_members.Any(m => m.UserId == userId))
             return Result.Failure(
-                Error.Validation("Organization.MemberAlreadyExists", "User is already a member of this organization"));
+                Error.Validation(ErrorCodes.OrganizationMemberAlreadyExists, "User is already a member of this organization"));
 
         var memberId = Guid.NewGuid();
         _members.Add(new OrganizationMember(
@@ -133,23 +133,23 @@ public sealed class Organization : AggregateRoot<OrganizationId>
     {
         if (Status == OrganizationStatus.Archived)
             return Result.Failure(
-                Error.Validation("Organization.Archived", "Cannot remove members from archived organization"));
+                Error.Validation(ErrorCodes.OrganizationArchived, "Cannot remove members from archived organization"));
 
         // Check if requesting user has permission
         var requestingMember = _members.FirstOrDefault(m => m.UserId == requestingUserId);
         if (requestingMember is null || (requestingMember.Role != OrganizationMemberRole.Owner && requestingMember.Role != OrganizationMemberRole.Admin))
             return Result.Failure(
-                Error.Forbidden("Organization.InsufficientPermissions", "Only owners and admins can remove members"));
+                Error.Forbidden(ErrorCodes.OrganizationInsufficientPermissions, "Only owners and admins can remove members"));
 
         var member = _members.FirstOrDefault(m => m.UserId == userId);
         if (member is null)
             return Result.Failure(
-                Error.NotFound("Organization.MemberNotFound", "Member not found"));
+                Error.NotFound(ErrorCodes.OrganizationMemberNotFound, "Member not found"));
 
         // Cannot remove the last owner
         if (member.Role == OrganizationMemberRole.Owner && _members.Count(m => m.Role == OrganizationMemberRole.Owner) == 1)
             return Result.Failure(
-                Error.Validation("Organization.LastOwner", "Cannot remove the last owner"));
+                Error.Validation(ErrorCodes.OrganizationLastOwner, "Cannot remove the last owner"));
 
         _members.Remove(member);
 
@@ -162,25 +162,25 @@ public sealed class Organization : AggregateRoot<OrganizationId>
     {
         if (Status == OrganizationStatus.Archived)
             return Result.Failure(
-                Error.Validation("Organization.Archived", "Cannot update member roles in archived organization"));
+                Error.Validation(ErrorCodes.OrganizationArchived, "Cannot update member roles in archived organization"));
 
         // Only owners can update roles
         var requestingMember = _members.FirstOrDefault(m => m.UserId == requestingUserId);
         if (requestingMember is null || requestingMember.Role != OrganizationMemberRole.Owner)
             return Result.Failure(
-                Error.Forbidden("Organization.InsufficientPermissions", "Only owners can update member roles"));
+                Error.Forbidden(ErrorCodes.OrganizationInsufficientPermissions, "Only owners can update member roles"));
 
         var member = _members.FirstOrDefault(m => m.UserId == userId);
         if (member is null)
             return Result.Failure(
-                Error.NotFound("Organization.MemberNotFound", "Member not found"));
+                Error.NotFound(ErrorCodes.OrganizationMemberNotFound, "Member not found"));
 
         // Cannot change the role of the last owner
         if (member.Role == OrganizationMemberRole.Owner && 
             newRole != OrganizationMemberRole.Owner && 
             _members.Count(m => m.Role == OrganizationMemberRole.Owner) == 1)
             return Result.Failure(
-                Error.Validation("Organization.LastOwner", "Cannot change the role of the last owner"));
+                Error.Validation(ErrorCodes.OrganizationLastOwner, "Cannot change the role of the last owner"));
 
         member.UpdateRole(newRole);
 
@@ -193,13 +193,13 @@ public sealed class Organization : AggregateRoot<OrganizationId>
     {
         if (Status == OrganizationStatus.Archived)
             return Result.Failure(
-                Error.Validation("Organization.AlreadyArchived", "Organization is already archived"));
+                Error.Validation(ErrorCodes.OrganizationAlreadyArchived, "Organization is already archived"));
 
         // Only owners can archive
         var requestingMember = _members.FirstOrDefault(m => m.UserId == requestingUserId);
         if (requestingMember is null || requestingMember.Role != OrganizationMemberRole.Owner)
             return Result.Failure(
-                Error.Forbidden("Organization.InsufficientPermissions", "Only owners can archive the organization"));
+                Error.Forbidden(ErrorCodes.OrganizationInsufficientPermissions, "Only owners can archive the organization"));
 
         Status = OrganizationStatus.Archived;
 
@@ -214,23 +214,23 @@ public sealed class Organization : AggregateRoot<OrganizationId>
         var currentOwner = _members.FirstOrDefault(m => m.UserId == requestingUserId);
         if (currentOwner is null || currentOwner.Role != OrganizationMemberRole.Owner)
             return Result.Failure(
-                Error.Forbidden("Organization.NotOwner", "Only the organization owner can transfer ownership"));
+                Error.Forbidden(ErrorCodes.OrganizationNotOwner, "Only the organization owner can transfer ownership"));
 
         // New owner must be an active member
         var newOwner = _members.FirstOrDefault(m => m.UserId == newOwnerId);
         if (newOwner is null)
             return Result.Failure(
-                Error.NotFound("Organization.MemberNotFound", "New owner must be an active member"));
+                Error.NotFound(ErrorCodes.OrganizationMemberNotFound, "New owner must be an active member"));
 
         // Cannot transfer to self
         if (newOwnerId == requestingUserId)
             return Result.Failure(
-                Error.Validation("Organization.SelfTransfer", "Cannot transfer ownership to yourself"));
+                Error.Validation(ErrorCodes.OrganizationSelfTransfer, "Cannot transfer ownership to yourself"));
 
         // Cannot transfer if organization is archived
         if (Status == OrganizationStatus.Archived)
             return Result.Failure(
-                Error.Validation("Organization.Archived", "Cannot transfer ownership of archived organization"));
+                Error.Validation(ErrorCodes.OrganizationArchived, "Cannot transfer ownership of archived organization"));
 
         currentOwner.UpdateRole(OrganizationMemberRole.Admin);
         newOwner.UpdateRole(OrganizationMemberRole.Owner);
@@ -252,7 +252,7 @@ public sealed class Organization : AggregateRoot<OrganizationId>
         // In a real implementation, invitations would be stored in a separate collection
         // For now, just validate and return success as a placeholder
         if (invitationId == Guid.Empty)
-            return Result.Failure(Error.Validation("Invitation.Invalid", "Invalid invitation ID"));
+            return Result.Failure(Error.Validation(ErrorCodes.InvitationInvalid, "Invalid invitation ID"));
 
         RaiseDomainEvent(new InvitationCancelledDomainEvent(Id.Value, invitationId));
 
@@ -263,7 +263,7 @@ public sealed class Organization : AggregateRoot<OrganizationId>
     {
         // In a real implementation, this would reset the expiry and trigger email
         if (invitationId == Guid.Empty)
-            return Result.Failure(Error.Validation("Invitation.Invalid", "Invalid invitation ID"));
+            return Result.Failure(Error.Validation(ErrorCodes.InvitationInvalid, "Invalid invitation ID"));
 
         RaiseDomainEvent(new InvitationResentDomainEvent(Id.Value, invitationId));
 
