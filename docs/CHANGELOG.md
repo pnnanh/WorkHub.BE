@@ -13,12 +13,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 - `MediatorMigration` config with `Adapter` / `DualRun` modes for gradual transition
 - `DefaultRequestSenderAdapter` for backward compatibility
 - DualRun telemetry and result comparison metrics
+- Chat thread replies, pinned messages, room mute or unmute, room deletion, and mention notifications
+- Task labels, checklist reorder, due-today and due-this-week statistics, and bulk task operations
+- Chat schema migration `AddMessagePinAndRoomMuteSupport`
+- GraphQL mutations expanded from 4 to 10: `bulkUpdateTaskStatus`, `bulkAssignTasks`, `bulkCancelTasks`, `addTaskLabel`, `removeTaskLabel`, `reorderTaskChecklist`
+- GraphQL relationship fields: `User.teams`, `User.organizations`, `User.assignedTasks`, `Team.lead`, `Team.members`, `Meeting.organizer`
+- Batch query handlers: `GetUsersByIdsQuery`, `GetTeamsByIdsQuery`, `GetMeetingsByIdsQuery`, `GetTeamsByUserIdQuery`, `GetOrganizationsByUserIdQuery`
+- GraphQL subscription topic integration tests (`GQL-SUB-01`, `GQL-SUB-02`) validating all 9 topic naming patterns
+- GraphQL relationship resolver integration tests (`GQL-INT-08`, `GQL-INT-09`, `GQL-INT-10`)
 
 #### Changed
 
 - `IRequestSender` now resolves handlers directly via DI instead of MediatR
 - Module registration uses `AddModuleCqrs<T>()` instead of `AddModuleMediatR<T>()`
 - OutboxProcessor publishes via `IEventPublisher` instead of MediatR `IPublisher`
+- `UsersDataLoader`, `TeamsDataLoader`, `MeetingsDataLoader` now use batch queries (N+1 eliminated)
+- GraphQL `myTasks` query fixed to correctly filter by authenticated user's `AssigneeId`
+- `createTask`, `createTeam`, `createMeeting` mutations now enforce authentication guard consistently
 
 #### Removed
 

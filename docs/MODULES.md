@@ -124,11 +124,14 @@ CreatedAt DATETIME2, UpdatedAt DATETIME2?, IsDeleted BIT
 | `/api/v1/organizations/{id}/members/{userId}/role` | PUT | Change role | Owner |
 | `/api/v1/organizations/{id}/members` | GET | List members | Member |
 | `/api/v1/organizations/{id}/invite` | POST | Bulk invite | Owner/Admin |
+| `/api/v1/organizations/{id}/invitations` | POST | Invite single user | Owner/Admin |
 | `/api/v1/organizations/{id}/statistics` | GET | Get stats | Member |
 | `/api/v1/organizations/{id}/transfer-ownership` | PUT | Transfer ownership | Owner |
 | `/api/v1/organizations/{id}/invitations` | GET | List invitations | Owner/Admin |
 | `/api/v1/organizations/{id}/invitations/{inviteId}` | DELETE | Cancel invitation | Owner/Admin |
 | `/api/v1/organizations/{id}/invitations/{inviteId}/resend` | POST | Resend invitation | Owner/Admin |
+| `/api/v1/organizations/{id}/invitations/{inviteId}/accept` | POST | Accept invitation (contract) | Authenticated |
+| `/api/v1/organizations/{id}/invitations/{inviteId}/decline` | POST | Decline invitation (contract) | Authenticated |
 
 ### Key Business Rules
 
@@ -141,7 +144,7 @@ CreatedAt DATETIME2, UpdatedAt DATETIME2?, IsDeleted BIT
 
 ### Domain Events
 
-`OrganizationCreatedDomainEvent`, `MemberAddedDomainEvent`, `MemberRemovedDomainEvent`, `MemberRoleUpdatedDomainEvent`, `OrganizationArchivedDomainEvent`, `OwnershipTransferredDomainEvent`
+`OrganizationCreatedDomainEvent`, `MemberAddedDomainEvent`, `MemberRemovedDomainEvent`, `MemberRoleUpdatedDomainEvent`, `OrganizationArchivedDomainEvent`, `OwnershipTransferredDomainEvent`, `InvitationCreatedDomainEvent`, `InvitationCancelledDomainEvent`, `InvitationResentDomainEvent`, `InvitationAcceptedDomainEvent`, `InvitationDeclinedDomainEvent`
 
 ### Database Schema
 
@@ -243,7 +246,11 @@ Role NVARCHAR(20), JoinedAt DATETIME2
 | `/api/v1/tasks/{id}/unassign` | PUT | Unassign |
 | `/api/v1/tasks/{id}/status` | PUT | Change status |
 | `/api/v1/tasks/{id}/complete` | POST | Mark complete |
+| `/api/v1/tasks/bulk/status` | PUT | Bulk update status |
+| `/api/v1/tasks/bulk/assign` | PUT | Bulk assign |
+| `/api/v1/tasks/bulk/cancel` | POST | Bulk cancel |
 | `/api/v1/tasks` | GET | List (paginated, filtered) |
+| `/api/v1/tasks/my` | GET | Current user's tasks |
 | `/api/v1/tasks/search` | GET | Search tasks |
 | `/api/v1/tasks/overdue` | GET | Overdue tasks |
 | `/api/v1/tasks/statistics` | GET | Statistics |
@@ -251,12 +258,15 @@ Role NVARCHAR(20), JoinedAt DATETIME2
 | `/api/v1/tasks/{id}/checklist` | POST | Add checklist item |
 | `/api/v1/tasks/{id}/checklist/{itemId}/toggle` | PUT | Toggle item |
 | `/api/v1/tasks/{id}/checklist/{itemId}` | DELETE | Delete item |
+| `/api/v1/tasks/{id}/checklist/reorder` | PUT | Reorder checklist |
 | `/api/v1/tasks/{id}/reminder` | POST/DELETE | Set/remove reminder |
 | `/api/v1/tasks/{id}/history` | GET | Task history |
 | `/api/v1/tasks/{id}/duplicate` | POST | Duplicate task |
 | `/api/v1/tasks/{id}/attachments` | GET/POST | Attachments |
+| `/api/v1/tasks/{id}/labels` | POST | Add label |
+| `/api/v1/tasks/{id}/labels/{labelId}` | DELETE | Remove label |
 
-**Total: 26 endpoints**
+**Total: 32 endpoints**
 
 ### Key Business Rules
 
@@ -440,18 +450,22 @@ Description NVARCHAR(1000)?, Duration INT?, [Order] INT
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/v1/chat/rooms` | POST/GET | Create/list rooms |
-| `/api/v1/chat/rooms/{id}` | PUT | Update room |
+| `/api/v1/chat/rooms/{id}` | PUT/DELETE | Update or delete room |
 | `/api/v1/chat/rooms/{id}/members` | POST/DELETE/GET | Member management |
 | `/api/v1/chat/rooms/{id}/members/{userId}/role` | PUT | Change member role |
 | `/api/v1/chat/rooms/{id}/transfer-creator` | PUT | Transfer room creator |
 | `/api/v1/chat/rooms/{id}/messages` | POST/GET | Send/get messages |
+| `/api/v1/chat/rooms/{id}/messages/{parentMessageId}/replies` | GET | Thread replies |
 | `/api/v1/chat/messages/{id}` | PUT/DELETE | Edit/delete message |
+| `/api/v1/chat/messages/{id}/pin` | POST/DELETE | Pin or unpin message |
 | `/api/v1/chat/rooms/{id}/search` | GET | Search messages |
+| `/api/v1/chat/rooms/{id}/pinned` | GET | Pinned messages |
 | `/api/v1/chat/messages/{id}/react` | POST/DELETE | Add/remove reaction |
 | `/api/v1/chat/rooms/{id}/leave` | POST | Leave room |
+| `/api/v1/chat/rooms/{id}/mute` | POST/DELETE | Mute or unmute room |
 | `/api/v1/chat/rooms/{id}/read` | PUT | Mark as read |
 
-**Total: 17 endpoints** (including user presence endpoints)
+**Total: 24 endpoints**
 
 ### Real-Time (SignalR Hub: `/hubs/chat`)
 

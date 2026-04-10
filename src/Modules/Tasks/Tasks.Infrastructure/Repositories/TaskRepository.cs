@@ -20,6 +20,16 @@ public sealed class TaskRepository : EfRepositoryBase<TaskAggregate, TasksDbCont
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
     }
 
+    public async System.Threading.Tasks.Task<List<TaskAggregate>> GetByIdsAsync(
+        List<TaskId> ids,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Tasks
+            .Include(t => t.Comments)
+            .Where(t => ids.Contains(t.Id))
+            .ToListAsync(cancellationToken);
+    }
+
     public async System.Threading.Tasks.Task<List<TaskAggregate>> GetByOrganizationIdAsync(
         Guid organizationId,
         int pageNumber = 1,

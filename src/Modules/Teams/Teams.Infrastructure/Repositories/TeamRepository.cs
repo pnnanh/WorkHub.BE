@@ -20,6 +20,17 @@ public sealed class TeamRepository : EfRepositoryBase<TeamAggregate, TeamsDbCont
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
     }
 
+    public async Task<List<TeamAggregate>> GetByIdsAsync(
+        IReadOnlyList<TeamId> ids,
+        CancellationToken cancellationToken = default)
+    {
+        var rawIds = ids.Select(id => id.Value).ToList();
+        return await _context.Teams
+            .Include("_members")
+            .Where(t => rawIds.Contains(t.Id.Value))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<TeamAggregate?> GetByNameAsync(
         Guid organizationId,
         string name,

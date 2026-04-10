@@ -18,12 +18,18 @@ using Tasks.Application.Commands.CreateTask;
 using Tasks.Application.Commands.DeleteChecklistItem;
 using Tasks.Application.Commands.DeleteComment;
 using Tasks.Application.Commands.DuplicateTask;
+using Tasks.Application.Commands.AddLabel;
+using Tasks.Application.Commands.RemoveLabel;
+using Tasks.Application.Commands.ReorderChecklistItems;
 using Tasks.Application.Commands.RemoveReminder;
 using Tasks.Application.Commands.SetReminder;
 using Tasks.Application.Commands.ToggleChecklistItem;
 using Tasks.Application.Commands.UnassignTask;
 using Tasks.Application.Commands.UpdateComment;
 using Tasks.Application.Commands.UpdateTask;
+using Tasks.Application.Commands.BulkUpdateTaskStatus;
+using Tasks.Application.Commands.BulkAssignTask;
+using Tasks.Application.Commands.BulkCancelTasks;
 using Tasks.Application.Queries.GetOverdueTasks;
 using Tasks.Application.Queries.GetTaskAttachments;
 using Tasks.Application.Queries.GetTaskComments;
@@ -32,6 +38,7 @@ using Tasks.Application.Queries.GetTaskHistory;
 using Tasks.Application.Queries.GetTaskStatistics;
 using Tasks.Application.Queries.ListTasks;
 using Tasks.Application.Queries.SearchTasks;
+using Tasks.Application.ReadStores;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 
@@ -209,6 +216,15 @@ public sealed class TasksController : ControllerBase
         return result.ToActionResult(NoContent());
     }
 
+    [HttpPut("{id:guid}/checklist/reorder")]
+    public async Task<IActionResult> ReorderChecklistItems(Guid id, [FromBody] ReorderChecklistItemsRequest request, CancellationToken cancellationToken)
+    {
+        var command = new ReorderChecklistItemsCommand(id, request.OrderedItemIds);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
     [HttpPost("{id:guid}/reminder")]
     public async Task<IActionResult> SetReminder(Guid id, [FromBody] SetReminderRequest request, CancellationToken cancellationToken)
     {
@@ -239,9 +255,11 @@ public sealed class TasksController : ControllerBase
         [FromQuery] Guid? teamId,
         [FromQuery] TaskStatusEnum? status,
         [FromQuery] TaskPriorityEnum? priority,
-        [FromQuery] int pageNumber,
-        [FromQuery] int pageSize,
-        CancellationToken cancellationToken)
+        [FromQuery] TaskSortBy sortBy = TaskSortBy.CreatedAt,
+        [FromQuery] SortOrder sortOrder = SortOrder.Descending,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
         var query = new ListTasksQuery(
             organizationId,
@@ -249,6 +267,8 @@ public sealed class TasksController : ControllerBase
             null, // assigneeId - not filtered in this endpoint
             status,
             priority,
+            sortBy,
+            sortOrder,
             pageNumber > 0 ? pageNumber : 1,
             pageSize > 0 ? pageSize : 10);
         
@@ -261,9 +281,11 @@ public sealed class TasksController : ControllerBase
     public async Task<IActionResult> ListMyTasks(
         [FromServices] ICurrentUserService currentUserService,
         [FromQuery] TaskStatusEnum? status,
-        [FromQuery] int pageNumber,
-        [FromQuery] int pageSize,
-        CancellationToken cancellationToken)
+        [FromQuery] TaskSortBy sortBy = TaskSortBy.CreatedAt,
+        [FromQuery] SortOrder sortOrder = SortOrder.Descending,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
         if (currentUserService.UserId is not { } userId)
             return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
@@ -274,6 +296,8 @@ public sealed class TasksController : ControllerBase
             userId,
             status,
             null,
+            sortBy,
+            sortOrder,
             pageNumber > 0 ? pageNumber : 1,
             pageSize > 0 ? pageSize : 10);
         
@@ -376,5 +400,49 @@ public sealed class TasksController : ControllerBase
 
             return result.ToActionResult(NoContent());
         }
+
+    [HttpPost("{id:guid}/labels")]
+    public async Task<IActionResult> AddLabel(Guid id, [FromBody] AddLabelRequest request, CancellationToken cancellationToken)
+    {
+        var command = new AddLabelCommand(id, request.Name, request.Color);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(value => CreatedAtAction(nameof(GetTaskDetails), new { id }, new { labelId = value }));
     }
 
+    [HttpDelete("{id:guid}/labels/{labelId:guid}")]
+    public async Task<IActionResult> RemoveLabel(Guid id, Guid labelId, CancellationToken cancellationToken)
+    {
+        var command = new RemoveLabelCommand(id, labelId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
+    [HttpPut("bulk/status")]
+    public async Task<IActionResult> BulkUpdateStatus([FromBody] BulkUpdateTaskStatusRequest request, CancellationToken cancellationToken)
+    {
+        var command = new BulkUpdateTaskStatusCommand(request.TaskIds, request.NewStatus);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
+    [HttpPut("bulk/assign")]
+    public async Task<IActionResult> BulkAssign([FromBody] BulkAssignTaskRequest request, CancellationToken cancellationToken)
+    {
+        var command = new BulkAssignTaskCommand(request.TaskIds, request.AssigneeId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
+    [HttpPost("bulk/cancel")]
+    public async Task<IActionResult> BulkCancel([FromBody] BulkCancelTasksRequest request, CancellationToken cancellationToken)
+    {
+        var command = new BulkCancelTasksCommand(request.TaskIds);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+}

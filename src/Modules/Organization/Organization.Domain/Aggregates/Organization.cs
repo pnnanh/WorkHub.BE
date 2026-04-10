@@ -11,6 +11,7 @@ namespace Organization.Domain.Aggregates;
 public sealed class Organization : AggregateRoot<OrganizationId>
 {
     private readonly List<OrganizationMember> _members = new();
+    private readonly List<Invitation> _invitations = new();
 
     public OrganizationName Name { get; private set; } = null!;
     public string? Description { get; private set; }
@@ -18,6 +19,7 @@ public sealed class Organization : AggregateRoot<OrganizationId>
     public string? LogoUrl { get; private set; }
     public OrganizationStatus Status { get; private set; }
     public IReadOnlyCollection<OrganizationMember> Members => _members.AsReadOnly();
+    public IReadOnlyCollection<Invitation> Invitations => _invitations.AsReadOnly();
 
     private Organization() { } // EF Core
 
@@ -249,24 +251,114 @@ public sealed class Organization : AggregateRoot<OrganizationId>
 
     public Result CancelInvitation(Guid invitationId)
     {
-        // In a real implementation, invitations would be stored in a separate collection
-        // For now, just validate and return success as a placeholder
         if (invitationId == Guid.Empty)
             return Result.Failure(Error.Validation(ErrorCodes.InvitationInvalid, "Invalid invitation ID"));
 
-        RaiseDomainEvent(new InvitationCancelledDomainEvent(Id.Value, invitationId));
+        var invitation = _invitations.FirstOrDefault(i => i.Id == invitationId);
+        if (invitation is null)
+            return Result.Failure(Error.NotFound(ErrorCodes.InvitationNotFound, "Invitation not found"));
 
+        var result = invitation.Cancel();
+        if (result.IsFailure)
+            return result;
+
+        RaiseDomainEvent(new InvitationCancelledDomainEvent(Id.Value, invitationId));
         return Result.Success();
     }
 
-    public Result ResendInvitation(Guid invitationId)
+    public Result ResendInvitation(Guid invitationId, DateTime utcNow)
     {
-        // In a real implementation, this would reset the expiry and trigger email
         if (invitationId == Guid.Empty)
             return Result.Failure(Error.Validation(ErrorCodes.InvitationInvalid, "Invalid invitation ID"));
 
-        RaiseDomainEvent(new InvitationResentDomainEvent(Id.Value, invitationId));
+        var invitation = _invitations.FirstOrDefault(i => i.Id == invitationId);
+        if (invitation is null)
+            return Result.Failure(Error.NotFound(ErrorCodes.InvitationNotFound, "Invitation not found"));
 
+        var newExpiresAt = utcNow.AddDays(7);
+        var result = invitation.Resend(newExpiresAt);
+        if (result.IsFailure)
+            return result;
+
+        RaiseDomainEvent(new InvitationResentDomainEvent(Id.Value, invitationId));
         return Result.Success();
+    }
+
+    public Result AcceptInvitation(Guid invitationId)
+    {
+        if (invitationId == Guid.Empty)
+            return Result.Failure(Error.Validation(ErrorCodes.InvitationInvalid, "Invalid invitation ID"));
+
+        var invitation = _invitations.FirstOrDefault(i => i.Id == invitationId);
+        if (invitation is null)
+            return Result.Failure(Error.NotFound(ErrorCodes.InvitationNotFound, "Invitation not found"));
+
+        var result = invitation.Accept();
+        if (result.IsFailure)
+            return result;
+
+        RaiseDomainEvent(new InvitationAcceptedDomainEvent(Id.Value, invitationId, invitation.Email));
+        return Result.Success();
+    }
+
+    public Result DeclineInvitation(Guid invitationId)
+    {
+        if (invitationId == Guid.Empty)
+            return Result.Failure(Error.Validation(ErrorCodes.InvitationInvalid, "Invalid invitation ID"));
+
+        var invitation = _invitations.FirstOrDefault(i => i.Id == invitationId);
+        if (invitation is null)
+            return Result.Failure(Error.NotFound(ErrorCodes.InvitationNotFound, "Invitation not found"));
+
+        var result = invitation.Decline();
+        if (result.IsFailure)
+            return result;
+
+        RaiseDomainEvent(new InvitationDeclinedDomainEvent(Id.Value, invitationId, invitation.Email));
+        return Result.Success();
+    }
+
+    public Result<Guid> InviteUser(
+        string email,
+        OrganizationMemberRole role,
+        Guid invitedByUserId,
+        DateTime utcNow)
+    {
+        if (Status == OrganizationStatus.Archived)
+            return Result<Guid>.Failure(
+                Error.Validation(ErrorCodes.OrganizationArchived, "Cannot invite members to an archived organization"));
+
+        var requestingMember = _members.FirstOrDefault(m => m.UserId == invitedByUserId);
+        if (requestingMember is null || (requestingMember.Role != OrganizationMemberRole.Owner && requestingMember.Role != OrganizationMemberRole.Admin))
+            return Result<Guid>.Failure(
+                Error.Forbidden(ErrorCodes.OrganizationInsufficientPermissions, "Only owners and admins can invite members"));
+
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+
+        // Cannot invite existing members (matched by email)
+        if (_members.Any(m => false)) // Email not stored on member; pre-check done in handler via Users service
+        {
+            /* no-op: real duplicate check done at handler level via Users integration service */
+        }
+
+        // Cannot have duplicate pending invitation for same email
+        if (_invitations.Any(i => i.Email == normalizedEmail && i.IsPending()))
+            return Result<Guid>.Failure(
+                Error.Validation(ErrorCodes.InvitationAlreadyProcessed, "A pending invitation already exists for this email"));
+
+        var invitationId = Guid.NewGuid();
+        var expiresAt = utcNow.AddDays(7);
+        var invitation = new Invitation(invitationId, Id.Value, normalizedEmail, invitedByUserId, role, expiresAt);
+        _invitations.Add(invitation);
+
+        RaiseDomainEvent(new InvitationCreatedDomainEvent(
+            Id.Value,
+            invitationId,
+            normalizedEmail,
+            role,
+            invitedByUserId,
+            expiresAt));
+
+        return Result<Guid>.Success(invitationId);
     }
 }

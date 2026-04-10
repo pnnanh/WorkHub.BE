@@ -57,6 +57,9 @@ public sealed class MessageConfiguration : IEntityTypeConfiguration<MessageAggre
 
         builder.Property(m => m.EditedAt);
         builder.Property(m => m.IsDeleted).IsRequired();
+        builder.Property(m => m.IsPinned).IsRequired();
+        builder.Property(m => m.PinnedById);
+        builder.Property(m => m.PinnedAt);
 
         builder.HasMany<Domain.Entities.MessageReaction>("_reactions")
             .WithOne()

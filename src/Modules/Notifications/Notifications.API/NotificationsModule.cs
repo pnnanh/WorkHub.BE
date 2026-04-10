@@ -25,6 +25,7 @@ public static class NotificationsModule
 
         // Read Stores
         services.AddScoped<INotificationReadStore, NotificationReadStore>();
+        services.AddScoped<INotificationSettingsStore, NotificationSettingsStore>();
 
         // CQRS handlers + FluentValidation
         services.AddModuleCqrs<NotificationsApplicationMarker>();

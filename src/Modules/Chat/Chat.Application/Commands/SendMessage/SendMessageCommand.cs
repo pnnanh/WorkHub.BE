@@ -6,4 +6,5 @@ namespace Chat.Application.Commands.SendMessage;
 public sealed record SendMessageCommand(
     Guid RoomId,
     string Content,
-    List<string>? AttachmentUrls) : ICommand<Result<Guid>>;
+    List<string>? AttachmentUrls,
+    Guid? ParentMessageId = null) : ICommand<Result<Guid>>;

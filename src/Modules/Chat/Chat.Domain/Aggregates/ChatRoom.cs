@@ -287,4 +287,55 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
 
             return Result.Success();
         }
+
+        public Result Delete(Guid requestingUserId)
+        {
+            if (Type == ChatRoomType.Direct)
+                return Result.Failure(
+                    Error.Validation(ErrorCodes.ChatRoomCannotDeleteDirectChat, "Cannot delete direct chat"));
+
+            if (requestingUserId != CreatorId)
+                return Result.Failure(
+                    Error.Forbidden(ErrorCodes.ChatRoomNotCreator, "Only the creator can delete the room"));
+
+            RaiseDomainEvent(new ChatRoomDeletedDomainEvent(Id.Value, requestingUserId));
+
+            return Result.Success();
+        }
+
+        public Result MuteForUser(Guid userId, DateTime? mutedUntil)
+        {
+            var member = _members.FirstOrDefault(m => m.UserId == userId);
+            if (member is null)
+                return Result.Failure(
+                    Error.NotFound(ErrorCodes.ChatRoomMemberNotFound, "Member not found"));
+
+            if (member.IsMuted)
+                return Result.Failure(
+                    Error.Validation(ErrorCodes.ChatRoomMemberAlreadyMuted, "Room is already muted"));
+
+            member.Mute(mutedUntil);
+
+            RaiseDomainEvent(new RoomMutedDomainEvent(Id.Value, userId, mutedUntil));
+
+            return Result.Success();
+        }
+
+        public Result UnmuteForUser(Guid userId)
+        {
+            var member = _members.FirstOrDefault(m => m.UserId == userId);
+            if (member is null)
+                return Result.Failure(
+                    Error.NotFound(ErrorCodes.ChatRoomMemberNotFound, "Member not found"));
+
+            if (!member.IsMuted)
+                return Result.Failure(
+                    Error.Validation(ErrorCodes.ChatRoomMemberNotMuted, "Room is not muted"));
+
+            member.Unmute();
+
+            RaiseDomainEvent(new RoomUnmutedDomainEvent(Id.Value, userId));
+
+            return Result.Success();
+        }
     }

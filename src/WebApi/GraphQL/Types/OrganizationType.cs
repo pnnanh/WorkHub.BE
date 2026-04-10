@@ -55,3 +55,22 @@ public class OrganizationType : ObjectType<OrganizationDetailsDto>
             .Description("Number of members in the organization");
     }
 }
+
+/// <summary>
+/// GraphQL type for Organization list item (lightweight representation)
+/// </summary>
+public class OrganizationListItemType : ObjectType<Organization.Application.Queries.ListOrganizations.OrganizationListItemDto>
+{
+    protected override void Configure(IObjectTypeDescriptor<Organization.Application.Queries.ListOrganizations.OrganizationListItemDto> descriptor)
+    {
+        descriptor.Name("OrganizationListItem");
+
+        descriptor.Field(o => o.Id).Type<NonNullType<UuidType>>();
+        descriptor.Field(o => o.Name).Type<NonNullType<StringType>>();
+        descriptor.Field(o => o.Industry).Type<StringType>();
+        descriptor.Field(o => o.LogoUrl).Type<StringType>();
+        descriptor.Field(o => o.Status).Type<NonNullType<EnumType<SharedKernel.Domain.Enums.OrganizationStatus>>>();
+        descriptor.Field(o => o.MemberCount).Type<NonNullType<IntType>>();
+        descriptor.Field(o => o.CreatedAt).Type<NonNullType<DateTimeType>>();
+    }
+}

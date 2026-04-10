@@ -10,6 +10,8 @@ public sealed class RoomMember : Entity<Guid>
     public RoomMemberRole Role { get; private set; }
     public DateTime JoinedAt { get; private set; }
     public Guid? LastReadMessageId { get; private set; }
+    public bool IsMuted { get; private set; }
+    public DateTime? MutedUntil { get; private set; }
 
     private RoomMember() { } // EF Core
 
@@ -40,5 +42,17 @@ public sealed class RoomMember : Entity<Guid>
         internal void UpdateRole(RoomMemberRole newRole)
         {
             Role = newRole;
+        }
+
+        internal void Mute(DateTime? mutedUntil)
+        {
+            IsMuted = true;
+            MutedUntil = mutedUntil;
+        }
+
+        internal void Unmute()
+        {
+            IsMuted = false;
+            MutedUntil = null;
         }
     }

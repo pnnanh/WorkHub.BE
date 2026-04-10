@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using Tasks.Application.ReadStores;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
 
@@ -9,10 +10,12 @@ internal sealed class GetTaskHistoryQueryHandler
     : IQueryHandler<GetTaskHistoryQuery, Result<List<TaskHistoryDto>>>
 {
     private readonly ITaskRepository _taskRepository;
+    private readonly ITasksReadStore _readStore;
 
-    public GetTaskHistoryQueryHandler(ITaskRepository taskRepository)
+    public GetTaskHistoryQueryHandler(ITaskRepository taskRepository, ITasksReadStore readStore)
     {
         _taskRepository = taskRepository;
+        _readStore = readStore;
     }
 
     public async Task<Result<List<TaskHistoryDto>>> Handle(
@@ -27,9 +30,7 @@ internal sealed class GetTaskHistoryQueryHandler
             return Result<List<TaskHistoryDto>>.Failure(
                 Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
-        return Result<List<TaskHistoryDto>>.Failure(
-            Error.Validation(
-                ErrorCodes.FeatureNotImplemented,
-                "Task history retrieval is not implemented yet"));
+        var history = await _readStore.GetHistoryAsync(request.TaskId, cancellationToken);
+        return Result<List<TaskHistoryDto>>.Success(history);
     }
 }

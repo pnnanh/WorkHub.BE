@@ -59,6 +59,7 @@ public static class ErrorCodes
     public const string ChatRoomCannotAddToDirectChat = "ChatRoom.CannotAddToDirectChat";
     public const string ChatRoomCannotChangeCreatorRole = "ChatRoom.CannotChangeCreatorRole";
     public const string ChatRoomCannotChangeRoleInDirectChat = "ChatRoom.CannotChangeRoleInDirectChat";
+    public const string ChatRoomCannotDeleteDirectChat = "ChatRoom.CannotDeleteDirectChat";
     public const string ChatRoomCannotRemoveCreator = "ChatRoom.CannotRemoveCreator";
     public const string ChatRoomCannotRemoveFromDirectChat = "ChatRoom.CannotRemoveFromDirectChat";
     public const string ChatRoomCannotTransferInDirectChat = "ChatRoom.CannotTransferInDirectChat";
@@ -70,7 +71,9 @@ public static class ErrorCodes
     public const string ChatRoomGroupNameRequired = "ChatRoom.GroupNameRequired";
     public const string ChatRoomInsufficientPermission = "ChatRoom.InsufficientPermission";
     public const string ChatRoomMemberAlreadyExists = "ChatRoom.MemberAlreadyExists";
+    public const string ChatRoomMemberAlreadyMuted = "ChatRoom.MemberAlreadyMuted";
     public const string ChatRoomMemberNotFound = "ChatRoom.MemberNotFound";
+    public const string ChatRoomMemberNotMuted = "ChatRoom.MemberNotMuted";
     public const string ChatRoomNameTooLong = "ChatRoom.NameTooLong";
     public const string ChatRoomNewCreatorNotMember = "ChatRoom.NewCreatorNotMember";
     public const string ChatRoomNotCreator = "ChatRoom.NotCreator";
@@ -112,7 +115,12 @@ public static class ErrorCodes
     public const string ConfigurationDefaultConnectionMissing = "Configuration.DefaultConnectionMissing";
     public const string ConfigurationJwtSecretKeyMissing = "Configuration.JwtSecretKeyMissing";
     public const string IdempotencyDuplicateRequest = "Idempotency.DuplicateRequest";
+    public const string InvitationAlreadyProcessed = "Invitation.AlreadyProcessed";
+    public const string InvitationCancelled = "Invitation.Cancelled";
+    public const string InvitationExpired = "Invitation.Expired";
     public const string InvitationInvalid = "Invitation.Invalid";
+    public const string InvitationNotFound = "Invitation.NotFound";
+    public const string InvitationNotPending = "Invitation.NotPending";
     public const string MeetingAlreadyStarted = "Meeting.AlreadyStarted";
     public const string MeetingAttendeeAlreadyExists = "Meeting.AttendeeAlreadyExists";
     public const string MeetingAttendeeNotFound = "Meeting.AttendeeNotFound";
@@ -143,6 +151,7 @@ public static class ErrorCodes
     public const string MeetingTitleTooShort = "Meeting.Title.TooShort";
     public const string MessagingRabbitMqConnectionFailed = "Messaging.RabbitMqConnectionFailed";
     public const string MessageAlreadyDeleted = "Message.AlreadyDeleted";
+    public const string MessageAlreadyPinned = "Message.AlreadyPinned";
     public const string MessageCannotEditDeleted = "Message.CannotEditDeleted";
     public const string MessageCannotReactToDeleted = "Message.CannotReactToDeleted";
     public const string MessageContentEmpty = "Message.Content.Empty";
@@ -150,6 +159,7 @@ public static class ErrorCodes
     public const string MessageDeleteTimeExpired = "Message.DeleteTimeExpired";
     public const string MessageEditTimeExpired = "Message.EditTimeExpired";
     public const string MessageNotFound = "Message.NotFound";
+    public const string MessageNotPinned = "Message.NotPinned";
     public const string MessageNotSender = "Message.NotSender";
     public const string MessageReactionNotFound = "Message.ReactionNotFound";
     public const string MessageTooManyAttachments = "Message.TooManyAttachments";
@@ -201,6 +211,7 @@ public static class ErrorCodes
     public const string TaskChecklistEmpty = "Task.Checklist.Empty";
     public const string TaskChecklistMaxItems = "Task.Checklist.MaxItems";
     public const string TaskChecklistNotFound = "Task.Checklist.NotFound";
+    public const string TaskChecklistReorderInvalid = "Task.Checklist.Reorder.Invalid";
     public const string TaskChecklistTooLong = "Task.Checklist.TooLong";
     public const string TaskCommentEditExpired = "Task.Comment.EditExpired";
     public const string TaskCommentEmpty = "Task.Comment.Empty";
@@ -210,6 +221,11 @@ public static class ErrorCodes
     public const string TaskCompleted = "Task.Completed";
     public const string TaskDueDatePast = "Task.DueDate.Past";
     public const string TaskInvalidStatus = "Task.InvalidStatus";
+    public const string TaskLabelAlreadyExists = "Task.Label.AlreadyExists";
+    public const string TaskLabelMaxItems = "Task.Label.MaxItems";
+    public const string TaskLabelNameEmpty = "Task.Label.Name.Empty";
+    public const string TaskLabelNameTooLong = "Task.Label.Name.TooLong";
+    public const string TaskLabelNotFound = "Task.Label.NotFound";
     public const string TaskInvalidStatusTransition = "Task.InvalidStatusTransition";
     public const string TaskNotFound = "Task.NotFound";
     public const string TaskReminderAfterDueDate = "Task.Reminder.AfterDueDate";
@@ -218,6 +234,9 @@ public static class ErrorCodes
     public const string TaskTitleEmpty = "Task.Title.Empty";
     public const string TaskTitleTooLong = "Task.Title.TooLong";
     public const string TaskTitleTooShort = "Task.Title.TooShort";
+    public const string TaskBulkMaxItems = "Task.Bulk.MaxItems";
+    public const string TaskBulkEmpty = "Task.Bulk.Empty";
+    public const string TaskBulkPartialNotFound = "Task.Bulk.PartialNotFound";
     public const string TeamAlreadyArchived = "Team.AlreadyArchived";
     public const string TeamArchived = "Team.Archived";
     public const string TeamCannotRemoveLead = "Team.CannotRemoveLead";

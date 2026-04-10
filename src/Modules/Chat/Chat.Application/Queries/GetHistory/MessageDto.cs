@@ -14,4 +14,6 @@ public sealed record MessageDto(
     DateTime SentAt,
     DateTime? EditedAt,
     bool IsDeleted,
-    List<MessageReactionDto> Reactions);
+    List<MessageReactionDto> Reactions,
+    Guid? ParentMessageId,
+    int ReplyCount);

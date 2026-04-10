@@ -4,4 +4,5 @@ namespace Chat.API.Requests;
 
 public sealed record SendMessageRequest(
     string Content,
-    List<string>? AttachmentUrls);
+    List<string>? AttachmentUrls,
+    Guid? ParentMessageId = null);

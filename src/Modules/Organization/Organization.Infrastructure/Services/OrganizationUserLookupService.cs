@@ -1,21 +1,26 @@
 using Organization.Application.Services;
-using Users.Domain.Aggregates;
-using Users.Domain.Repositories;
+using SharedKernel.Domain.Enums;
+using SharedKernel.Interfaces;
 
 namespace Organization.Infrastructure.Services;
 
 public sealed class OrganizationUserLookupService : IOrganizationUserLookupService
 {
-    private readonly IUserRepository _userRepository;
+    private readonly IUserIdentityIntegrationService _userIdentityIntegrationService;
 
-    public OrganizationUserLookupService(IUserRepository userRepository)
+    public OrganizationUserLookupService(IUserIdentityIntegrationService userIdentityIntegrationService)
     {
-        _userRepository = userRepository;
+        _userIdentityIntegrationService = userIdentityIntegrationService;
     }
 
     public async Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(new UserId(userId), cancellationToken);
-        return user is not null;
+        return await _userIdentityIntegrationService.ExistsAsync(userId, cancellationToken);
+    }
+
+    public async Task<bool> IsActiveAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _userIdentityIntegrationService.GetByIdAsync(userId, cancellationToken);
+        return user is not null && user.Status == UserStatus.Active;
     }
 }

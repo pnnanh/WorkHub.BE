@@ -88,6 +88,65 @@ namespace Organization.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Organization.Domain.Entities.Invitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("InvitedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OrganizationId_FK")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ResendCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId_FK");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("OrganizationId_FK", "Email");
+
+                    b.HasIndex("OrganizationId_FK", "Email", "Status");
+
+                    b.ToTable("Invitations", "organization");
+                });
+
             modelBuilder.Entity("Organization.Domain.Entities.OrganizationMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -132,6 +191,16 @@ namespace Organization.Infrastructure.Migrations
                     b.ToTable("OrganizationMembers", "organization");
                 });
 
+            modelBuilder.Entity("Organization.Domain.Entities.Invitation", b =>
+                {
+                    b.HasOne("Organization.Domain.Aggregates.Organization", null)
+                        .WithMany("_invitations")
+                        .HasForeignKey("OrganizationId_FK")
+                        .HasPrincipalKey("Id_Guid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Organization.Domain.Entities.OrganizationMember", b =>
                 {
                     b.HasOne("Organization.Domain.Aggregates.Organization", null)
@@ -144,6 +213,8 @@ namespace Organization.Infrastructure.Migrations
 
             modelBuilder.Entity("Organization.Domain.Aggregates.Organization", b =>
                 {
+                    b.Navigation("_invitations");
+
                     b.Navigation("_members");
                 });
 #pragma warning restore 612, 618

@@ -9,6 +9,7 @@ public sealed record OrganizationStatisticsDto(
     int TotalMembers,
     int ActiveMembers,
     int TotalTeams,
+    int PendingInvitations,
     int TotalTasks,
     int CompletedTasks,
     int TotalMeetings

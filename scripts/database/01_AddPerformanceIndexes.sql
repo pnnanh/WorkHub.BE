@@ -15,7 +15,18 @@ GO
 -- ============================================
 
 -- Index for filtering by assignee and status (most common query)
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Tasks_AssigneeId_Status')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('tasks.Tasks')
+            AND name = 'IX_Tasks_AssigneeId_Status'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('tasks.Tasks')
+            AND name = 'IX_Tasks_AssigneeId_Status'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Tasks_AssigneeId_Status
     ON tasks.Tasks(AssigneeId, Status)
@@ -27,7 +38,18 @@ END
 GO
 
 -- Index for organization queries with sorting
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Tasks_OrganizationId_CreatedAt')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('tasks.Tasks')
+            AND name = 'IX_Tasks_OrganizationId_CreatedAt'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('tasks.Tasks')
+            AND name = 'IX_Tasks_OrganizationId_CreatedAt'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Tasks_OrganizationId_CreatedAt
     ON tasks.Tasks(OrganizationId, CreatedAt DESC)
@@ -39,7 +61,18 @@ END
 GO
 
 -- Index for team tasks
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Tasks_TeamId_Status')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('tasks.Tasks')
+            AND name = 'IX_Tasks_TeamId_Status'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('tasks.Tasks')
+            AND name = 'IX_Tasks_TeamId_Status'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Tasks_TeamId_Status
     ON tasks.Tasks(TeamId, Status)
@@ -53,7 +86,18 @@ GO
 
 -- Index for due date queries (overdue tasks)
 -- Note: Removed filtered index due to Status conversion; using regular index
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Tasks_DueDate_Status')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('tasks.Tasks')
+            AND name = 'IX_Tasks_DueDate_Status'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('tasks.Tasks')
+            AND name = 'IX_Tasks_DueDate_Status'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Tasks_DueDate_Status
     ON tasks.Tasks(DueDate, Status)
@@ -69,7 +113,18 @@ GO
 -- ============================================
 
 -- Index for user notifications (most critical)
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Notifications_UserId_IsRead_CreatedAt')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('notifications.Notifications')
+            AND name = 'IX_Notifications_UserId_IsRead_CreatedAt'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('notifications.Notifications')
+            AND name = 'IX_Notifications_UserId_IsRead_CreatedAt'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Notifications_UserId_IsRead_CreatedAt
     ON notifications.Notifications(UserId, IsRead, CreatedAt DESC)
@@ -81,7 +136,18 @@ END
 GO
 
 -- Index for unread count queries
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Notifications_UserId_IsRead')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('notifications.Notifications')
+            AND name = 'IX_Notifications_UserId_IsRead'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('notifications.Notifications')
+            AND name = 'IX_Notifications_UserId_IsRead'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Notifications_UserId_IsRead
     ON notifications.Notifications(UserId, IsRead)
@@ -97,7 +163,18 @@ GO
 -- ============================================
 
 -- Index for room messages with ordering (using ChatRoomId instead of RoomId)
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ChatMessages_ChatRoomId_CreatedAt')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('chat.Messages')
+            AND name = 'IX_ChatMessages_ChatRoomId_CreatedAt'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('chat.Messages')
+            AND name = 'IX_ChatMessages_ChatRoomId_CreatedAt'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_ChatMessages_ChatRoomId_CreatedAt
     ON chat.Messages(ChatRoomId, CreatedAt DESC)
@@ -109,7 +186,18 @@ END
 GO
 
 -- Index for user's chat rooms (using ChatRoomId_FK)
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_RoomMembers_UserId')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('chat.RoomMembers')
+            AND name = 'IX_RoomMembers_UserId'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('chat.RoomMembers')
+            AND name = 'IX_RoomMembers_UserId'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_RoomMembers_UserId
     ON chat.RoomMembers(UserId)
@@ -125,7 +213,18 @@ GO
 -- ============================================
 
 -- Index for upcoming meetings (removed filter due to Status conversion)
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Meetings_StartTime_Status')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('meetings.Meetings')
+            AND name = 'IX_Meetings_StartTime_Status'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('meetings.Meetings')
+            AND name = 'IX_Meetings_StartTime_Status'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Meetings_StartTime_Status
     ON meetings.Meetings(StartTime, Status)
@@ -137,7 +236,18 @@ END
 GO
 
 -- Index for organizer meetings (using OrganizerId instead of OrganizationId)
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Meetings_OrganizerId_StartTime')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('meetings.Meetings')
+            AND name = 'IX_Meetings_OrganizerId_StartTime'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('meetings.Meetings')
+            AND name = 'IX_Meetings_OrganizerId_StartTime'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_Meetings_OrganizerId_StartTime
     ON meetings.Meetings(OrganizerId, StartTime DESC)
@@ -154,7 +264,18 @@ GO
 
 -- Note: IX_Users_Email may already exist from EF migrations
 -- Index for organization members (using correct schema)
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_OrganizationMembers_UserId')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('organization.OrganizationMembers')
+            AND name = 'IX_OrganizationMembers_UserId'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('organization.OrganizationMembers')
+            AND name = 'IX_OrganizationMembers_UserId'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_OrganizationMembers_UserId
     ON organization.OrganizationMembers(UserId)
@@ -170,7 +291,18 @@ GO
 -- ============================================
 
 -- Index for user calendar events (using CreatorId instead of UserId)
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_CalendarEvents_CreatorId_StartTime')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('calendar.CalendarEvents')
+            AND name = 'IX_CalendarEvents_CreatorId_StartTime'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('calendar.CalendarEvents')
+            AND name = 'IX_CalendarEvents_CreatorId_StartTime'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_CalendarEvents_CreatorId_StartTime
     ON calendar.CalendarEvents(CreatorId, StartTime DESC)
@@ -186,7 +318,18 @@ GO
 -- ============================================
 
 -- Index for entity audit trail
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_AuditLogs_EntityId_Timestamp')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('auditlog.AuditLogs')
+            AND name = 'IX_AuditLogs_EntityId_Timestamp'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('auditlog.AuditLogs')
+            AND name = 'IX_AuditLogs_EntityId_Timestamp'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_AuditLogs_EntityId_Timestamp
     ON auditlog.AuditLogs(EntityId, Timestamp DESC)
@@ -199,7 +342,18 @@ END
 GO
 
 -- Index for user activity
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_AuditLogs_UserId_Timestamp')
+IF NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID('auditlog.AuditLogs')
+            AND name = 'IX_AuditLogs_UserId_Timestamp'
+)
+AND NOT EXISTS (
+        SELECT 1
+        FROM sys.stats
+        WHERE object_id = OBJECT_ID('auditlog.AuditLogs')
+            AND name = 'IX_AuditLogs_UserId_Timestamp'
+)
 BEGIN
     CREATE NONCLUSTERED INDEX IX_AuditLogs_UserId_Timestamp
     ON auditlog.AuditLogs(UserId, Timestamp DESC)

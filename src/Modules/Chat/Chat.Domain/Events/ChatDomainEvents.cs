@@ -30,6 +30,7 @@ public sealed record MessageSentDomainEvent(
 
 public sealed record MessageEditedDomainEvent(
     Guid MessageId,
+    Guid ChatRoomId,
     string NewContent) : DomainEvent;
 
 public sealed record MessageDeletedDomainEvent(
@@ -59,3 +60,31 @@ public sealed record MemberRoleChangedDomainEvent(
 public sealed record ChatRoomUpdatedDomainEvent(
     Guid ChatRoomId,
     string? NewName) : DomainEvent;
+
+public sealed record ChatRoomDeletedDomainEvent(
+    Guid ChatRoomId,
+    Guid DeletedById) : DomainEvent;
+
+public sealed record MessagePinnedDomainEvent(
+    Guid MessageId,
+    Guid ChatRoomId,
+    Guid PinnedById) : DomainEvent;
+
+public sealed record MessageUnpinnedDomainEvent(
+    Guid MessageId,
+    Guid ChatRoomId) : DomainEvent;
+
+public sealed record RoomMutedDomainEvent(
+    Guid ChatRoomId,
+    Guid UserId,
+    DateTime? MutedUntil) : DomainEvent;
+
+public sealed record RoomUnmutedDomainEvent(
+    Guid ChatRoomId,
+    Guid UserId) : DomainEvent;
+
+public sealed record UsersMentionedDomainEvent(
+    Guid MessageId,
+    Guid ChatRoomId,
+    Guid SenderId,
+    List<Guid> MentionedUserIds) : DomainEvent;

@@ -25,6 +25,8 @@ internal sealed class ListTasksQueryHandler
             AssigneeId: request.AssigneeId,
             Status: request.Status,
             Priority: request.Priority,
+            SortBy: request.SortBy,
+            SortOrder: request.SortOrder,
             PageNumber: request.PageNumber,
             PageSize: request.PageSize);
 

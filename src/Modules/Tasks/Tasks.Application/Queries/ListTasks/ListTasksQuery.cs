@@ -1,6 +1,7 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Pagination;
 using BuildingBlocks.Results;
+using Tasks.Application.ReadStores;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 
@@ -12,5 +13,7 @@ Guid? TeamId = null,
 Guid? AssigneeId = null,
 TaskStatusEnum? Status = null,
 TaskPriorityEnum? Priority = null,
+TaskSortBy SortBy = TaskSortBy.CreatedAt,
+SortOrder SortOrder = SortOrder.Descending,
 int PageNumber = 1,
 int PageSize = 10) : IQuery<Result<PagedList<TaskListItemDto>>>;

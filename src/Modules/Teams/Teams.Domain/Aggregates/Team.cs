@@ -116,16 +116,16 @@ public sealed class Team : AggregateRoot<TeamId>
         return Result.Success();
     }
 
-    public Result RemoveMember(Guid userId, Guid requestingUserId)
+    public Result RemoveMember(Guid userId, Guid requestingUserId, bool isOrgAdmin = false)
     {
         if (Status == TeamStatus.Archived)
             return Result.Failure(
                 Error.Validation(ErrorCodes.TeamArchived, "Cannot remove members from archived team"));
 
-        // Check if requesting user is lead
-        if (requestingUserId != LeadId)
+        // Check if requesting user is lead or org admin/owner
+        if (requestingUserId != LeadId && !isOrgAdmin)
             return Result.Failure(
-                Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only team lead can remove members"));
+                Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only team lead or organization admin can remove members"));
 
         // Cannot remove the lead
         if (userId == LeadId)
@@ -177,16 +177,16 @@ public sealed class Team : AggregateRoot<TeamId>
         return Result.Success();
     }
 
-    public Result Archive(Guid requestingUserId)
+    public Result Archive(Guid requestingUserId, bool isOrgAdmin = false)
     {
         if (Status == TeamStatus.Archived)
             return Result.Failure(
                 Error.Validation(ErrorCodes.TeamAlreadyArchived, "Team is already archived"));
 
-        // Only lead can archive
-        if (requestingUserId != LeadId)
+        // Lead or org admin/owner can archive
+        if (requestingUserId != LeadId && !isOrgAdmin)
             return Result.Failure(
-                Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only team lead can archive the team"));
+                Error.Forbidden(ErrorCodes.TeamInsufficientPermissions, "Only team lead or organization admin can archive the team"));
 
         Status = TeamStatus.Archived;
 

@@ -9,6 +9,7 @@ public interface IChatRoomRepository
     System.Threading.Tasks.Task<ChatRoom?> GetDirectRoomAsync(Guid user1Id, Guid user2Id, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task AddAsync(ChatRoom chatRoom, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task UpdateAsync(ChatRoom chatRoom, CancellationToken cancellationToken = default);
+    System.Threading.Tasks.Task DeleteAsync(ChatRoom chatRoom, CancellationToken cancellationToken = default);
 }
 
 public interface IMessageRepository

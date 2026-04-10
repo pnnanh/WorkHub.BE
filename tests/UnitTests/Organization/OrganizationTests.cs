@@ -169,6 +169,74 @@ public class OrganizationTests
         result.Error.Code.Should().Be("Organization.Archived");
     }
 
+    [Fact(DisplayName = "ORG-P1-INV-01 Cancel invitation should update status")]
+    public void CancelInvitation_ShouldSucceed_WhenInvitationIsPending()
+    {
+        var ownerId = Guid.NewGuid();
+        var organization = CreateOrganization(ownerId);
+        var invitationId = organization.InviteUser(
+            "member@workhub.local",
+            OrganizationMemberRole.Member,
+            ownerId,
+            DateTime.UtcNow).Value;
+
+        var result = organization.CancelInvitation(invitationId);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact(DisplayName = "ORG-P1-INV-02 Resend invitation should fail if invitation is cancelled")]
+    public void ResendInvitation_ShouldFail_WhenInvitationIsCancelled()
+    {
+        var ownerId = Guid.NewGuid();
+        var organization = CreateOrganization(ownerId);
+        var invitationId = organization.InviteUser(
+            "member@workhub.local",
+            OrganizationMemberRole.Member,
+            ownerId,
+            DateTime.UtcNow).Value;
+        organization.CancelInvitation(invitationId).IsSuccess.Should().BeTrue();
+
+        var result = organization.ResendInvitation(invitationId, DateTime.UtcNow);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Invitation.Cancelled");
+    }
+
+    [Fact(DisplayName = "ORG-P1-INV-03 Accept invitation should fail if invitation is cancelled")]
+    public void AcceptInvitation_ShouldFail_WhenInvitationIsCancelled()
+    {
+        var ownerId = Guid.NewGuid();
+        var organization = CreateOrganization(ownerId);
+        var invitationId = organization.InviteUser(
+            "member@workhub.local",
+            OrganizationMemberRole.Member,
+            ownerId,
+            DateTime.UtcNow).Value;
+        organization.CancelInvitation(invitationId).IsSuccess.Should().BeTrue();
+
+        var result = organization.AcceptInvitation(invitationId);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Invitation.Cancelled");
+    }
+
+    [Fact(DisplayName = "ORG-P1-INV-04 Decline invitation should succeed when pending")]
+    public void DeclineInvitation_ShouldSucceed_WhenInvitationIsPending()
+    {
+        var ownerId = Guid.NewGuid();
+        var organization = CreateOrganization(ownerId);
+        var invitationId = organization.InviteUser(
+            "member@workhub.local",
+            OrganizationMemberRole.Member,
+            ownerId,
+            DateTime.UtcNow).Value;
+
+        var result = organization.DeclineInvitation(invitationId);
+
+        result.IsSuccess.Should().BeTrue();
+    }
+
     private static OrgAggregate CreateOrganization(Guid creatorId)
     {
         return OrgAggregate.Create(

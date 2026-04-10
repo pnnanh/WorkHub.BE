@@ -10,4 +10,13 @@ public interface ITeamMembershipLookupService
         Guid organizationId,
         Guid userId,
         CancellationToken cancellationToken = default);
+
+    Task<bool> IsUserOrgAdminOrOwnerAsync(
+        Guid organizationId,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<string?> GetUserDisplayNameAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
 }

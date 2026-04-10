@@ -179,13 +179,6 @@ public sealed class RateLimitingMiddleware
         if (_options.EnablePerIpLimiting || parts.Count == 0)
         {
             var ipAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-            
-            // Handle forwarded headers (for load balancers/proxies)
-            var forwardedFor = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-            if (!string.IsNullOrEmpty(forwardedFor))
-            {
-                ipAddress = forwardedFor.Split(',').First().Trim();
-            }
 
             parts.Add($"ip:{ipAddress}");
         }

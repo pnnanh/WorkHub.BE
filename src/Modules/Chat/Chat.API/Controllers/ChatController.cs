@@ -8,6 +8,11 @@ using Chat.Application.Commands.DeleteMessage;
 using Chat.Application.Commands.EditMessage;
 using Chat.Application.Commands.LeaveRoom;
 using Chat.Application.Commands.MarkAsRead;
+using Chat.Application.Commands.PinMessage;
+using Chat.Application.Commands.UnpinMessage;
+using Chat.Application.Commands.DeleteRoom;
+using Chat.Application.Commands.MuteRoom;
+using Chat.Application.Commands.UnmuteRoom;
 using Chat.Application.Commands.ReactToMessage;
 using Chat.Application.Commands.RemoveReaction;
 using Chat.Application.Commands.RemoveRoomMember;
@@ -18,6 +23,8 @@ using Chat.Application.Queries.GetHistory;
 using Chat.Application.Queries.GetRoomMembers;
 using Chat.Application.Queries.GetRooms;
 using Chat.Application.Queries.SearchMessages;
+using Chat.Application.Queries.GetThreadReplies;
+using Chat.Application.Queries.GetPinnedMessages;
 using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -56,7 +63,8 @@ public sealed class ChatController : ControllerBase
         var command = new SendMessageCommand(
             roomId,
             request.Content,
-            request.AttachmentUrls);
+            request.AttachmentUrls,
+            request.ParentMessageId);
 
         var result = await _sender.Send(command, cancellationToken);
 
@@ -107,6 +115,20 @@ public sealed class ChatController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetHistoryQuery(roomId, pageSize, beforeMessageId);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.ToActionResult(Ok);
+    }
+
+    [HttpGet("rooms/{roomId:guid}/messages/{parentMessageId:guid}/replies")]
+    public async Task<IActionResult> GetThreadReplies(
+        Guid roomId,
+        Guid parentMessageId,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] Guid? beforeMessageId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetThreadRepliesQuery(roomId, parentMessageId, pageSize, beforeMessageId);
         var result = await _sender.Send(query, cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -210,5 +232,58 @@ public sealed class ChatController : ControllerBase
 
             return result.ToActionResult(NoContent());
         }
+
+        [HttpPost("messages/{id:guid}/pin")]
+        public async Task<IActionResult> PinMessage(Guid id, CancellationToken cancellationToken)
+        {
+            var command = new PinMessageCommand(id);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.ToActionResult(NoContent());
+        }
+
+        [HttpDelete("messages/{id:guid}/pin")]
+        public async Task<IActionResult> UnpinMessage(Guid id, CancellationToken cancellationToken)
+        {
+            var command = new UnpinMessageCommand(id);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.ToActionResult(NoContent());
+        }
+
+        [HttpGet("rooms/{roomId:guid}/pinned")]
+        public async Task<IActionResult> GetPinnedMessages(Guid roomId, CancellationToken cancellationToken)
+        {
+            var query = new GetPinnedMessagesQuery(roomId);
+            var result = await _sender.Send(query, cancellationToken);
+
+            return result.ToActionResult(Ok);
+        }
+
+    [HttpDelete("rooms/{roomId:guid}")]
+    public async Task<IActionResult> DeleteRoom(Guid roomId, CancellationToken cancellationToken)
+    {
+        var command = new DeleteRoomCommand(roomId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
     }
 
+    [HttpPost("rooms/{roomId:guid}/mute")]
+    public async Task<IActionResult> MuteRoom(Guid roomId, [FromBody] MuteRoomRequest request, CancellationToken cancellationToken)
+    {
+        var command = new MuteRoomCommand(roomId, request.MutedUntil);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
+    [HttpDelete("rooms/{roomId:guid}/mute")]
+    public async Task<IActionResult> UnmuteRoom(Guid roomId, CancellationToken cancellationToken)
+    {
+        var command = new UnmuteRoomCommand(roomId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+}

@@ -11,13 +11,16 @@ internal sealed class GetMeetingAttendeesQueryHandler
 {
     private readonly IMeetingRepository _meetingRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IUserIdentityIntegrationService _userIdentityIntegrationService;
 
     public GetMeetingAttendeesQueryHandler(
         IMeetingRepository meetingRepository,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IUserIdentityIntegrationService userIdentityIntegrationService)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;
+        _userIdentityIntegrationService = userIdentityIntegrationService;
     }
 
     public async Task<Result<List<MeetingAttendeeDto>>> Handle(
@@ -25,7 +28,8 @@ internal sealed class GetMeetingAttendeesQueryHandler
         CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result<List<MeetingAttendeeDto>>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+            return Result<List<MeetingAttendeeDto>>.Failure(
+                Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var meeting = await _meetingRepository.GetByIdAsync(
             MeetingId.From(request.MeetingId),
@@ -40,16 +44,45 @@ internal sealed class GetMeetingAttendeesQueryHandler
             return Result<List<MeetingAttendeeDto>>.Failure(
                 Error.Forbidden(ErrorCodes.MeetingNotAuthorized, "User is not authorized to view this meeting"));
 
-        var attendees = meeting.Attendees.Select(a => new MeetingAttendeeDto(
-            a.UserId,
-            null, // Would be populated via join with Users module
-            null,
-            a.IsRequired,
-            a.ResponseStatus,
-            DateTime.UtcNow, // Placeholder - AddedAt not available on entity
-            a.RespondedAt
-        )).ToList();
+        var attendeeUserIds = meeting.Attendees
+            .Select(a => a.UserId)
+            .Distinct()
+            .ToList();
+
+        var userLookupTasks = attendeeUserIds.ToDictionary(
+            userId => userId,
+            userId => _userIdentityIntegrationService.GetByIdAsync(userId, cancellationToken));
+
+        await Task.WhenAll(userLookupTasks.Values);
+
+        var usersById = userLookupTasks.ToDictionary(
+            kvp => kvp.Key,
+            kvp => kvp.Value.Result);
+
+        var attendees = meeting.Attendees
+            .Select(a =>
+            {
+                usersById.TryGetValue(a.UserId, out var user);
+                return new MeetingAttendeeDto(
+                    a.UserId,
+                    FormatDisplayName(user),
+                    user?.Email,
+                    a.IsRequired,
+                    a.ResponseStatus,
+                    a.CreatedAt,
+                    a.RespondedAt);
+            })
+            .ToList();
 
         return Result<List<MeetingAttendeeDto>>.Success(attendees);
+    }
+
+    private static string? FormatDisplayName(IntegrationUserInfo? user)
+    {
+        if (user is null)
+            return null;
+
+        var fullName = $"{user.FirstName} {user.LastName}".Trim();
+        return string.IsNullOrWhiteSpace(fullName) ? user.Email : fullName;
     }
 }

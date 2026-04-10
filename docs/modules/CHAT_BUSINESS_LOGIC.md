@@ -55,6 +55,8 @@
 - Content, AttachmentIds?
 - Max 5000 chars
 - Real-time via SignalR
+- Supports threaded replies via `ParentMessageId`
+- Supports `@{userId}` mention parsing for room members
 - Event: `MessageSentDomainEvent`
 
 ### 3. Edit Message
@@ -100,18 +102,58 @@
 - Reverse chronological
 - Members only
 
-### 10. Get Rooms
+### 10. Get Thread Replies
+**Endpoint:** `GET /api/v1/chat/rooms/{roomId}/messages/{parentMessageId}/replies`
+- Cursor-based pagination for reply chain
+- Returns replies for a specific parent message
+
+### 11. Pin Message
+**Endpoint:** `POST /api/v1/chat/messages/{id}/pin`
+- Adds pin metadata to message
+- Event: `MessagePinnedDomainEvent`
+
+### 12. Unpin Message
+**Endpoint:** `DELETE /api/v1/chat/messages/{id}/pin`
+- Clears pin metadata
+- Event: `MessageUnpinnedDomainEvent`
+
+### 13. Get Pinned Messages
+**Endpoint:** `GET /api/v1/chat/rooms/{roomId}/pinned`
+- Returns pinned non-deleted messages ordered by `PinnedAt`
+
+### 14. Delete Room
+**Endpoint:** `DELETE /api/v1/chat/rooms/{roomId}`
+- Creator only
+- Not allowed for direct chats
+- Event: `ChatRoomDeletedDomainEvent`
+
+### 15. Mute Room
+**Endpoint:** `POST /api/v1/chat/rooms/{roomId}/mute`
+- Per-user mute state
+- Optional `MutedUntil`
+- Event: `RoomMutedDomainEvent`
+
+### 16. Unmute Room
+**Endpoint:** `DELETE /api/v1/chat/rooms/{roomId}/mute`
+- Clears per-user mute state
+- Event: `RoomUnmutedDomainEvent`
+
+### 17. Mention Notifications
+- `@{userId}` in message content raises `UsersMentionedDomainEvent`
+- Mentioned users receive targeted SignalR notification
+
+### 18. Get Rooms
 **Endpoint:** `GET /api/v1/chat/rooms`
 - User's rooms only
 - Include: Last message, unread count
 - Paginated
 
-### 11. Search Messages
+### 19. Search Messages
 **Endpoint:** `GET /api/v1/chat/rooms/{roomId}/search`
 - Full-text search in room
 - Paginated
 
-### 12. Mark Read
+### 20. Mark Read
 **Endpoint:** `PUT /api/v1/chat/rooms/{id}/read`
 - Update LastReadMessageId
 - Event: `MessagesReadDomainEvent`
@@ -167,7 +209,7 @@
 
 ### RoomMember
 - UserId, Role (CREATOR, ADMIN, MEMBER)
-- JoinedAt, LastReadMessageId?
+- JoinedAt, LastReadMessageId?, IsMuted, MutedUntil?
 
 ### MessageReaction
 - UserId, Reaction (THUMBS_UP, HEART, LAUGH, etc.)
@@ -229,6 +271,11 @@ CREATE TABLE chat.Messages (
     EditedAt DATETIME2 NULL,
     IsDeleted BIT NOT NULL DEFAULT 0,
     DeletedAt DATETIME2 NULL,
+    ParentMessageId UNIQUEIDENTIFIER NULL,
+    ReplyCount INT NOT NULL DEFAULT 0,
+    IsPinned BIT NOT NULL DEFAULT 0,
+    PinnedById UNIQUEIDENTIFIER NULL,
+    PinnedAt DATETIME2 NULL,
     
     FOREIGN KEY (RoomId) REFERENCES chat.ChatRooms(Id) ON DELETE CASCADE,
     INDEX IX_Messages_RoomId_SentAt (RoomId, SentAt DESC),
@@ -242,6 +289,8 @@ CREATE TABLE chat.RoomMembers (
     Role NVARCHAR(20) NOT NULL,
     JoinedAt DATETIME2 NOT NULL,
     LastReadMessageId UNIQUEIDENTIFIER NULL,
+    IsMuted BIT NOT NULL DEFAULT 0,
+    MutedUntil DATETIME2 NULL,
     
     FOREIGN KEY (RoomId) REFERENCES chat.ChatRooms(Id) ON DELETE CASCADE,
     UNIQUE (RoomId, UserId)

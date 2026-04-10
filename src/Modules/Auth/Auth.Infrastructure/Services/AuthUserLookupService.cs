@@ -1,27 +1,19 @@
 using Auth.Application.Services;
 using BuildingBlocks.Results;
-using SharedKernel.Application;
-using SharedKernel.Domain.ValueObjects;
-using Users.Application;
-using Users.Domain.Aggregates;
-using Users.Domain.Repositories;
+using SharedKernel.Interfaces;
+using AuthPasswordResetRequestResult = Auth.Application.Services.PasswordResetRequestResult;
+using AuthVerificationStatusResult = Auth.Application.Services.VerificationStatusResult;
 
 namespace Auth.Infrastructure.Services;
 
 public sealed class AuthUserLookupService : IAuthUserLookupService
 {
-    private readonly IUserRepository _userRepository;
-    private readonly IUsersUnitOfWork _usersUnitOfWork;
-    private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IUserIdentityIntegrationService _identityService;
 
     public AuthUserLookupService(
-        IUserRepository userRepository,
-        IUsersUnitOfWork usersUnitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IUserIdentityIntegrationService identityService)
     {
-        _userRepository = userRepository;
-        _usersUnitOfWork = usersUnitOfWork;
-        _dateTimeProvider = dateTimeProvider;
+        _identityService = identityService;
     }
 
     public async Task<Result<AuthUserInfo>> AuthenticateAsync(
@@ -29,27 +21,18 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         string password,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
-        if (user is null)
-        {
-            return Result<AuthUserInfo>.Failure(
-                Error.Unauthorized(ErrorCodes.AuthInvalidCredentials, "Invalid email or password"));
-        }
+        var authResult = await _identityService.AuthenticateAsync(email, password, cancellationToken);
+        if (authResult.IsFailure)
+            return Result<AuthUserInfo>.Failure(authResult.Error);
 
-        if (!user.VerifyPassword(password))
-        {
-            return Result<AuthUserInfo>.Failure(
-                Error.Unauthorized(ErrorCodes.AuthInvalidCredentials, "Invalid email or password"));
-        }
-
-        return Result<AuthUserInfo>.Success(ToUserInfo(user));
+        return Result<AuthUserInfo>.Success(ToUserInfo(authResult.Value));
     }
 
     public async Task<AuthUserInfo?> GetByIdAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(new UserId(userId), cancellationToken);
+        var user = await _identityService.GetByIdAsync(userId, cancellationToken);
         return user is null ? null : ToUserInfo(user);
     }
 
@@ -60,25 +43,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         string password,
         CancellationToken cancellationToken = default)
     {
-        var emailExists = await _userRepository.ExistsAsync(email, cancellationToken);
-        if (emailExists)
-        {
-            return Result<Guid>.Failure(
-                Error.Conflict(ErrorCodes.AuthEmailExists, "Email is already registered"));
-        }
-
-        var emailResult = Email.Create(email);
-        if (emailResult.IsFailure)
-            return Result<Guid>.Failure(emailResult.Error);
-
-        var userResult = User.Create(emailResult.Value, firstName, lastName, password, _dateTimeProvider.UtcNow);
-        if (userResult.IsFailure)
-            return Result<Guid>.Failure(userResult.Error);
-
-        await _userRepository.AddAsync(userResult.Value, cancellationToken);
-        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result<Guid>.Success(userResult.Value.Id.Value);
+        return await _identityService.RegisterAsync(email, firstName, lastName, password, cancellationToken);
     }
 
     public async Task<Result> ChangePasswordAsync(
@@ -87,39 +52,15 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         string newPassword,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(new UserId(userId), cancellationToken);
-        if (user is null)
-        {
-            return Result.Failure(
-                Error.NotFound(ErrorCodes.AuthUserNotFound, "User not found"));
-        }
-
-        var changeResult = user.ChangePassword(oldPassword, newPassword, _dateTimeProvider.UtcNow);
-        if (changeResult.IsFailure)
-            return changeResult;
-
-        await _userRepository.UpdateAsync(user, cancellationToken);
-        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result.Success();
+        return await _identityService.ChangePasswordAsync(userId, oldPassword, newPassword, cancellationToken);
     }
 
-    public async Task<PasswordResetRequestResult> GeneratePasswordResetTokenAsync(
+    public async Task<AuthPasswordResetRequestResult> GeneratePasswordResetTokenAsync(
         string email,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
-        if (user is null)
-            return new PasswordResetRequestResult(false, false, null);
-
-        var tokenResult = user.GeneratePasswordResetToken(_dateTimeProvider.UtcNow);
-        if (tokenResult.IsFailure)
-            return new PasswordResetRequestResult(true, false, user.Id.Value);
-
-        await _userRepository.UpdateAsync(user, cancellationToken);
-        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
-
-        return new PasswordResetRequestResult(true, true, user.Id.Value);
+        var result = await _identityService.GeneratePasswordResetTokenAsync(email, cancellationToken);
+        return new AuthPasswordResetRequestResult(result.UserExists, result.TokenGenerated, result.UserId);
     }
 
     public async Task<Result> ResetPasswordAsync(
@@ -127,21 +68,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         string newPassword,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByResetTokenAsync(resetToken, cancellationToken);
-        if (user is null)
-        {
-            return Result.Failure(
-                Error.NotFound(ErrorCodes.AuthInvalidToken, "Invalid or expired reset token"));
-        }
-
-        var resetResult = user.ResetPassword(resetToken, newPassword, _dateTimeProvider.UtcNow);
-        if (resetResult.IsFailure)
-            return resetResult;
-
-        await _userRepository.UpdateAsync(user, cancellationToken);
-        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result.Success();
+        return await _identityService.ResetPasswordAsync(resetToken, newPassword, cancellationToken);
     }
 
     public async Task<Result> VerifyEmailAsync(
@@ -149,27 +76,26 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         string verificationToken,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(new UserId(userId), cancellationToken);
-        if (user is null)
-        {
-            return Result.Failure(
-                Error.NotFound(ErrorCodes.AuthUserNotFound, "User not found"));
-        }
-
-        var verifyResult = user.VerifyEmail(verificationToken, _dateTimeProvider.UtcNow);
-        if (verifyResult.IsFailure)
-            return verifyResult;
-
-        await _userRepository.UpdateAsync(user, cancellationToken);
-        await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
-
-        return Result.Success();
+        return await _identityService.VerifyEmailAsync(userId, verificationToken, cancellationToken);
     }
 
-    private static AuthUserInfo ToUserInfo(User user)
+    public Task<Result> ResendVerificationAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+        => _identityService.ResendVerificationAsync(email, cancellationToken);
+
+    public async Task<AuthVerificationStatusResult> GetVerificationStatusAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _identityService.GetVerificationStatusAsync(email, cancellationToken);
+        return new AuthVerificationStatusResult(result.UserExists, result.IsVerified, result.VerificationTokenExpiresAt);
+    }
+
+    private static AuthUserInfo ToUserInfo(IntegrationUserInfo user)
         => new(
-            user.Id.Value,
-            user.Email.Value,
+            user.UserId,
+            user.Email,
             user.FirstName,
             user.LastName,
             user.Status);

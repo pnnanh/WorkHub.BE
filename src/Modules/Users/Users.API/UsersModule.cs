@@ -7,6 +7,8 @@ using Users.Domain.Repositories;
 using Users.Infrastructure.EF;
 using Users.Infrastructure.ReadStores;
 using Users.Infrastructure.Repositories;
+using Users.Infrastructure.Services;
+using SharedKernel.Interfaces;
 
 namespace Users.API;
 
@@ -24,6 +26,10 @@ public static class UsersModule
 
         // Read Stores
         services.AddScoped<IUsersReadStore, UsersReadStore>();
+        services.AddScoped<IUserPreferencesStore, UserPreferencesStore>();
+
+        // Integration Services
+        services.AddScoped<IUserIdentityIntegrationService, UserIdentityIntegrationService>();
 
         // CQRS handlers + FluentValidation
         services.AddModuleCqrs<UsersApplicationMarker>();

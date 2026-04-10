@@ -19,5 +19,12 @@ public sealed record TaskDetailsDto(
     DateTime? DueDate,
     DateTime? CompletedAt,
     int CommentCount,
+    List<TaskLabelDto> Labels,
     DateTime CreatedAt,
     DateTime? UpdatedAt);
+
+public sealed record TaskLabelDto(
+    Guid Id,
+    string Name,
+    string? Color,
+    DateTime CreatedAt);

@@ -13,6 +13,7 @@ public sealed class Task : AggregateRoot<TaskId>
 {
     private readonly List<TaskComment> _comments = new();
     private readonly List<ChecklistItem> _checklistItems = new();
+    private readonly List<TaskLabel> _labels = new();
 
     public Guid OrganizationId { get; private set; }
     public Guid? TeamId { get; private set; }
@@ -27,6 +28,7 @@ public sealed class Task : AggregateRoot<TaskId>
     public DateTime? CompletedAt { get; private set; }
     public IReadOnlyCollection<TaskComment> Comments => _comments.AsReadOnly();
     public IReadOnlyCollection<ChecklistItem> ChecklistItems => _checklistItems.AsReadOnly();
+    public IReadOnlyCollection<TaskLabel> Labels => _labels.AsReadOnly();
 
     private Task() { } // EF Core
 
@@ -327,6 +329,29 @@ public sealed class Task : AggregateRoot<TaskId>
         return Result.Success();
     }
 
+    public Result ReorderChecklistItems(List<Guid> orderedItemIds)
+    {
+        if (Status == TaskStatusEnum.Cancelled)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot modify checklist of cancelled task"));
+
+        if (orderedItemIds.Count != _checklistItems.Count)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskChecklistReorderInvalid, "Must provide all checklist item IDs"));
+
+        for (var i = 0; i < orderedItemIds.Count; i++)
+        {
+            var item = _checklistItems.FirstOrDefault(ci => ci.Id == orderedItemIds[i]);
+            if (item is null)
+                return Result.Failure(
+                    Error.Validation(ErrorCodes.TaskChecklistReorderInvalid, $"Checklist item {orderedItemIds[i]} not found"));
+
+            item.SetOrder(i + 1);
+        }
+
+        return Result.Success();
+    }
+
     public Result SetReminder(DateTime reminderTime, Guid requestingUserId, DateTime utcNow)
     {
         if (reminderTime <= utcNow)
@@ -384,6 +409,51 @@ public sealed class Task : AggregateRoot<TaskId>
                 Error.Validation(ErrorCodes.TaskCancelled, "Cannot add attachments to cancelled task"));
 
         RaiseDomainEvent(new TaskAttachmentAddedDomainEvent(Id.Value, fileId));
+
+        return Result.Success();
+    }
+
+    public Result AddLabel(string name, string? color, DateTime utcNow)
+    {
+        if (Status == TaskStatusEnum.Cancelled)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskCancelled, "Cannot add labels to cancelled task"));
+
+        if (string.IsNullOrWhiteSpace(name))
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskLabelNameEmpty, "Label name is required"));
+
+        if (name.Length > 50)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskLabelNameTooLong, "Label name cannot exceed 50 characters"));
+
+        if (_labels.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskLabelAlreadyExists, "Label already exists on this task"));
+
+        if (_labels.Count >= 20)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskLabelMaxItems, "Task cannot have more than 20 labels"));
+
+        var labelId = Guid.NewGuid();
+        var label = new TaskLabel(labelId, Id.Value, name.Trim(), color, utcNow);
+        _labels.Add(label);
+
+        RaiseDomainEvent(new TaskLabelAddedDomainEvent(Id.Value, labelId, name.Trim()));
+
+        return Result.Success();
+    }
+
+    public Result RemoveLabel(Guid labelId)
+    {
+        var label = _labels.FirstOrDefault(l => l.Id == labelId);
+        if (label is null)
+            return Result.Failure(
+                Error.NotFound(ErrorCodes.TaskLabelNotFound, "Label not found"));
+
+        _labels.Remove(label);
+
+        RaiseDomainEvent(new TaskLabelRemovedDomainEvent(Id.Value, labelId));
 
         return Result.Success();
     }

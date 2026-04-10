@@ -10,6 +10,15 @@ public sealed record ChatRoomDto(
     ChatRoomType Type,
     Guid CreatorId,
     int MemberCount,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    int UnreadCount,
+    LastMessageDto? LastMessage);
+
+public sealed record LastMessageDto(
+    Guid MessageId,
+    Guid SenderId,
+    string? SenderName,
+    string Content,
+    DateTime SentAt);
 
 public sealed record GetRoomsQuery : IQuery<Result<List<ChatRoomDto>>>;

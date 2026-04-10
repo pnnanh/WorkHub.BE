@@ -39,8 +39,12 @@ internal sealed class AddMemberCommandHandler : ICommandHandler<AddMemberCommand
         if (!userExists)
             return Result.Failure(Error.NotFound(ErrorCodes.UserNotFound, "User not found"));
 
+        var isActiveUser = await _organizationUserLookupService.IsActiveAsync(request.UserId, cancellationToken);
+        if (!isActiveUser)
+            return Result.Failure(Error.Validation(ErrorCodes.UserNotActive, "Only active users can be added to organization"));
+
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var addResult = organization.AddMember(request.UserId, request.Role, currentUserId, DateTimeOffset.UtcNow.UtcDateTime);
         if (addResult.IsFailure)

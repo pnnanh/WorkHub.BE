@@ -9,6 +9,7 @@ using Organization.Infrastructure.EF;
 using Organization.Infrastructure.ReadStores;
 using Organization.Infrastructure.Repositories;
 using Organization.Infrastructure.Services;
+using SharedKernel.Interfaces;
 
 namespace Organization.API;
 
@@ -29,6 +30,7 @@ public static class OrganizationModule
 
         // Services
         services.AddScoped<IOrganizationUserLookupService, OrganizationUserLookupService>();
+        services.AddScoped<IOrganizationMembershipIntegrationService, OrganizationMembershipIntegrationService>();
 
         // CQRS handlers + FluentValidation
         services.AddModuleCqrs<OrganizationApplicationMarker>();

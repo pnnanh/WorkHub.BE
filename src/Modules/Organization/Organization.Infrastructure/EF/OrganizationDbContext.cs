@@ -11,6 +11,7 @@ public sealed class OrganizationDbContext : DbContext, IOrganizationUnitOfWork
 {
     public DbSet<OrganizationAggregate> Organizations => Set<OrganizationAggregate>();
     public DbSet<OrganizationMember> OrganizationMembers => Set<OrganizationMember>();
+    public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public OrganizationDbContext(DbContextOptions<OrganizationDbContext> options) : base(options)
     {

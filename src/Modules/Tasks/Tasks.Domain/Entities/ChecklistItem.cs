@@ -43,4 +43,9 @@ public sealed class ChecklistItem : Entity<Guid>
             CompletedBy = userId;
         }
     }
+
+    internal void SetOrder(int order)
+    {
+        Order = order;
+    }
 }

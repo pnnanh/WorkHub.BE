@@ -1,6 +1,7 @@
 using GreenDonut;
 using BuildingBlocks.Cqrs;
 using Users.Application.Queries.GetUserProfile;
+using Users.Application.Queries.GetUsersByIds;
 
 namespace WebApi.GraphQL.DataLoaders;
 
@@ -25,21 +26,12 @@ public class UsersDataLoader : BatchDataLoader<Guid, UserProfileDto>
         IReadOnlyList<Guid> userIds,
         CancellationToken cancellationToken)
     {
-        // TODO: Create GetUsersByIdsQuery for batch loading
-        // For now, load one by one (will be optimized later)
-        var users = new Dictionary<Guid, UserProfileDto>();
+        var query = new GetUsersByIdsQuery(userIds);
+        var result = await _sender.Send(query, cancellationToken);
 
-        foreach (var userId in userIds)
-        {
-            var query = new GetUserProfileQuery(userId);
-            var result = await _sender.Send(query, cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+            return new Dictionary<Guid, UserProfileDto>();
 
-            if (result.IsSuccess && result.Value != null)
-            {
-                users[userId] = result.Value;
-            }
-        }
-
-        return users;
+        return result.Value.ToDictionary(u => u.Id);
     }
 }

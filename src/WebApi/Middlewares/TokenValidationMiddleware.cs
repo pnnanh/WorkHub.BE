@@ -30,8 +30,13 @@ public sealed class TokenValidationMiddleware
             return;
         }
 
-        // Get token from Authorization header
+        // Get token from Authorization header or SignalR query string fallback.
         var token = context.Request.Headers.Authorization.FirstOrDefault()?.Split(" ").Last();
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            token = context.Request.Query["access_token"].FirstOrDefault();
+        }
+
         if (string.IsNullOrEmpty(token))
         {
             await _next(context);

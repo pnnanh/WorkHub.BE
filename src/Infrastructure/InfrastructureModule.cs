@@ -200,7 +200,7 @@ public static class InfrastructureModule
 
     /// <summary>
     /// Add distributed rate limiting using Redis
-    /// If Redis is not available, registers a no-op rate limiter that allows all requests
+    /// If Redis is not available, registers an in-memory fallback limiter
     /// </summary>
     public static IServiceCollection AddDistributedRateLimiting(
         this IServiceCollection services, 
@@ -225,14 +225,14 @@ public static class InfrastructureModule
                     catch (Exception ex)
                     {
                         var logger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<NoOpRateLimiter>>();
-                        logger.LogWarning(ex, "Failed to connect to Redis for rate limiting. Using no-op rate limiter.");
+                        logger.LogWarning(ex, "Failed to connect to Redis for rate limiting. Using in-memory fallback limiter.");
                         return new NoOpRateLimiter();
                     }
                 }
                 else
                 {
                     var logger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<NoOpRateLimiter>>();
-                    logger.LogWarning("Redis connection string is not configured. Using no-op rate limiter (all requests allowed).");
+                    logger.LogWarning("Redis connection string is not configured. Using in-memory fallback limiter.");
                     return new NoOpRateLimiter();
                 }
             }

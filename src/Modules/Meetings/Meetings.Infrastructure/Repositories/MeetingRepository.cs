@@ -22,6 +22,19 @@ public sealed class MeetingRepository : EfRepositoryBase<MeetingAggregate, Meeti
             .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
     }
 
+    public async System.Threading.Tasks.Task<List<MeetingAggregate>> GetByIdsAsync(
+        IReadOnlyList<MeetingId> ids,
+        CancellationToken cancellationToken = default)
+    {
+        var rawIds = ids.Select(id => id.Value).ToList();
+        return await _context.Meetings
+            .Include("_attendees")
+            .Include("_agendaItems")
+            .Include("_actionItems")
+            .Where(m => rawIds.Contains(m.Id.Value))
+            .ToListAsync(cancellationToken);
+    }
+
     public async System.Threading.Tasks.Task<List<MeetingAggregate>> GetByOrganizerIdAsync(
         Guid organizerId,
         DateTime startDate,
