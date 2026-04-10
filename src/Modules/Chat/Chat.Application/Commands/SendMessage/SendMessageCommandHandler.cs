@@ -4,6 +4,7 @@ using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
 using SharedKernel.Application;
 using SharedKernel.Interfaces;
+using System.Text.RegularExpressions;
 using MessageAggregate = Chat.Domain.Aggregates.Message;
 
 namespace Chat.Application.Commands.SendMessage;
@@ -52,14 +53,53 @@ internal sealed class SendMessageCommandHandler : ICommandHandler<SendMessageCom
             currentUserId,
             request.Content,
             _dateTimeProvider.UtcNow,
-            request.AttachmentUrls);
+            request.AttachmentUrls,
+            request.ParentMessageId);
 
         if (messageResult.IsFailure)
             return Result<Guid>.Failure(messageResult.Error);
+
+        // If replying to a parent message, increment its reply count
+        if (request.ParentMessageId.HasValue)
+        {
+            var parentMessage = await _messageRepository.GetByIdAsync(
+                MessageId.From(request.ParentMessageId.Value),
+                cancellationToken);
+
+            if (parentMessage is not null)
+            {
+                parentMessage.IncrementReplyCount();
+            }
+        }
+
+        // Extract @mentions and raise events
+        var mentionedUserIds = ExtractMentions(request.Content)
+            .Where(id => id != currentUserId && room.IsMember(id))
+            .Distinct()
+            .ToList();
+
+        if (mentionedUserIds.Count > 0)
+        {
+            messageResult.Value.RaiseMentionEvents(mentionedUserIds);
+        }
 
         await _messageRepository.AddAsync(messageResult.Value, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result<Guid>.Success(messageResult.Value.Id.Value);
+    }
+
+    private static List<Guid> ExtractMentions(string content)
+    {
+        var mentions = new List<Guid>();
+        var matches = Regex.Matches(content, @"@([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})");
+        foreach (Match match in matches)
+        {
+            if (Guid.TryParse(match.Groups[1].Value, out var userId))
+            {
+                mentions.Add(userId);
+            }
+        }
+        return mentions;
     }
 }

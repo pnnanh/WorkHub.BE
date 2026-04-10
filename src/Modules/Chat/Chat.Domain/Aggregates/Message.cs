@@ -19,6 +19,11 @@ public sealed class Message : AggregateRoot<MessageId>
     public DateTime SentAt { get; private set; }
     public DateTime? EditedAt { get; private set; }
     public new bool IsDeleted { get; private set; }
+    public Guid? ParentMessageId { get; private set; }
+    public int ReplyCount { get; private set; }
+    public bool IsPinned { get; private set; }
+    public Guid? PinnedById { get; private set; }
+    public DateTime? PinnedAt { get; private set; }
     public IReadOnlyCollection<MessageReaction> Reactions => _reactions.AsReadOnly();
 
     private Message() { } // EF Core
@@ -29,13 +34,15 @@ public sealed class Message : AggregateRoot<MessageId>
         Guid senderId,
         MessageContent content,
         List<string>? attachmentUrls,
-        DateTime utcNow) : base(id)
+        DateTime utcNow,
+        Guid? parentMessageId = null) : base(id)
     {
         ChatRoomId = chatRoomId;
         SenderId = senderId;
         Content = content;
         AttachmentUrls = attachmentUrls ?? new List<string>();
         SentAt = utcNow;
+        ParentMessageId = parentMessageId;
     }
 
     public static Result<Message> Create(
@@ -43,7 +50,8 @@ public sealed class Message : AggregateRoot<MessageId>
         Guid senderId,
         string content,
         DateTime utcNow,
-        List<string>? attachmentUrls = null)
+        List<string>? attachmentUrls = null,
+        Guid? parentMessageId = null)
     {
         var contentResult = MessageContent.Create(content);
         if (contentResult.IsFailure)
@@ -60,7 +68,8 @@ public sealed class Message : AggregateRoot<MessageId>
             senderId,
             contentResult.Value,
             attachmentUrls,
-            utcNow);
+            utcNow,
+            parentMessageId);
 
         message.RaiseDomainEvent(new MessageSentDomainEvent(
             id.Value,
@@ -75,6 +84,18 @@ public sealed class Message : AggregateRoot<MessageId>
             content));
 
         return Result<Message>.Success(message);
+    }
+
+    public void RaiseMentionEvents(List<Guid> mentionedUserIds)
+    {
+        if (mentionedUserIds.Count > 0)
+        {
+            RaiseDomainEvent(new UsersMentionedDomainEvent(
+                Id.Value,
+                ChatRoomId,
+                SenderId,
+                mentionedUserIds));
+        }
     }
 
     public Result Edit(string newContent, DateTime utcNow)
@@ -94,7 +115,7 @@ public sealed class Message : AggregateRoot<MessageId>
         Content = contentResult.Value;
         EditedAt = utcNow;
 
-        RaiseDomainEvent(new MessageEditedDomainEvent(Id.Value, newContent));
+        RaiseDomainEvent(new MessageEditedDomainEvent(Id.Value, ChatRoomId, newContent));
 
         return Result.Success();
     }
@@ -150,6 +171,45 @@ public sealed class Message : AggregateRoot<MessageId>
                 Error.NotFound(ErrorCodes.MessageReactionNotFound, "Reaction not found"));
 
         _reactions.Remove(reaction);
+
+        return Result.Success();
+    }
+
+    public void IncrementReplyCount()
+    {
+        ReplyCount++;
+    }
+
+    public Result Pin(Guid userId, DateTime utcNow)
+    {
+        if (IsDeleted)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.MessageAlreadyDeleted, "Cannot pin deleted message"));
+
+        if (IsPinned)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.MessageAlreadyPinned, "Message is already pinned"));
+
+        IsPinned = true;
+        PinnedById = userId;
+        PinnedAt = utcNow;
+
+        RaiseDomainEvent(new MessagePinnedDomainEvent(Id.Value, ChatRoomId, userId));
+
+        return Result.Success();
+    }
+
+    public Result Unpin()
+    {
+        if (!IsPinned)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.MessageNotPinned, "Message is not pinned"));
+
+        IsPinned = false;
+        PinnedById = null;
+        PinnedAt = null;
+
+        RaiseDomainEvent(new MessageUnpinnedDomainEvent(Id.Value, ChatRoomId));
 
         return Result.Success();
     }

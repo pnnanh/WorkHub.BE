@@ -19,17 +19,20 @@ internal sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
     private readonly bool _authenticate;
     private readonly string _role;
     private readonly bool _bypassAuthorization;
+    private readonly Action<IServiceCollection>? _configureServices;
 
     public TestWebApplicationFactory(
         Func<object, object?> responseFactory,
         bool authenticate = true,
         string role = "Admin",
-        bool bypassAuthorization = true)
+        bool bypassAuthorization = true,
+        Action<IServiceCollection>? configureServices = null)
     {
         _responseFactory = responseFactory;
         _authenticate = authenticate;
         _role = role;
         _bypassAuthorization = bypassAuthorization;
+        _configureServices = configureServices;
     }
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
@@ -63,6 +66,7 @@ internal sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             }
 
             services.AddSingleton<IRequestSender>(new StubSender(_responseFactory));
+            _configureServices?.Invoke(services);
         });
     }
 }

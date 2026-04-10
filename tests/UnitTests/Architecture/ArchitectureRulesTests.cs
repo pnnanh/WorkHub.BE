@@ -36,6 +36,13 @@ public class ArchitectureRulesTests
         "AuditLog.Application"
     ];
 
+    private static readonly string[] InfrastructureAssemblyNames =
+    [
+        "Auth.Infrastructure",
+        "Organization.Infrastructure",
+        "Teams.Infrastructure"
+    ];
+
     [Fact(DisplayName = "ARCH-P0 Domain assemblies should not depend on EF Core")]
     public void Domain_ShouldNotDependOnEntityFramework()
     {
@@ -81,6 +88,28 @@ public class ArchitectureRulesTests
                 .GetResult();
 
             result.IsSuccessful.Should().BeTrue($"{assembly.GetName().Name} should not reference Infrastructure namespaces");
+        }
+    }
+
+    [Fact(DisplayName = "ARCH-P0 Infrastructure should not depend on other modules Domain assemblies")]
+    public void Infrastructure_ShouldNotDependOnForeignDomainAssemblies()
+    {
+        var infrastructureAssemblies = LoadAssemblies(InfrastructureAssemblyNames);
+
+        foreach (var assembly in infrastructureAssemblies)
+        {
+            var assemblyName = assembly.GetName().Name!;
+
+            var forbiddenDomainDependencies = DomainAssemblyNames
+                .Where(domain => !domain.StartsWith(assemblyName.Split('.')[0], StringComparison.Ordinal))
+                .ToArray();
+
+            var result = Types.InAssembly(assembly)
+                .ShouldNot()
+                .HaveDependencyOnAny(forbiddenDomainDependencies)
+                .GetResult();
+
+            result.IsSuccessful.Should().BeTrue($"{assemblyName} should not reference foreign module Domain assemblies");
         }
     }
 

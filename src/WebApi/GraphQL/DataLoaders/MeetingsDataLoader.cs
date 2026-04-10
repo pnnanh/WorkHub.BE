@@ -1,6 +1,7 @@
 using GreenDonut;
 using BuildingBlocks.Cqrs;
 using Meetings.Application.Queries.GetMeetingDetails;
+using Meetings.Application.Queries.GetMeetingsByIds;
 
 namespace WebApi.GraphQL.DataLoaders;
 
@@ -25,21 +26,12 @@ public class MeetingsDataLoader : BatchDataLoader<Guid, MeetingDetailsDto>
         IReadOnlyList<Guid> meetingIds,
         CancellationToken cancellationToken)
     {
-        // TODO: Create GetMeetingsByIdsQuery for batch loading
-        // For now, load one by one (will be optimized later)
-        var meetings = new Dictionary<Guid, MeetingDetailsDto>();
+        var query = new GetMeetingsByIdsQuery(meetingIds);
+        var result = await _sender.Send(query, cancellationToken);
 
-        foreach (var meetingId in meetingIds)
-        {
-            var query = new GetMeetingDetailsQuery(meetingId);
-            var result = await _sender.Send(query, cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+            return new Dictionary<Guid, MeetingDetailsDto>();
 
-            if (result.IsSuccess && result.Value != null)
-            {
-                meetings[meetingId] = result.Value;
-            }
-        }
-
-        return meetings;
+        return result.Value.ToDictionary(m => m.Id);
     }
 }

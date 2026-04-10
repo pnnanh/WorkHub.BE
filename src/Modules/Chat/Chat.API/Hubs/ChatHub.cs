@@ -159,7 +159,8 @@ public sealed class ChatHub : Hub
                 new SendMessageCommand(
                     request.RoomId,
                     request.Content,
-                    null));
+                    null,
+                    request.ParentMessageId));
 
             if (result.IsFailure)
             {
@@ -345,5 +346,6 @@ public sealed class ChatHub : Hub
 public record SendMessageRequest(
     Guid RoomId,
     string Content,
-    string? TemporaryId); // For client-side optimistic updates
+    string? TemporaryId,
+    Guid? ParentMessageId = null); // For client-side optimistic updates
 

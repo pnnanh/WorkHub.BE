@@ -106,6 +106,22 @@ public class TeamTests
         result.IsSuccess.Should().BeTrue();
         team.LeadId.Should().Be(newLeadId);
         team.Members.Should().ContainSingle(m => m.UserId == newLeadId && m.Role == TeamMemberRole.Lead);
+        team.Members.Should().ContainSingle(m => m.UserId == leadId && m.Role == TeamMemberRole.Member);
+    }
+
+    [Fact(DisplayName = "TEAMS-P1-TR-01 Transfer lead should demote old lead to member")]
+    public void TransferLead_ShouldDemoteOldLead_WhenTransferSucceeds()
+    {
+        var leadId = Guid.NewGuid();
+        var newLeadId = Guid.NewGuid();
+        var team = TeamAggregate.Create(Guid.NewGuid(), "Core Team", "desc", leadId, DateTime.UtcNow).Value;
+        team.AddMember(newLeadId, leadId, DateTime.UtcNow).IsSuccess.Should().BeTrue();
+
+        var result = team.TransferLead(newLeadId, leadId);
+
+        result.IsSuccess.Should().BeTrue();
+        team.Members.Should().ContainSingle(m => m.UserId == leadId && m.Role == TeamMemberRole.Member);
+        team.Members.Should().ContainSingle(m => m.UserId == newLeadId && m.Role == TeamMemberRole.Lead);
     }
 
     [Fact(DisplayName = "TEAMS-P0-06 Archive team requires lead permission")]

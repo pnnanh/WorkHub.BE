@@ -24,6 +24,8 @@ public sealed class RoomMemberConfiguration : IEntityTypeConfiguration<RoomMembe
 
         builder.Property(m => m.JoinedAt).IsRequired();
         builder.Property(m => m.LastReadMessageId);
+        builder.Property(m => m.IsMuted).IsRequired();
+        builder.Property(m => m.MutedUntil);
 
         builder.HasIndex("ChatRoomId_FK");
         builder.HasIndex(m => m.UserId);

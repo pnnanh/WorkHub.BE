@@ -27,4 +27,20 @@ public interface IChatReadStore
     Task<List<RoomMemberDto>> GetRoomMembersAsync(
         Guid roomId,
         CancellationToken cancellationToken = default);
+
+    Task<int> GetUnreadCountAsync(
+        Guid roomId,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<List<MessageDto>> GetThreadRepliesAsync(
+        Guid roomId,
+        Guid parentMessageId,
+        int pageSize,
+        Guid? beforeMessageId,
+        CancellationToken cancellationToken = default);
+
+    Task<List<MessageDto>> GetPinnedMessagesAsync(
+        Guid roomId,
+        CancellationToken cancellationToken = default);
 }

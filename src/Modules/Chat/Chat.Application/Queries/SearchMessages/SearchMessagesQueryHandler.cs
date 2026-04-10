@@ -10,15 +10,18 @@ internal sealed class SearchMessagesQueryHandler : IQueryHandler<SearchMessagesQ
     private readonly IChatRoomRepository _chatRoomRepository;
     private readonly IMessageRepository _messageRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IUserIdentityIntegrationService _userIdentityIntegrationService;
 
     public SearchMessagesQueryHandler(
         IChatRoomRepository chatRoomRepository,
         IMessageRepository messageRepository,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        IUserIdentityIntegrationService userIdentityIntegrationService)
     {
         _chatRoomRepository = chatRoomRepository;
         _messageRepository = messageRepository;
         _currentUserService = currentUserService;
+        _userIdentityIntegrationService = userIdentityIntegrationService;
     }
 
     public async Task<Result<SearchMessagesResult>> Handle(SearchMessagesQuery request, CancellationToken cancellationToken)
@@ -43,13 +46,33 @@ internal sealed class SearchMessagesQueryHandler : IQueryHandler<SearchMessagesQ
             request.PageSize,
             cancellationToken);
 
-        var messageDtos = messages.Select(m => new SearchMessageDto(
-            m.Id.Value,
-            m.SenderId,
-            "Unknown", // Sender name would be populated via join with Users module in a real implementation
-            m.Content.Value,
-            m.SentAt
-        )).ToList();
+        var senderIds = messages
+            .Select(m => m.SenderId)
+            .Distinct()
+            .ToList();
+
+        var userLookupTasks = senderIds.ToDictionary(
+            senderId => senderId,
+            senderId => _userIdentityIntegrationService.GetByIdAsync(senderId, cancellationToken));
+
+        await Task.WhenAll(userLookupTasks.Values);
+
+        var usersById = userLookupTasks.ToDictionary(
+            kvp => kvp.Key,
+            kvp => kvp.Value.Result);
+
+        var messageDtos = messages
+            .Select(m =>
+            {
+                usersById.TryGetValue(m.SenderId, out var user);
+                return new SearchMessageDto(
+                    m.Id.Value,
+                    m.SenderId,
+                    FormatDisplayName(user),
+                    m.Content.Value,
+                    m.SentAt);
+            })
+            .ToList();
 
         return Result<SearchMessagesResult>.Success(new SearchMessagesResult(
             messageDtos,
@@ -57,5 +80,14 @@ internal sealed class SearchMessagesQueryHandler : IQueryHandler<SearchMessagesQ
             request.PageNumber,
             request.PageSize
         ));
+    }
+
+    private static string FormatDisplayName(IntegrationUserInfo? user)
+    {
+        if (user is null)
+            return "Unknown";
+
+        var fullName = $"{user.FirstName} {user.LastName}".Trim();
+        return string.IsNullOrWhiteSpace(fullName) ? user.Email : fullName;
     }
 }

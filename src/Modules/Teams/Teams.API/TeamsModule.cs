@@ -9,6 +9,7 @@ using Teams.Infrastructure.EF;
 using Teams.Infrastructure.ReadStores;
 using Teams.Infrastructure.Repositories;
 using Teams.Infrastructure.Services;
+using SharedKernel.Interfaces;
 
 namespace Teams.API;
 
@@ -29,6 +30,7 @@ public static class TeamsModule
 
         // Services
         services.AddScoped<ITeamMembershipLookupService, TeamMembershipLookupService>();
+        services.AddScoped<ITeamStatisticsIntegrationService, TeamStatisticsIntegrationService>();
 
         // CQRS handlers + FluentValidation
         services.AddModuleCqrs<TeamsApplicationMarker>();

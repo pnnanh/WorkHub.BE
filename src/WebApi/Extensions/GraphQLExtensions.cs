@@ -19,8 +19,11 @@ public static class GraphQLExtensions
             .AddType<WebApi.GraphQL.Types.UserType>()
             // Team Types
             .AddType<WebApi.GraphQL.Types.TeamType>()
+            .AddType<WebApi.GraphQL.Types.TeamListItemType>()
+            .AddType<WebApi.GraphQL.Types.TeamMemberType>()
             // Organization Types
             .AddType<WebApi.GraphQL.Types.OrganizationType>()
+            .AddType<WebApi.GraphQL.Types.OrganizationListItemType>()
             // Meeting Types
             .AddType<WebApi.GraphQL.Types.MeetingType>()
             .AddType<WebApi.GraphQL.Types.MeetingAttendeeType>()

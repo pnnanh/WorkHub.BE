@@ -1,8 +1,10 @@
 using BuildingBlocks.Pagination;
 using Microsoft.EntityFrameworkCore;
+using SharedKernel.Interfaces;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 using Tasks.Application.Queries.GetTaskComments;
+using Tasks.Application.Queries.GetTaskHistory;
 using Tasks.Application.Queries.ListTasks;
 using Tasks.Application.Queries.SearchTasks;
 using Tasks.Application.ReadStores;
@@ -16,10 +18,14 @@ namespace Tasks.Infrastructure.ReadStores;
 public sealed class TasksReadStore : ITasksReadStore
 {
     private readonly TasksDbContext _context;
+    private readonly IUserIdentityIntegrationService _userIdentityIntegrationService;
 
-    public TasksReadStore(TasksDbContext context)
+    public TasksReadStore(
+        TasksDbContext context,
+        IUserIdentityIntegrationService userIdentityIntegrationService)
     {
         _context = context;
+        _userIdentityIntegrationService = userIdentityIntegrationService;
     }
 
     public async System.Threading.Tasks.Task<PagedList<TaskListItemDto>> GetTasksAsync(
@@ -55,9 +61,23 @@ public sealed class TasksReadStore : ITasksReadStore
             query = query.Where(t => t.Priority == filter.Priority.Value);
         }
 
-        // ? Use projection instead of Include to avoid N+1
-        var result = query
-            .OrderByDescending(t => t.CreatedAt)
+        // Apply sorting
+        IOrderedQueryable<Domain.Aggregates.Task> orderedQuery = (filter.SortBy, filter.SortOrder) switch
+        {
+            (TaskSortBy.DueDate, SortOrder.Ascending) => query.OrderBy(t => t.DueDate),
+            (TaskSortBy.DueDate, SortOrder.Descending) => query.OrderByDescending(t => t.DueDate),
+            (TaskSortBy.Priority, SortOrder.Ascending) => query.OrderBy(t => t.Priority),
+            (TaskSortBy.Priority, SortOrder.Descending) => query.OrderByDescending(t => t.Priority),
+            (TaskSortBy.Status, SortOrder.Ascending) => query.OrderBy(t => t.Status),
+            (TaskSortBy.Status, SortOrder.Descending) => query.OrderByDescending(t => t.Status),
+            (TaskSortBy.Title, SortOrder.Ascending) => query.OrderBy(t => t.Title.Value),
+            (TaskSortBy.Title, SortOrder.Descending) => query.OrderByDescending(t => t.Title.Value),
+            (_, SortOrder.Ascending) => query.OrderBy(t => t.CreatedAt),
+            _ => query.OrderByDescending(t => t.CreatedAt),
+        };
+
+        // Use projection instead of Include to avoid N+1
+        var result = orderedQuery
             .Select(t => new TaskListItemDto(
                 t.Id.Value,
                 t.OrganizationId,
@@ -114,17 +134,156 @@ public sealed class TasksReadStore : ITasksReadStore
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var query = _context.TaskComments
+        var pagedComments = await _context.TaskComments
             .Where(c => Microsoft.EntityFrameworkCore.EF.Property<Guid>(c, "TaskId_FK") == taskId)
             .OrderBy(c => c.CreatedAt)
-            .Select(c => new TaskCommentDto(
+            .Select(c => new { c.Id, c.UserId, c.Content, c.CreatedAt })
+            .ToPagedListAsync(pageNumber, pageSize, cancellationToken);
+
+        var distinctUserIds = pagedComments.Items.Select(c => c.UserId).Distinct().ToList();
+        var userLookupTasks = distinctUserIds.ToDictionary(
+            id => id,
+            id => _userIdentityIntegrationService.GetByIdAsync(id, cancellationToken));
+        await System.Threading.Tasks.Task.WhenAll(userLookupTasks.Values);
+        var usersById = userLookupTasks.ToDictionary(
+            kvp => kvp.Key,
+            kvp => kvp.Value.Result);
+
+        var mappedItems = pagedComments.Items
+            .Select(c =>
+            {
+                usersById.TryGetValue(c.UserId, out var user);
+                return new TaskCommentDto(
+                    c.Id,
+                    c.UserId,
+                    FormatDisplayName(user),
+                    c.Content,
+                    c.CreatedAt);
+            })
+            .ToList();
+
+        return PagedList<TaskCommentDto>.Create(
+            mappedItems,
+            pagedComments.PageNumber,
+            pagedComments.PageSize,
+            pagedComments.TotalCount);
+    }
+
+    private static string FormatDisplayName(IntegrationUserInfo? user)
+    {
+        if (user is null) return string.Empty;
+        var name = $"{user.FirstName} {user.LastName}".Trim();
+        return string.IsNullOrWhiteSpace(name) ? user.Email : name;
+    }
+
+    public System.Threading.Tasks.Task<List<TaskHistoryDto>> GetHistoryAsync(
+        Guid taskId,
+        CancellationToken cancellationToken = default)
+    {
+        return GetHistoryInternalAsync(taskId, cancellationToken);
+    }
+
+    private async System.Threading.Tasks.Task<List<TaskHistoryDto>> GetHistoryInternalAsync(
+        Guid taskId,
+        CancellationToken cancellationToken)
+    {
+        var task = await _context.Tasks
+            .AsNoTracking()
+            .Where(t => Microsoft.EntityFrameworkCore.EF.Property<Guid>(t, "Id_Guid") == taskId)
+            .Select(t => new
+            {
+                t.CreatorId,
+                t.CreatedAt,
+                t.UpdatedAt
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (task is null)
+            return [];
+
+        var history = new List<TaskHistoryDto>
+        {
+            new(
+                Id: Guid.NewGuid(),
+                TaskId: taskId,
+                UserId: task.CreatorId,
+                UserName: null,
+                Action: "TaskCreated",
+                OldValue: null,
+                NewValue: null,
+                ChangedAt: task.CreatedAt)
+        };
+
+        if (task.UpdatedAt.HasValue && task.UpdatedAt.Value > task.CreatedAt)
+        {
+            history.Add(new TaskHistoryDto(
+                Id: Guid.NewGuid(),
+                TaskId: taskId,
+                UserId: task.CreatorId,
+                UserName: null,
+                Action: "TaskUpdated",
+                OldValue: null,
+                NewValue: null,
+                ChangedAt: task.UpdatedAt.Value));
+        }
+
+        var comments = await _context.TaskComments
+            .AsNoTracking()
+            .Where(c => Microsoft.EntityFrameworkCore.EF.Property<Guid>(c, "TaskId_FK") == taskId)
+            .Select(c => new
+            {
                 c.Id,
                 c.UserId,
-                "", // UserName - will need to join with Users
                 c.Content,
-                c.CreatedAt));
+                c.CreatedAt,
+                c.IsEdited,
+                c.EditedAt,
+                c.DeletedAt
+            })
+            .ToListAsync(cancellationToken);
 
-        return await query.ToPagedListAsync(pageNumber, pageSize, cancellationToken);
+        foreach (var comment in comments)
+        {
+            history.Add(new TaskHistoryDto(
+                Id: Guid.NewGuid(),
+                TaskId: taskId,
+                UserId: comment.UserId,
+                UserName: null,
+                Action: "CommentAdded",
+                OldValue: null,
+                NewValue: comment.Content,
+                ChangedAt: comment.CreatedAt));
+
+            if (comment.IsEdited && comment.EditedAt.HasValue)
+            {
+                history.Add(new TaskHistoryDto(
+                    Id: Guid.NewGuid(),
+                    TaskId: taskId,
+                    UserId: comment.UserId,
+                    UserName: null,
+                    Action: "CommentEdited",
+                    OldValue: null,
+                    NewValue: comment.Content,
+                    ChangedAt: comment.EditedAt.Value));
+            }
+
+            if (comment.DeletedAt.HasValue)
+            {
+                history.Add(new TaskHistoryDto(
+                    Id: Guid.NewGuid(),
+                    TaskId: taskId,
+                    UserId: comment.UserId,
+                    UserName: null,
+                    Action: "CommentDeleted",
+                    OldValue: comment.Content,
+                    NewValue: null,
+                    ChangedAt: comment.DeletedAt.Value));
+            }
+        }
+
+        return history
+            .OrderBy(h => h.ChangedAt)
+            .ToList();
     }
 
     public async System.Threading.Tasks.Task<SearchTasksResponse> SearchTasksAsync(
@@ -231,15 +390,23 @@ public sealed class TasksReadStore : ITasksReadStore
         var now = DateTime.UtcNow;
         var tasks = await query.ToListAsync(cancellationToken);
 
+        var activeTasks = tasks.Where(t => t.Status != TaskStatusEnum.Done && t.Status != TaskStatusEnum.Cancelled);
         var totalTasks = tasks.Count;
         var todoTasks = tasks.Count(t => t.Status == TaskStatusEnum.ToDo);
         var inProgressTasks = tasks.Count(t => t.Status == TaskStatusEnum.InProgress);
         var doneTasks = tasks.Count(t => t.Status == TaskStatusEnum.Done);
         var cancelledTasks = tasks.Count(t => t.Status == TaskStatusEnum.Cancelled);
-        var overdueTasks = tasks.Count(t => t.DueDate.HasValue &&
-                                            t.DueDate.Value < now &&
-                                            t.Status != TaskStatusEnum.Done &&
-                                            t.Status != TaskStatusEnum.Cancelled);
+        var overdueTasks = activeTasks.Count(t => t.DueDate.HasValue && t.DueDate.Value < now);
+
+        var todayEnd = now.Date.AddDays(1);
+        var dueTodayTasks = activeTasks.Count(t => t.DueDate.HasValue &&
+                                                    t.DueDate.Value >= now &&
+                                                    t.DueDate.Value < todayEnd);
+
+        var weekEnd = now.Date.AddDays(7);
+        var dueThisWeekTasks = activeTasks.Count(t => t.DueDate.HasValue &&
+                                                       t.DueDate.Value >= now &&
+                                                       t.DueDate.Value < weekEnd);
 
         var tasksByPriority = tasks
                     .GroupBy(t => t.Priority.ToString())
@@ -252,6 +419,8 @@ public sealed class TasksReadStore : ITasksReadStore
                     doneTasks,
                     cancelledTasks,
                     overdueTasks,
+                    dueTodayTasks,
+                    dueThisWeekTasks,
                     tasksByPriority
                 );
             }

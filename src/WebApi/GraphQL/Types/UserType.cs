@@ -1,5 +1,11 @@
+using BuildingBlocks.Cqrs;
 using HotChocolate;
 using HotChocolate.Types;
+using Organization.Application.Queries.GetOrganizationsByUserId;
+using Organization.Application.Queries.ListOrganizations;
+using Tasks.Application.Queries.ListTasks;
+using Teams.Application.Queries.GetTeamsByUserId;
+using Teams.Application.Queries.ListTeams;
 using Users.Application.Queries.GetUserProfile;
 
 namespace WebApi.GraphQL.Types;
@@ -82,9 +88,53 @@ public class UserType : ObjectType<UserProfileDto>
             .Type<DateTimeType>()
             .Description("When the user profile was last updated");
 
-        // TODO: Add relationships via DataLoaders
-        // - teams: User's teams
-        // - organizations: User's organizations
-        // - assignedTasks: Tasks assigned to user
+        // Relationships
+        descriptor
+            .Field("teams")
+            .Type<NonNullType<ListType<NonNullType<TeamListItemType>>>>()
+            .ResolveWith<UserResolvers>(r => r.GetTeams(default!, default!, default!))
+            .Description("Teams this user is a member of");
+
+        descriptor
+            .Field("organizations")
+            .Type<NonNullType<ListType<NonNullType<OrganizationListItemType>>>>()
+            .ResolveWith<UserResolvers>(r => r.GetOrganizations(default!, default!, default!))
+            .Description("Organizations this user belongs to");
+
+        descriptor
+            .Field("assignedTasks")
+            .Type<NonNullType<ListType<NonNullType<TaskType>>>>()
+            .ResolveWith<UserResolvers>(r => r.GetAssignedTasks(default!, default!, default!))
+            .Description("Tasks assigned to this user");
+    }
+
+    private class UserResolvers
+    {
+        public async Task<IEnumerable<TeamListItemDto>> GetTeams(
+            [Parent] UserProfileDto user,
+            [Service] IRequestSender sender,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new GetTeamsByUserIdQuery(user.Id), cancellationToken);
+            return result.IsSuccess ? result.Value!.Items : Enumerable.Empty<TeamListItemDto>();
+        }
+
+        public async Task<IEnumerable<OrganizationListItemDto>> GetOrganizations(
+            [Parent] UserProfileDto user,
+            [Service] IRequestSender sender,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new GetOrganizationsByUserIdQuery(user.Id), cancellationToken);
+            return result.IsSuccess ? result.Value!.Items : Enumerable.Empty<OrganizationListItemDto>();
+        }
+
+        public async Task<IEnumerable<TaskListItemDto>> GetAssignedTasks(
+            [Parent] UserProfileDto user,
+            [Service] IRequestSender sender,
+            CancellationToken cancellationToken)
+        {
+            var result = await sender.Send(new ListTasksQuery(AssigneeId: user.Id), cancellationToken);
+            return result.IsSuccess ? result.Value!.Items : Enumerable.Empty<TaskListItemDto>();
+        }
     }
 }

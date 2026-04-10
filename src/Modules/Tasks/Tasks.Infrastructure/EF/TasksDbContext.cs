@@ -12,6 +12,7 @@ public sealed class TasksDbContext : DbContext, ITasksUnitOfWork
     public DbSet<TaskAggregate> Tasks => Set<TaskAggregate>();
     public DbSet<ChecklistItem> ChecklistItems => Set<ChecklistItem>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
+    public DbSet<TaskLabel> TaskLabels => Set<TaskLabel>();
 
     public TasksDbContext(DbContextOptions<TasksDbContext> options) : base(options)
     {

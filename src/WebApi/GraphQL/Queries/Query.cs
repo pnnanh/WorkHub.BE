@@ -7,6 +7,7 @@ using Users.Application.Queries.GetUserProfile;
 using Teams.Application.Queries.GetTeamDetails;
 using Meetings.Application.Queries.GetMeetingDetails;
 using Meetings.Application.Queries.GetUpcomingMeetings;
+using Tasks.Application.ReadStores;
 using WebApi.GraphQL;
 using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;
 using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
@@ -35,6 +36,8 @@ public class Query
             TeamId = input.TeamId,
             Status = input.Status,
             Priority = input.Priority,
+            SortBy = input.SortBy,
+            SortOrder = input.SortOrder,
             PageNumber = input.PageNumber,
             PageSize = input.PageSize
         };
@@ -62,6 +65,8 @@ public class Query
         [Service] IRequestSender sender,
         [Service] SharedKernel.Interfaces.ICurrentUserService currentUser,
         TaskStatusEnum? status = null,
+        TaskSortBy sortBy = TaskSortBy.CreatedAt,
+        SortOrder sortOrder = SortOrder.Descending,
         int pageNumber = 1,
         int pageSize = 50,
         CancellationToken cancellationToken = default)
@@ -71,7 +76,10 @@ public class Query
 
         var query = new ListTasksQuery
         {
+            AssigneeId = userId,
             Status = status,
+            SortBy = sortBy,
+            SortOrder = sortOrder,
             PageNumber = pageNumber,
             PageSize = pageSize
         };
@@ -345,6 +353,8 @@ public class GetTasksInput
     public Guid? TeamId { get; set; }
     public TaskStatusEnum? Status { get; set; }
     public TaskPriorityEnum? Priority { get; set; }
+    public TaskSortBy SortBy { get; set; } = TaskSortBy.CreatedAt;
+    public SortOrder SortOrder { get; set; } = SortOrder.Descending;
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 50;
 }

@@ -1,6 +1,7 @@
 using GreenDonut;
 using BuildingBlocks.Cqrs;
 using Teams.Application.Queries.GetTeamDetails;
+using Teams.Application.Queries.GetTeamsByIds;
 
 namespace WebApi.GraphQL.DataLoaders;
 
@@ -25,21 +26,12 @@ public class TeamsDataLoader : BatchDataLoader<Guid, TeamDetailsDto>
         IReadOnlyList<Guid> teamIds,
         CancellationToken cancellationToken)
     {
-        // TODO: Create GetTeamsByIdsQuery for batch loading
-        // For now, load one by one (will be optimized later)
-        var teams = new Dictionary<Guid, TeamDetailsDto>();
+        var query = new GetTeamsByIdsQuery(teamIds);
+        var result = await _sender.Send(query, cancellationToken);
 
-        foreach (var teamId in teamIds)
-        {
-            var query = new GetTeamDetailsQuery(teamId);
-            var result = await _sender.Send(query, cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+            return new Dictionary<Guid, TeamDetailsDto>();
 
-            if (result.IsSuccess && result.Value != null)
-            {
-                teams[teamId] = result.Value;
-            }
-        }
-
-        return teams;
+        return result.Value.ToDictionary(t => t.Id);
     }
 }

@@ -7,10 +7,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Organization.API.Requests;
 using Organization.Application.Commands.AddMember;
+using Organization.Application.Commands.AcceptInvitation;
 using Organization.Application.Commands.ArchiveOrganization;
 using Organization.Application.Commands.BulkInviteMembers;
 using Organization.Application.Commands.CancelInvitation;
 using Organization.Application.Commands.CreateOrganization;
+using Organization.Application.Commands.DeclineInvitation;
+using Organization.Application.Commands.InviteUser;
 using Organization.Application.Commands.RemoveMember;
 using Organization.Application.Commands.ResendInvitation;
 using Organization.Application.Commands.TransferOwnership;
@@ -201,6 +204,21 @@ public sealed class OrganizationController : ControllerBase
         return result.ToActionResult(Ok);
     }
 
+    [HttpPost("{id:guid}/invitations")]
+    [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> InviteUser(
+        Guid id,
+        [FromBody] InviteUserRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new InviteUserCommand(id, request.Email, request.Role);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(value => Ok(value));
+    }
+
     [HttpGet("{id:guid}/statistics")]
     [ProducesResponseType(typeof(OrganizationStatisticsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -254,6 +272,36 @@ public sealed class OrganizationController : ControllerBase
                 CancellationToken cancellationToken)
             {
                 var command = new ResendInvitationCommand(id, invitationId);
+                var result = await _sender.Send(command, cancellationToken);
+
+                return result.ToActionResult(NoContent());
+            }
+
+            [HttpPost("{id:guid}/invitations/{invitationId:guid}/accept")]
+            [ProducesResponseType(StatusCodes.Status204NoContent)]
+            [ProducesResponseType(StatusCodes.Status400BadRequest)]
+            [ProducesResponseType(StatusCodes.Status404NotFound)]
+            public async Task<IActionResult> AcceptInvitation(
+                Guid id,
+                Guid invitationId,
+                CancellationToken cancellationToken)
+            {
+                var command = new AcceptInvitationCommand(id, invitationId);
+                var result = await _sender.Send(command, cancellationToken);
+
+                return result.ToActionResult(NoContent());
+            }
+
+            [HttpPost("{id:guid}/invitations/{invitationId:guid}/decline")]
+            [ProducesResponseType(StatusCodes.Status204NoContent)]
+            [ProducesResponseType(StatusCodes.Status400BadRequest)]
+            [ProducesResponseType(StatusCodes.Status404NotFound)]
+            public async Task<IActionResult> DeclineInvitation(
+                Guid id,
+                Guid invitationId,
+                CancellationToken cancellationToken)
+            {
+                var command = new DeclineInvitationCommand(id, invitationId);
                 var result = await _sender.Send(command, cancellationToken);
 
                 return result.ToActionResult(NoContent());

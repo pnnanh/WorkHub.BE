@@ -6,6 +6,7 @@ namespace Teams.Domain.Repositories;
 public interface ITeamRepository
 {
     Task<TeamAggregate?> GetByIdAsync(TeamId id, CancellationToken cancellationToken = default);
+    Task<List<TeamAggregate>> GetByIdsAsync(IReadOnlyList<TeamId> ids, CancellationToken cancellationToken = default);
     Task<TeamAggregate?> GetByNameAsync(Guid organizationId, string name, CancellationToken cancellationToken = default);
     Task<List<TeamAggregate>> GetByOrganizationIdAsync(Guid organizationId, CancellationToken cancellationToken = default);
     Task<List<TeamAggregate>> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);

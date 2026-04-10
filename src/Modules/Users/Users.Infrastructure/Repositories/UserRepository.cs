@@ -16,6 +16,14 @@ public sealed class UserRepository : EfRepositoryBase<User, UsersDbContext>, IUs
             .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
     }
 
+    public async Task<List<User>> GetByIdsAsync(IReadOnlyList<UserId> ids, CancellationToken cancellationToken = default)
+    {
+        var rawIds = ids.Select(id => id.Value).ToList();
+        return await _context.Users
+            .Where(u => rawIds.Contains(u.Id.Value))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         return await _context.Users

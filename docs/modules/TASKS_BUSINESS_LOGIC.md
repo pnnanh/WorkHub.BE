@@ -167,7 +167,11 @@ Checklist items track sub-tasks within a task.
 | PUT | `/{id}/assign` | Assign task | `task:assign` |
 | PUT | `/{id}/status` | Change status | `task:update` |
 | POST | `/{id}/complete` | Complete task | `task:complete` |
+| PUT | `/bulk/status` | Bulk update status | `task:update` |
+| PUT | `/bulk/assign` | Bulk assign tasks | `task:assign` |
+| POST | `/bulk/cancel` | Bulk cancel tasks | `task:delete` |
 | GET | `/` | List tasks | `task:read` |
+| GET | `/my` | List my tasks | `task:read` |
 | GET | `/search` | Search tasks | `task:read` |
 | GET | `/overdue` | Get overdue tasks | `task:read` |
 | GET | `/statistics` | Get statistics | `task:read` |
@@ -178,8 +182,11 @@ Checklist items track sub-tasks within a task.
 | POST | `/{id}/checklist` | Add checklist item | `task:update` |
 | PUT | `/{id}/checklist/{itemId}/toggle` | Toggle item | `task:update` |
 | DELETE | `/{id}/checklist/{itemId}` | Delete item | `task:update` |
+| PUT | `/{id}/checklist/reorder` | Reorder checklist items | `task:update` |
 | POST | `/{id}/reminder` | Set reminder | `task:update` |
 | DELETE | `/{id}/reminder` | Remove reminder | `task:update` |
+| POST | `/{id}/labels` | Add label | `task:update` |
+| DELETE | `/{id}/labels/{labelId}` | Remove label | `task:update` |
 
 ---
 
@@ -270,6 +277,42 @@ Checklist items track sub-tasks within a task.
 **Response:** `204 No Content`
 
 **Domain Events:** `TaskAssignedDomainEvent`
+
+---
+
+### Bulk Operations
+
+**Endpoints:**
+- `PUT /api/v1/tasks/bulk/status`
+- `PUT /api/v1/tasks/bulk/assign`
+- `POST /api/v1/tasks/bulk/cancel`
+
+**Business Rules:**
+- At least one task ID is required
+- Maximum 100 task IDs per request
+- Duplicate IDs are de-duplicated before execution
+- Request fails if any referenced task is not found
+- Bulk status change still enforces normal workflow transitions per task
+- Bulk assign or cancel still enforces the same domain restrictions as single-item operations
+
+### Labels
+
+**Endpoints:**
+- `POST /api/v1/tasks/{id}/labels`
+- `DELETE /api/v1/tasks/{id}/labels/{labelId}`
+
+**Business Rules:**
+- Maximum 20 labels per task
+- Label name required, max 50 chars
+- No duplicate label names on the same task
+
+### Checklist Reorder
+
+**Endpoint:** `PUT /api/v1/tasks/{id}/checklist/reorder`
+
+**Business Rules:**
+- Must provide all checklist item IDs exactly once
+- Reorder is not allowed for cancelled tasks
 
 **Consumers:**
 - Notifications module notifies new assignee

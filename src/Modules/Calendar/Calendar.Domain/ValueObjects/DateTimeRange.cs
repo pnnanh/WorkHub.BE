@@ -27,6 +27,18 @@ public sealed record DateTimeRange : ValueObject
         return Result<DateTimeRange>.Success(new DateTimeRange(startTime, endTime));
     }
 
+    /// <summary>
+    /// Creates a DateTimeRange for read-only operations (conflict checks, availability queries)
+    /// without the future-date guard. Only validates start &lt; end.
+    /// </summary>
+    public static DateTimeRange CreateForRead(DateTime startTime, DateTime endTime)
+    {
+        if (endTime <= startTime)
+            throw new ArgumentException("End time must be after start time", nameof(endTime));
+
+        return new DateTimeRange(startTime, endTime);
+    }
+
     public TimeSpan Duration => EndTime - StartTime;
 
     public bool OverlapsWith(DateTimeRange other)

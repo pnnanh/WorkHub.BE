@@ -80,6 +80,26 @@ public class User : AggregateRoot<UserId>
         return Result.Success();
     }
 
+    public Result ResendVerification(DateTime utcNow)
+    {
+        if (Status == UserStatus.Active)
+            return Result.Failure(Error.Validation(ErrorCodes.UserAlreadyVerified, "Email is already verified"));
+
+        var verificationToken = GenerateSecureToken();
+        VerificationToken = verificationToken;
+        VerificationTokenExpiresAt = utcNow.AddHours(24);
+        UpdatedAt = utcNow;
+
+        RaiseDomainEvent(new UserVerificationResentDomainEvent(
+            Id.Value,
+            Email.Value,
+            FirstName,
+            LastName,
+            verificationToken));
+
+        return Result.Success();
+    }
+
     public Result UpdateProfile(string firstName, string lastName, PhoneNumber? phone, string? avatar, string? bio, DateTime utcNow)
     {
         if (Status != UserStatus.Active)

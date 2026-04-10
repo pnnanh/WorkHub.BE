@@ -46,7 +46,8 @@ public static class HealthCheckExtensions
                 });
                 await context.Response.WriteAsync(result);
             }
-        });
+        })
+        .RequireAuthorization();
 
         // Liveness probe — returns 200 if the process is alive
         app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
@@ -58,7 +59,8 @@ public static class HealthCheckExtensions
         app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
         {
             Predicate = check => check.Tags.Contains("ready")
-        });
+        })
+        .RequireAuthorization();
 
         return app;
     }

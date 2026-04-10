@@ -1,5 +1,6 @@
 using BuildingBlocks.Pagination;
 using Organization.Application.Queries.GetOrganizationStatistics;
+using Organization.Application.Queries.GetPendingInvitations;
 using Organization.Application.Queries.ListMembers;
 using Organization.Application.Queries.ListOrganizations;
 
@@ -26,5 +27,11 @@ public interface IOrganizationReadStore
 
     Task<OrganizationStatisticsDto> GetOrganizationStatisticsAsync(
         Guid organizationId,
+        CancellationToken cancellationToken = default);
+
+    Task<PagedList<InvitationDto>> GetPendingInvitationsAsync(
+        Guid organizationId,
+        int pageNumber,
+        int pageSize,
         CancellationToken cancellationToken = default);
 }

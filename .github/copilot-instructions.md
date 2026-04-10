@@ -21,8 +21,16 @@
 
 ## Background Processing
 
-* `WorkHub.OutboxWorker`
-* Hosted services for asynchronous workflows.
+* `WorkHub.OutboxWorker` — dedicated worker process for:
+  * `OutboxBackgroundService`: polls and dispatches outbox messages via `OutboxProcessor`
+  * `CleanupBackgroundService`: purges old processed outbox messages and expired notifications
+* `ScheduledJobProcessor` (BuildingBlocks) — runs registered `IScheduledJobHandler` implementations on schedule
+* Hosted services for asynchronous workflows
+
+All background services must:
+* Inherit from `BackgroundService`
+* Be cancellation-aware (`CancellationToken`)
+* Be idempotent — safe to retry on failure
 
 ---
 
@@ -45,11 +53,12 @@ Never invert this dependency flow.
 
 * Modules must remain isolated.
 * No direct domain dependency between modules.
-* Cross-module communication must use:
+* Cross-module communication must use one of:
 
-  * **Domain Events**
-  * **Outbox Pattern**
-  * **Integration Event Handlers**
+  * **Domain Events** → raised by aggregates, persisted via Outbox, dispatched async
+  * **Outbox Pattern** → `OutboxInterceptor` captures events atomically; `OutboxProcessor` (in `WorkHub.OutboxWorker`) dispatches them
+  * **Integration Event Handlers** → implement `IdempotentDomainEventHandler<TEvent>` (see Idempotency Rules)
+  * **SharedKernel Integration Services** → for synchronous cross-module queries (e.g. `IOrganizationMembershipIntegrationService`, `IUserIdentityIntegrationService`). Define the interface in `SharedKernel`, implement in the owning module's `Infrastructure`, consume via DI in the calling module's `Application`
 
 ---
 
@@ -88,6 +97,7 @@ Rules:
 
 * Orchestrates use cases.
 * Must not directly access `DbContext`.
+* Validators use FluentValidation. Call `ValidationBehavior.ValidateAsync<T>()` when not using a pipeline behavior.
 
 ---
 
@@ -175,6 +185,16 @@ Guidelines:
 
 ---
 
+# Idempotency Rules
+
+* All integration event handlers (cross-module) must extend `IdempotentDomainEventHandler<TEvent>` from `BuildingBlocks.IntegrationEvents`.
+* This base class uses `IIdempotencyStore` to skip duplicate deliveries automatically.
+* Never implement raw `IDomainEventHandler<T>` for cross-module handlers.
+
+REST API idempotency for mutation endpoints (POST creating resources) should use the `IdempotencyFilter` via the `Idempotency-Key` request header.
+
+---
+
 # Transaction Rules
 
 * One command handler defines one transaction boundary.
@@ -191,11 +211,55 @@ Guidelines:
 
 ---
 
+# Query Caching Rules
+
+* Implement `ICachedQuery` (from `SharedKernel.Caching`) on a query record to enable automatic result caching.
+* The `CachedQueryDecorator<TQuery, TResponse>` in Infrastructure wraps the handler automatically.
+* Provide a deterministic `CacheKey` based on query parameters and a suitable `TimeToLive`.
+* Do not cache queries with user-specific authorization variance under a shared key.
+
+---
+
+# Pagination Rules
+
+* Use `PagedList<T>` (BuildingBlocks) as the standard paginated response type.
+* Use `PaginationRequest` as the base for paginated query inputs.
+* Use `PaginationExtensions` for applying skip/take to `IQueryable`.
+
+---
+
 # Observability Rules
 
 * Use structured logging for important operations.
 * Include correlation IDs across requests.
 * Do not log sensitive information.
+
+---
+
+# Realtime Rules
+
+* Use `IRealtimeEventPublisher` (BuildingBlocks) in Application layer to push real-time events to clients.
+* Implementation is SignalR + Redis backplane (`RedisNotificationPushService` in Infrastructure).
+* Hub methods must be rate-limited using `HubRateLimitingFilter`.
+* Do not access SignalR hubs directly from Application or Domain layers.
+
+---
+
+# Rate Limiting Rules
+
+* Distributed rate limiting is provided via `IDistributedRateLimiter` (Redis-backed).
+* Apply to REST endpoints using ASP.NET Core rate limiting middleware.
+* Apply to SignalR hub methods using `HubRateLimitingFilter`.
+* Configure limits in `appsettings.json` under the rate limiting options section.
+
+---
+
+# Messaging Rules
+
+* Cross-process messaging uses RabbitMQ via `IMessageBus` (Infrastructure).
+* Consumers implement `IMessageConsumer<TMessage>` and are registered in Infrastructure.
+* `RabbitMqConsumerService` dispatches messages to the appropriate consumer.
+* All consumers must be idempotent — message delivery may be retried.
 
 ---
 
@@ -235,6 +299,8 @@ Workers must:
 * Be cancellation-aware.
 * Be resilient to retries.
 * Support idempotent processing.
+
+Scheduled jobs must implement `IScheduledJobHandler` and be registered in DI — `ScheduledJobProcessor` discovers and runs them on schedule.
 
 ---
 

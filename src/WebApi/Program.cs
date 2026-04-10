@@ -71,6 +71,8 @@ if (sessionEnabled)
         options.IdleTimeout = TimeSpan.FromMinutes(sessionSection.GetValue<int>("IdleTimeoutMinutes", 20));
         options.Cookie.HttpOnly = true;
         options.Cookie.IsEssential = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Lax;
         options.Cookie.Name = sessionSection.GetValue<string>("CookieName") ?? ".WorkHub.Session";
     });
 }

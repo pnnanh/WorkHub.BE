@@ -87,6 +87,16 @@ public sealed class TaskConfiguration : IEntityTypeConfiguration<TaskAggregate>
         builder.Metadata.FindNavigation("_checklistItems")!
             .SetPropertyAccessMode(PropertyAccessMode.Field);
 
+        // Navigation to labels using alternate key
+        builder.HasMany<Domain.Entities.TaskLabel>("_labels")
+            .WithOne()
+            .HasForeignKey("TaskId_FK")
+            .HasPrincipalKey("Id_Guid")
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Metadata.FindNavigation("_labels")!
+            .SetPropertyAccessMode(PropertyAccessMode.Field);
+
         // Indexes
         builder.HasIndex(t => t.OrganizationId);
         builder.HasIndex(t => t.TeamId);
@@ -98,6 +108,7 @@ public sealed class TaskConfiguration : IEntityTypeConfiguration<TaskAggregate>
         // Ignore public readonly collections
         builder.Ignore(t => t.Comments);
         builder.Ignore(t => t.ChecklistItems);
+        builder.Ignore(t => t.Labels);
 
         // Ignore domain events collection
         builder.Ignore(t => t.DomainEvents);

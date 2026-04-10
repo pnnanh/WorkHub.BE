@@ -1,4 +1,5 @@
 using BuildingBlocks.Pagination;
+using Tasks.Application.Queries.GetTaskHistory;
 using Tasks.Application.Queries.GetTaskComments;
 using Tasks.Application.Queries.ListTasks;
 using Tasks.Application.Queries.SearchTasks;
@@ -26,6 +27,10 @@ public interface ITasksReadStore
         Guid taskId,
         int pageNumber,
         int pageSize,
+        CancellationToken cancellationToken = default);
+
+    System.Threading.Tasks.Task<List<TaskHistoryDto>> GetHistoryAsync(
+        Guid taskId,
         CancellationToken cancellationToken = default);
 
     System.Threading.Tasks.Task<SearchTasksResponse> SearchTasksAsync(
@@ -67,5 +72,7 @@ public record TaskStatisticsDto(
     int DoneTasks,
     int CancelledTasks,
     int OverdueTasks,
+    int DueTodayTasks,
+    int DueThisWeekTasks,
     Dictionary<string, int> TasksByPriority
 );

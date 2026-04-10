@@ -15,6 +15,11 @@ public sealed record PasswordResetRequestResult(
     bool TokenGenerated,
     Guid? UserId);
 
+public sealed record VerificationStatusResult(
+    bool UserExists,
+    bool IsVerified,
+    DateTime? VerificationTokenExpiresAt);
+
 public interface IAuthUserLookupService
 {
     Task<Result<AuthUserInfo>> AuthenticateAsync(
@@ -51,5 +56,13 @@ public interface IAuthUserLookupService
     Task<Result> VerifyEmailAsync(
         Guid userId,
         string verificationToken,
+        CancellationToken cancellationToken = default);
+
+    Task<Result> ResendVerificationAsync(
+        string email,
+        CancellationToken cancellationToken = default);
+
+    Task<VerificationStatusResult> GetVerificationStatusAsync(
+        string email,
         CancellationToken cancellationToken = default);
 }

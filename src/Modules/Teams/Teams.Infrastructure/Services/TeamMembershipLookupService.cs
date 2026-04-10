@@ -1,34 +1,29 @@
-using Organization.Domain.Aggregates;
-using Organization.Domain.Repositories;
+using SharedKernel.Interfaces;
 using Teams.Application.Services;
-using Users.Domain.Aggregates;
-using Users.Domain.Repositories;
 
 namespace Teams.Infrastructure.Services;
 
 public sealed class TeamMembershipLookupService : ITeamMembershipLookupService
 {
-    private readonly IOrganizationRepository _organizationRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly IOrganizationMembershipIntegrationService _organizationMembershipIntegrationService;
+    private readonly IUserIdentityIntegrationService _userIdentityIntegrationService;
 
     public TeamMembershipLookupService(
-        IOrganizationRepository organizationRepository,
-        IUserRepository userRepository)
+        IOrganizationMembershipIntegrationService organizationMembershipIntegrationService,
+        IUserIdentityIntegrationService userIdentityIntegrationService)
     {
-        _organizationRepository = organizationRepository;
-        _userRepository = userRepository;
+        _organizationMembershipIntegrationService = organizationMembershipIntegrationService;
+        _userIdentityIntegrationService = userIdentityIntegrationService;
     }
 
     public async Task<bool> UserExistsAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(new UserId(userId), cancellationToken);
-        return user is not null;
+        return await _userIdentityIntegrationService.ExistsAsync(userId, cancellationToken);
     }
 
     public async Task<bool> OrganizationExistsAsync(Guid organizationId, CancellationToken cancellationToken = default)
     {
-        var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), cancellationToken);
-        return organization is not null;
+        return await _organizationMembershipIntegrationService.OrganizationExistsAsync(organizationId, cancellationToken);
     }
 
     public async Task<bool> IsUserMemberOfOrganizationAsync(
@@ -36,7 +31,31 @@ public sealed class TeamMembershipLookupService : ITeamMembershipLookupService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), cancellationToken);
-        return organization is not null && organization.Members.Any(m => m.UserId == userId);
+        return await _organizationMembershipIntegrationService.IsUserMemberOfOrganizationAsync(
+            organizationId,
+            userId,
+            cancellationToken);
+    }
+
+    public async Task<bool> IsUserOrgAdminOrOwnerAsync(
+        Guid organizationId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _organizationMembershipIntegrationService.IsUserOrgAdminOrOwnerAsync(
+            organizationId,
+            userId,
+            cancellationToken);
+    }
+
+    public async Task<string?> GetUserDisplayNameAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var user = await _userIdentityIntegrationService.GetByIdAsync(userId, cancellationToken);
+        if (user is null)
+            return null;
+
+        return $"{user.FirstName} {user.LastName}".Trim();
     }
 }

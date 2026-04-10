@@ -110,8 +110,22 @@ public class MeetingType : ObjectType<MeetingDetailsDto>
             .Type<DateTimeType>()
             .Description("When the meeting was last updated");
 
-        // TODO: Add relationships via DataLoaders
-        // - organizer: Meeting organizer (via UsersDataLoader)
+        // Relationship via DataLoader
+        descriptor
+            .Field("organizer")
+            .Type<UserType>()
+            .ResolveWith<MeetingResolvers>(r => r.GetOrganizer(default!, default!))
+            .Description("Meeting organizer user profile");
+    }
+
+    private class MeetingResolvers
+    {
+        public async Task<Users.Application.Queries.GetUserProfile.UserProfileDto?> GetOrganizer(
+            [Parent] MeetingDetailsDto meeting,
+            WebApi.GraphQL.DataLoaders.UsersDataLoader dataLoader)
+        {
+            return await dataLoader.LoadAsync(meeting.OrganizerId);
+        }
     }
 }
 

@@ -4,8 +4,10 @@ using Auth.Application.Commands.Login;
 using Auth.Application.Commands.Logout;
 using Auth.Application.Commands.RefreshToken;
 using Auth.Application.Commands.Register;
+using Auth.Application.Commands.ResendVerification;
 using Auth.Application.Commands.ResetPassword;
 using Auth.Application.Commands.VerifyEmail;
+using Auth.Application.Queries.GetVerificationStatus;
 using BuildingBlocks.Api;
 using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
@@ -65,6 +67,33 @@ public class AuthController : ControllerBase
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(Ok(new { message = "Email verified successfully" }));
+    }
+
+    /// <summary>
+    /// Resend email verification
+    /// </summary>
+    [HttpPost("resend-verification")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ResendVerification([FromBody] ResendVerificationCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(Ok(new { message = "If the account exists and is pending, verification email has been sent" }));
+    }
+
+    /// <summary>
+    /// Get verification status by email
+    /// </summary>
+    [HttpGet("verification-status")]
+    [ProducesResponseType(typeof(VerificationStatusResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetVerificationStatus([FromQuery] string email, CancellationToken cancellationToken)
+    {
+        var query = new GetVerificationStatusQuery(email);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.ToActionResult(Ok);
     }
 
     /// <summary>

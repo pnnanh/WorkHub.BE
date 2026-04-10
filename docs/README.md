@@ -56,7 +56,7 @@ dotnet run --project src/WorkHub.OutboxWorker
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Architecture, project structure, patterns, decisions, request flow |
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Setup, coding standards, contributing, testing, troubleshooting |
 | [MODULES.md](./MODULES.md) | All 11 business modules — domain models, features, rules, schemas |
-| [API_REFERENCE.md](./API_REFERENCE.md) | REST (118 endpoints) + GraphQL (15 operations + 9 subscriptions) + SignalR hubs |
+| [API_REFERENCE.md](./API_REFERENCE.md) | REST (131 endpoints) + GraphQL (15 operations + 9 subscriptions) + SignalR hubs |
 | [INFRASTRUCTURE.md](./INFRASTRUCTURE.md) | Configuration, database, caching, messaging, deployment, health checks |
 | [CHANGELOG.md](./CHANGELOG.md) | Version history |
 
@@ -85,12 +85,12 @@ src/
 |--------|--------|-----------------|-----------|
 | Auth | `auth` | RefreshToken | 8 |
 | Users | `users` | User | 10 |
-| Organization | `organization` | Organization | 15 |
+| Organization | `organization` | Organization | 18 |
 | Teams | `teams` | Team | 12 |
-| Tasks | `tasks` | Task | 26 |
+| Tasks | `tasks` | Task | 32 |
 | Calendar | `calendar` | CalendarEvent | 13 |
 | Meetings | `meetings` | Meeting | 20 |
-| Chat | `chat` | ChatRoom, Message | 17 |
+| Chat | `chat` | ChatRoom, Message | 24 |
 | Notifications | `notifications` | Notification | 11 |
 | FileStorage | `filestorage` | FileRecord | 11 |
 | AuditLog | `auditlog` | AuditLogEntry | 5 |

@@ -64,8 +64,19 @@ public sealed class OrganizationConfiguration : IEntityTypeConfiguration<Organiz
         builder.Metadata.FindNavigation("_members")!
             .SetPropertyAccessMode(PropertyAccessMode.Field);
 
+        // Configure invitations using alternate key
+        builder.HasMany<Domain.Entities.Invitation>("_invitations")
+            .WithOne()
+            .HasForeignKey("OrganizationId_FK")
+            .HasPrincipalKey("Id_Guid")
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Metadata.FindNavigation("_invitations")!
+            .SetPropertyAccessMode(PropertyAccessMode.Field);
+
         // Ignore public readonly collection
         builder.Ignore(o => o.Members);
+        builder.Ignore(o => o.Invitations);
 
         // Ignore domain events collection
         builder.Ignore(o => o.DomainEvents);

@@ -1,6 +1,6 @@
 # API Reference
 
-**Total Surface:** 118 REST endpoints + 15 GraphQL operations + 9 subscriptions + 2 SignalR hubs + 1 SSE stream
+**Total Surface:** 134 REST endpoints + 21 GraphQL operations + 9 subscriptions + 2 SignalR hubs + 1 SSE stream
 
 ---
 
@@ -10,12 +10,12 @@
 - [REST API](#rest-api)
   - [Auth (8)](#auth)
   - [Users (10)](#users)
-  - [Organizations (15)](#organizations)
+  - [Organizations (18)](#organizations)
   - [Teams (12)](#teams)
-  - [Tasks (26)](#tasks)
+  - [Tasks (32)](#tasks)
   - [Calendar (13)](#calendar)
   - [Meetings (20)](#meetings)
-  - [Chat (17)](#chat)
+  - [Chat (24)](#chat)
   - [User Presence (4)](#user-presence)
   - [Notifications (10)](#notifications)
   - [Notification Stream (1)](#notification-stream)
@@ -111,10 +111,13 @@ Base URL: `/api/v1`
 | GET | `/{id}/members` | List members | `?pageNumber=1&pageSize=10` |
 | PUT | `/{id}/transfer-ownership` | Transfer ownership | body: `TransferOwnershipRequest` |
 | POST | `/{id}/invite` | Bulk invite members | body: `BulkInviteMembersRequest` |
+| POST | `/{id}/invitations` | Invite single user | body: `InviteUserRequest` |
 | GET | `/{id}/statistics` | Organization statistics | — |
 | GET | `/{id}/invitations` | List invitations | `?pageNumber=1&pageSize=20` |
 | DELETE | `/{id}/invitations/{invitationId}` | Cancel invitation | `invitationId: Guid` (route) |
 | POST | `/{id}/invitations/{invitationId}/resend` | Resend invitation | `invitationId: Guid` (route) |
+| POST | `/{id}/invitations/{invitationId}/accept` | Accept invitation (contract) | `invitationId: Guid` (route) |
+| POST | `/{id}/invitations/{invitationId}/decline` | Decline invitation (contract) | `invitationId: Guid` (route) |
 
 ---
 
@@ -152,9 +155,12 @@ Base URL: `/api/v1`
 | PUT | `/{id}/assign` | Assign to user | `TaskAssign` | body: `AssignTaskRequest` |
 | PUT | `/{id}/unassign` | Unassign | — | `id: Guid` (route) |
 | PUT | `/{id}/status` | Change status | — | body: `ChangeTaskStatusRequest` |
+| PUT | `/bulk/status` | Bulk update status | — | body: `BulkUpdateTaskStatusRequest` |
+| PUT | `/bulk/assign` | Bulk assign tasks | — | body: `BulkAssignTaskRequest` |
+| POST | `/bulk/cancel` | Bulk cancel tasks | — | body: `BulkCancelTasksRequest` |
 | POST | `/{id}/complete` | Mark complete | `TaskComplete` | `id: Guid` (route) |
 | GET | `/` | List tasks (filtered) | — | `?organizationId=&teamId=&status=&priority=&pageNumber=1&pageSize=20` |
-| GET | `/my` | Current user's tasks | — | `?status=&pageNumber=1&pageSize=20` |
+| GET | `/my` | Current user's tasks | — | `?status=&sortBy=&sortOrder=&pageNumber=1&pageSize=20` |
 | GET | `/search` | Search tasks | — | query: `SearchTasksRequest` |
 | GET | `/overdue` | Overdue tasks | — | `?organizationId=&teamId=&assigneeId=` |
 | GET | `/statistics` | Task statistics | — | `?organizationId=&teamId=` |
@@ -167,10 +173,13 @@ Base URL: `/api/v1`
 | POST | `/{id}/checklist` | Add checklist item | — | body: `AddChecklistItemRequest` |
 | PUT | `/{id}/checklist/{itemId}/toggle` | Toggle checklist item | — | `itemId: Guid` (route) |
 | DELETE | `/{id}/checklist/{itemId}` | Delete checklist item | — | `itemId: Guid` (route) |
+| PUT | `/{id}/checklist/reorder` | Reorder checklist items | — | body: `ReorderChecklistItemsRequest` |
 | POST | `/{id}/reminder` | Set reminder | — | body: `SetReminderRequest` |
 | DELETE | `/{id}/reminder` | Remove reminder | — | `id: Guid` (route) |
 | GET | `/{id}/attachments` | List attachments | — | `id: Guid` (route) |
 | POST | `/{id}/attachments` | Add attachment | — | body: `AddTaskAttachmentRequest` |
+| POST | `/{id}/labels` | Add label | — | body: `AddLabelRequest` |
+| DELETE | `/{id}/labels/{labelId}` | Remove label | — | `labelId: Guid` (route) |
 
 ---
 
@@ -234,8 +243,10 @@ Base URL: `/api/v1`
 | POST | `/rooms` | Create room | body: `CreateRoomRequest` |
 | GET | `/rooms` | List user's rooms | — |
 | PUT | `/rooms/{roomId}` | Update room | body: `UpdateRoomRequest` |
+| DELETE | `/rooms/{roomId}` | Delete room | `roomId: Guid` (route) |
 | POST | `/rooms/{roomId}/messages` | Send message | body: `SendMessageRequest` |
 | GET | `/rooms/{roomId}/messages` | Get message history | `?pageSize=50&beforeMessageId=` (cursor) |
+| GET | `/rooms/{roomId}/messages/{parentMessageId}/replies` | Get thread replies | `?pageSize=50&beforeMessageId=` (cursor) |
 | GET | `/rooms/{roomId}/search` | Search messages in room | `?searchTerm=&pageSize=50&pageNumber=1` |
 | POST | `/rooms/{roomId}/members` | Add member to room | body: `AddRoomMemberRequest` |
 | DELETE | `/rooms/{roomId}/members/{userId}` | Remove member | `userId: Guid` (route) |
@@ -243,9 +254,14 @@ Base URL: `/api/v1`
 | PUT | `/rooms/{roomId}/members/{userId}/role` | Change member role | body: `ChangeMemberRoleRequest` |
 | PUT | `/rooms/{roomId}/transfer-creator` | Transfer room creator | body: `TransferCreatorRequest` |
 | POST | `/rooms/{roomId}/leave` | Leave room | `roomId: Guid` (route) |
+| POST | `/rooms/{roomId}/mute` | Mute room for current user | body: `MuteRoomRequest` |
+| DELETE | `/rooms/{roomId}/mute` | Unmute room for current user | `roomId: Guid` (route) |
 | PUT | `/rooms/{roomId}/read` | Mark as read | body: `MarkAsReadRequest` |
 | PUT | `/messages/{id}` | Edit message | body: `EditMessageRequest` |
 | DELETE | `/messages/{id}` | Delete message (soft) | `id: Guid` (route) |
+| POST | `/messages/{id}/pin` | Pin message | `id: Guid` (route) |
+| DELETE | `/messages/{id}/pin` | Unpin message | `id: Guid` (route) |
+| GET | `/rooms/{roomId}/pinned` | List pinned messages | `roomId: Guid` (route) |
 | POST | `/messages/{id}/react` | Add reaction | body: `ReactToMessageRequest` |
 | DELETE | `/messages/{id}/react` | Remove reaction | `id: Guid` (route) |
 
@@ -349,7 +365,7 @@ Base URL: `/api/v1`
 | `organization` | `Organization` | `id: Guid` | Organization details by ID |
 | `myOrganizations` | `[OrganizationListItem]` | `pageNumber, pageSize` | Current user's organizations |
 
-### Mutations (4)
+### Mutations (10)
 
 | Field | Return Type | Input | Description |
 |-------|-------------|-------|-------------|
@@ -357,6 +373,12 @@ Base URL: `/api/v1`
 | `updateProfile` | `UserMutationResult` | `UpdateProfileInput` | Update current user profile |
 | `createTeam` | `TeamMutationResult` | `CreateTeamInput` | Create a new team |
 | `createMeeting` | `MeetingMutationResult` | `CreateMeetingInput` | Create a new meeting |
+| `bulkUpdateTaskStatus` | `MutationResult` | `BulkUpdateTaskStatusInput` | Bulk update status on multiple tasks |
+| `bulkAssignTasks` | `MutationResult` | `BulkAssignTasksInput` | Bulk assign multiple tasks to a user |
+| `bulkCancelTasks` | `MutationResult` | `BulkCancelTasksInput` | Bulk cancel multiple tasks |
+| `addTaskLabel` | `TaskLabelMutationResult` | `AddTaskLabelInput` | Add a label to a task |
+| `removeTaskLabel` | `MutationResult` | `RemoveTaskLabelInput` | Remove a label from a task |
+| `reorderTaskChecklist` | `MutationResult` | `ReorderTaskChecklistInput` | Reorder checklist items on a task |
 
 ### Subscriptions (9)
 
@@ -376,12 +398,15 @@ Base URL: `/api/v1`
 
 | Type | Source DTO | Description |
 |------|-----------|-------------|
-| `User` | `UserProfileDto` | User profile with fullName resolver |
-| `Team` | `TeamDetailsDto` | Team with lead info and member count |
-| `Task` | `TaskListItemDto` | Task with `assignee` field (cross-module via DataLoader) |
+| `User` | `UserProfileDto` | User profile with `fullName`, `teams`, `organizations`, `assignedTasks` relationship fields |
+| `Team` | `TeamDetailsDto` | Team with `lead` (via `UsersDataLoader`), `members` relationship fields |
+| `TeamListItem` | `TeamListItemDto` | Lightweight team item (used in `User.teams`) |
+| `TeamMember` | `TeamMemberDto` | Team member with role and join date |
+| `Task` | `TaskListItemDto` | Task with `assignee` field (cross-module via `UsersDataLoader`) |
 | `TaskSearchResult` | `TaskSearchResultDto` | Lightweight search result |
 | `Organization` | `OrganizationDetailsDto` | Organization with member count |
-| `Meeting` | `MeetingDetailsDto` | Meeting with attendees, agenda, action items |
+| `OrganizationListItem` | `OrganizationListItemDto` | Lightweight org item (used in `User.organizations`) |
+| `Meeting` | `MeetingDetailsDto` | Meeting with attendees, agenda, action items, and `organizer` (via `UsersDataLoader`) |
 | `MeetingAttendee` | `MeetingAttendeeDto` | Attendee with response status |
 | `AgendaItem` | `AgendaItemDto` | Meeting agenda item |
 | `ActionItem` | `ActionItemDto` | Meeting action item with status |
@@ -390,11 +415,11 @@ Base URL: `/api/v1`
 
 | DataLoader | Batches | Strategy |
 |------------|---------|----------|
-| `UsersDataLoader` | `Guid → UserProfileDto` | Sequential query per ID |
-| `TeamsDataLoader` | `Guid → TeamDetailsDto` | Sequential query per ID |
+| `UsersDataLoader` | `Guid → UserProfileDto` | Batch via `GetUsersByIdsQuery` → `IUserRepository.GetByIdsAsync` |
+| `TeamsDataLoader` | `Guid → TeamDetailsDto` | Batch via `GetTeamsByIdsQuery` → `ITeamRepository.GetByIdsAsync` |
 | `TasksDataLoader` | `Guid → TaskListItemDto` | Batch via `ITasksReadStore.GetTasksByIdsAsync` |
-| `OrganizationsDataLoader` | `Guid → OrganizationDetailsDto` | Sequential query per ID |
-| `MeetingsDataLoader` | `Guid → MeetingDetailsDto` | Sequential query per ID |
+| `OrganizationsDataLoader` | `Guid → OrganizationDetailsDto` | Batch via `IOrganizationReadStore` |
+| `MeetingsDataLoader` | `Guid → MeetingDetailsDto` | Batch via `GetMeetingsByIdsQuery` → `IMeetingRepository.GetByIdsAsync` |
 
 ---
 
@@ -494,6 +519,10 @@ subscription OnTaskUpdated($taskId: ID!) {
 | `MemberRemoved` | `{ roomId, userId }` | Member removed from room |
 | `MemberLeft` | `{ roomId, userId }` | Member left room |
 | `MessagesRead` | `{ roomId, userId }` | Messages marked as read |
+| `MessagePinned` | `{ messageId, chatRoomId, pinnedById, pinnedAt }` | Message pinned in room |
+| `MessageUnpinned` | `{ messageId, chatRoomId }` | Message unpinned in room |
+| `Mentioned` | `{ messageId, chatRoomId, senderId }` | Mention notification for user |
+| `RoomDeleted` | `{ chatRoomId, deletedById }` | Room deleted by creator |
 
 #### Connection Lifecycle
 

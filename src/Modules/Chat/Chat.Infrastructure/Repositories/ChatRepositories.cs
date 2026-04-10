@@ -57,6 +57,14 @@ public sealed class ChatRoomRepository : EfRepositoryBase<ChatRoomAggregate, Cha
         ChatRoomAggregate chatRoom,
         CancellationToken cancellationToken = default)
         => UpdateEntityAsync(chatRoom);
+
+    public System.Threading.Tasks.Task DeleteAsync(
+        ChatRoomAggregate chatRoom,
+        CancellationToken cancellationToken = default)
+    {
+        _context.ChatRooms.Remove(chatRoom);
+        return System.Threading.Tasks.Task.CompletedTask;
+    }
 }
 
 public sealed class MessageRepository : EfRepositoryBase<MessageAggregate, ChatDbContext>, IMessageRepository

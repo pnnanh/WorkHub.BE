@@ -1,16 +1,50 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using Calendar.Domain.Repositories;
+using Calendar.Domain.ValueObjects;
+using SharedKernel.Application;
 
 namespace Calendar.Application.Queries.CheckConflict;
 
-public sealed class CheckConflictQueryHandler : IQueryHandler<CheckConflictQuery, Result<ConflictCheckResult>>
+internal sealed class CheckConflictQueryHandler : IQueryHandler<CheckConflictQuery, Result<ConflictCheckResult>>
 {
-    public Task<Result<ConflictCheckResult>> Handle(CheckConflictQuery request, CancellationToken cancellationToken)
+    private readonly ICalendarEventRepository _repository;
+    private readonly IDateTimeProvider _dateTimeProvider;
+
+    public CheckConflictQueryHandler(
+        ICalendarEventRepository repository,
+        IDateTimeProvider dateTimeProvider)
     {
-        return Task.FromResult(
-            Result<ConflictCheckResult>.Failure(
-                Error.Validation(
-                    ErrorCodes.FeatureNotImplemented,
-                    "Calendar conflict checks are not implemented yet")));
+        _repository = repository;
+        _dateTimeProvider = dateTimeProvider;
+    }
+
+    public async Task<Result<ConflictCheckResult>> Handle(
+        CheckConflictQuery request,
+        CancellationToken cancellationToken)
+    {
+        // Validate time range input (no buffer needed for read-only conflict checks)
+        if (request.EndTime <= request.StartTime)
+            return Result<ConflictCheckResult>.Failure(
+                Error.Validation(ErrorCodes.DateTimeRangeInvalidRange, "End time must be after start time"));
+
+        // Use repository-level overlap check which uses DB index efficiently
+        // Interval overlap condition: A.start < B.end AND A.end > B.start
+        var overlappingEvents = await _repository.GetOverlappingEventsAsync(
+            request.UserId,
+            // Create range directly to bypass utcNow validation (this is a read query, not a future-event creation)
+            DateTimeRange.CreateForRead(request.StartTime, request.EndTime),
+            cancellationToken);
+
+        var conflictingDtos = overlappingEvents
+            .Select(e => new ConflictingEventDto(
+                e.Id.Value,
+                e.Title.Value,
+                e.TimeRange.StartTime,
+                e.TimeRange.EndTime))
+            .ToList();
+
+        return Result<ConflictCheckResult>.Success(
+            new ConflictCheckResult(conflictingDtos.Count > 0, conflictingDtos));
     }
 }
