@@ -28,7 +28,7 @@ public class TaskCreatedNotificationHandler : IdempotentDomainEventHandler<TaskC
     {
         var notificationResult = Notification.Create(
             userId: notification.CreatorId,
-            type: NotificationType.Success,
+            type: NotificationType.System,
             title: "Task Created",
             message: $"Your task '{notification.Title}' has been created successfully",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

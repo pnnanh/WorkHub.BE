@@ -22,51 +22,93 @@ public sealed class ChatReadStore : IChatReadStore
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        return await _context.ChatRooms
+        var userRooms = await _context.ChatRooms
+            .AsNoTracking()
             .Where(r => r.Members.Any(m => m.UserId == userId))
             .Select(r => new
             {
-                Room = r,
+                RoomId = r.Id.Value,
+                r.Name,
+                r.Type,
+                r.CreatorId,
+                r.CreatedAt,
                 MemberCount = r.Members.Count,
-                LastReadMessageId = r.Members
-                    .Where(m => m.UserId == userId)
-                    .Select(m => m.LastReadMessageId)
-                    .FirstOrDefault(),
-                LastMessage = _context.Messages
-                    .Where(m => m.ChatRoomId == r.Id.Value && !m.IsDeleted)
-                    .OrderByDescending(m => m.SentAt)
-                    .Select(m => new LastMessageDto(
-                        m.Id.Value,
-                        m.SenderId,
-                        null,
-                        m.Content.Value.Length > 100
-                            ? m.Content.Value.Substring(0, 100) + "..."
-                            : m.Content.Value,
-                        m.SentAt))
-                    .FirstOrDefault(),
-                LastActivityAt = _context.Messages
-                    .Where(m => m.ChatRoomId == r.Id.Value)
-                    .Max(m => (DateTime?)m.SentAt)
             })
-            .OrderByDescending(x => x.LastActivityAt ?? x.Room.CreatedAt)
-            .Select(x => new ChatRoomDto(
-                x.Room.Id.Value,
-                x.Room.Name,
-                x.Room.Type,
-                x.Room.CreatorId,
-                x.MemberCount,
-                x.Room.CreatedAt,
-                x.LastReadMessageId == null
-                    ? _context.Messages.Count(m => m.ChatRoomId == x.Room.Id.Value && !m.IsDeleted)
-                    : _context.Messages.Count(m =>
-                        m.ChatRoomId == x.Room.Id.Value &&
-                        !m.IsDeleted &&
-                        m.SentAt > _context.Messages
-                            .Where(lm => lm.Id.Value == x.LastReadMessageId.Value)
-                            .Select(lm => lm.SentAt)
-                            .FirstOrDefault()),
-                x.LastMessage))
             .ToListAsync(cancellationToken);
+
+        if (userRooms.Count == 0)
+            return new List<ChatRoomDto>();
+
+        var roomIds = userRooms.Select(x => x.RoomId).ToList();
+
+        var roomStats = await (
+            from message in _context.Messages.AsNoTracking()
+            join member in _context.RoomMembers.AsNoTracking().Where(rm => rm.UserId == userId)
+                on message.ChatRoomId equals member.ChatRoomId
+            join lastRead in _context.Messages.AsNoTracking()
+                on member.LastReadMessageId equals (Guid?)lastRead.Id.Value into lastReadJoin
+            from lastRead in lastReadJoin.DefaultIfEmpty()
+            where roomIds.Contains(message.ChatRoomId) && !message.IsDeleted
+            group new { message, lastRead } by message.ChatRoomId into grouped
+            select new
+            {
+                RoomId = grouped.Key,
+                LastActivityAt = grouped.Max(x => x.message.SentAt),
+                UnreadCount = grouped.Count(x => x.lastRead == null || x.message.SentAt > x.lastRead.SentAt)
+            })
+            .ToDictionaryAsync(x => x.RoomId, cancellationToken);
+
+        var lastMessagesRaw = await (
+            from message in _context.Messages.AsNoTracking()
+            join latest in (
+                from m in _context.Messages.AsNoTracking()
+                where roomIds.Contains(m.ChatRoomId) && !m.IsDeleted
+                group m by m.ChatRoomId into grouped
+                select new
+                {
+                    RoomId = grouped.Key,
+                    SentAt = grouped.Max(x => x.SentAt)
+                })
+            on new { message.ChatRoomId, message.SentAt } equals new { ChatRoomId = latest.RoomId, latest.SentAt }
+            where !message.IsDeleted
+            select new
+            {
+                RoomId = message.ChatRoomId,
+                LastMessage = new LastMessageDto(
+                    message.Id.Value,
+                    message.SenderId,
+                    null,
+                    message.Content.Value.Length > 100
+                        ? message.Content.Value.Substring(0, 100) + "..."
+                        : message.Content.Value,
+                    message.SentAt)
+            })
+            .ToListAsync(cancellationToken);
+
+        var lastMessageByRoom = lastMessagesRaw
+            .GroupBy(x => x.RoomId)
+            .ToDictionary(
+                x => x.Key,
+                x => x
+                    .OrderByDescending(m => m.LastMessage.SentAt)
+                    .ThenByDescending(m => m.LastMessage.MessageId)
+                    .First()
+                    .LastMessage);
+
+        return userRooms
+            .OrderByDescending(room => roomStats.TryGetValue(room.RoomId, out var stat)
+                ? stat.LastActivityAt
+                : room.CreatedAt)
+            .Select(room => new ChatRoomDto(
+                room.RoomId,
+                room.Name,
+                room.Type,
+                room.CreatorId,
+                room.MemberCount,
+                room.CreatedAt,
+                roomStats.TryGetValue(room.RoomId, out var stat) ? stat.UnreadCount : 0,
+                lastMessageByRoom.TryGetValue(room.RoomId, out var lastMessage) ? lastMessage : null))
+            .ToList();
     }
 
     public async Task<List<MessageDto>> GetMessagesByRoomAsync(

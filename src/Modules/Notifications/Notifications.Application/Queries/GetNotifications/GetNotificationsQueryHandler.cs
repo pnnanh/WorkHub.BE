@@ -29,6 +29,7 @@ internal sealed class GetNotificationsQueryHandler
         var dtos = await _readStore.GetByUserAsync(
             currentUserId,
             request.OnlyUnread,
+            request.Type,
             request.PageSize,
             request.PageNumber,
             cancellationToken);

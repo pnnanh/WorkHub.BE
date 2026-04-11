@@ -27,7 +27,7 @@ public class UserRegisteredNotificationHandler : IdempotentDomainEventHandler<Us
     {
         var notificationResult = Notification.Create(
             userId: notification.UserId,
-            type: NotificationType.Success,
+            type: NotificationType.System,
             title: "Welcome to WorkHub!",
             message: $"Welcome {notification.Email}! Your account has been created successfully. Start by creating your first task or joining a team.",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

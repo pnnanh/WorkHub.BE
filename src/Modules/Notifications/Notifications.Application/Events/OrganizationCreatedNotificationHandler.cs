@@ -27,7 +27,7 @@ public class OrganizationCreatedNotificationHandler : IdempotentDomainEventHandl
     {
         var notificationResult = Notification.Create(
             userId: notification.CreatorId,
-            type: NotificationType.Success,
+            type: NotificationType.System,
             title: "Organization Created",
             message: $"Your organization '{notification.Name}' has been created successfully",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

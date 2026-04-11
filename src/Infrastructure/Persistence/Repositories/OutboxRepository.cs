@@ -24,11 +24,11 @@ public sealed class OutboxRepository : IOutboxRepository
         CancellationToken cancellationToken = default)
     {
         return await _dbContext.Set<OutboxMessage>()
-            .Where(x => x.ProcessedOnUtc == null)
-            .OrderBy(x => x.CreatedOnUtc)      // Oldest first (FIFO)
-            .ThenBy(x => x.AggregateId)        // Preserve per-aggregate ordering
-            .Take(batchSize)
-            .AsNoTracking()                    // Read-only for performance
+            .FromSqlInterpolated($@"
+                SELECT TOP ({batchSize}) *
+                FROM outbox.OutboxMessages WITH (UPDLOCK, READPAST, ROWLOCK)
+                WHERE ProcessedOnUtc IS NULL
+                ORDER BY CreatedOnUtc, AggregateId")
             .ToListAsync(cancellationToken);
     }
 

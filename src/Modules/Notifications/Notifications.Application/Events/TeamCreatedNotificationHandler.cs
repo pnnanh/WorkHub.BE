@@ -27,7 +27,7 @@ public class TeamCreatedNotificationHandler : IdempotentDomainEventHandler<TeamC
     {
         var notificationResult = Notification.Create(
             userId: notification.LeadId,
-            type: NotificationType.Success,
+            type: NotificationType.System,
             title: "Team Created",
             message: $"Your team '{notification.Name}' has been created successfully",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

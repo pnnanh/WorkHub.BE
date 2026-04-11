@@ -38,7 +38,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: workhub-redis
-    command: redis-server --appendonly yes --requirepass WorkHub@2025! --maxmemory 256mb --maxmemory-policy allkeys-lru
+    command: redis-server --appendonly yes --requirepass WorkHub@2025! --maxmemory 256mb --maxmemory-policy allkeys-lru --notify-keyspace-events Ex
     ports:
       - "6379:6379"
     volumes:
@@ -143,7 +143,7 @@ services:
     container_name: workhub-outbox-worker
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - DOTNET_GCHeapHardLimit=268435456
+      - DOTNET_GCHeapHardLimit=201326592
       - Email__Provider=Smtp
       - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=WorkHub;User Id=sa;Password=WorkHub@2025!;TrustServerCertificate=True;MultipleActiveResultSets=true
       - Email__SmtpHost=smtp.gmail.com
@@ -168,7 +168,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 512M
     depends_on:
       sqlserver:
         condition: service_healthy

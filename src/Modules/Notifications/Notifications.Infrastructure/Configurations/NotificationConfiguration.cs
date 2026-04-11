@@ -24,8 +24,14 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
 
         builder.Property(n => n.Type)
             .HasConversion<string>()
-            .HasMaxLength(20)
+            .HasMaxLength(50)
             .IsRequired();
+
+        builder.Property(n => n.Priority)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired()
+            .HasDefaultValue(SharedKernel.Domain.Enums.NotificationPriority.Medium);
 
         builder.Property(n => n.Title)
             .HasMaxLength(200)
@@ -48,15 +54,33 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
 
         builder.Property(n => n.ReadAt);
 
+        builder.Property(n => n.IsDeleted)
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(n => n.DeletedAt);
+
         builder.Property(n => n.CreatedAt)
             .IsRequired();
 
         builder.Property(n => n.ExpiresAt);
 
-        builder.HasIndex(n => n.UserId);
-        builder.HasIndex(n => n.IsRead);
-        builder.HasIndex(n => n.CreatedAt);
-        builder.HasIndex(n => n.ExpiresAt);
+        // Composite indices matching the business doc schema
+        builder.HasIndex(n => new { n.UserId, n.IsDeleted })
+            .HasDatabaseName("IX_Notifications_UserId_IsDeleted");
+
+        builder.HasIndex(n => new { n.UserId, n.ReadAt })
+            .HasDatabaseName("IX_Notifications_UserId_ReadAt");
+
+        builder.HasIndex(n => n.CreatedAt)
+            .IsDescending()
+            .HasDatabaseName("IX_Notifications_CreatedAt");
+
+        builder.HasIndex(n => n.Type)
+            .HasDatabaseName("IX_Notifications_Type");
+
+        // Query filter: exclude soft-deleted notifications
+        builder.HasQueryFilter(n => !n.IsDeleted);
 
         builder.Ignore(n => n.DomainEvents);
     }

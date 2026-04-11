@@ -1,4 +1,4 @@
-﻿# WorkHub Backend Documentation
+# WorkHub Backend Documentation
 
 **Version:** 3.2.1 | **Framework:** .NET 10 | **Architecture:** Modular Monolith + Clean Architecture + DDD + CQRS
 
@@ -41,7 +41,7 @@ dotnet run --project src/WorkHub.OutboxWorker
 ### 4. Verify
 
 | Endpoint | URL |
-|----------|-----|
+| ---------- | ----- |
 | REST API | `https://localhost:7117/api/v1/` |
 | GraphQL | `https://localhost:7117/graphql` |
 | Health | `https://localhost:7117/health` |
@@ -52,10 +52,10 @@ dotnet run --project src/WorkHub.OutboxWorker
 ## Documentation
 
 | Document | Content |
-|----------|---------|
+| ---------- | --------- |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | Architecture, project structure, patterns, decisions, request flow |
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Setup, coding standards, contributing, testing, troubleshooting |
-| [MODULES.md](./MODULES.md) | All 11 business modules — domain models, features, rules, schemas |
+| [MODULES.md](./MODULES.md) | All 11 business modules � domain models, features, rules, schemas |
 | [API_REFERENCE.md](./API_REFERENCE.md) | REST (131 endpoints) + GraphQL (15 operations + 9 subscriptions) + SignalR hubs |
 | [INFRASTRUCTURE.md](./INFRASTRUCTURE.md) | Configuration, database, caching, messaging, deployment, health checks |
 | [CHANGELOG.md](./CHANGELOG.md) | Version history |
@@ -64,25 +64,25 @@ dotnet run --project src/WorkHub.OutboxWorker
 
 ## Project Overview
 
-```
+```text
 src/
-├── BuildingBlocks/          # Shared technical abstractions (CQRS, Result, Outbox, Pagination)
-├── SharedKernel/            # Shared domain concepts (Enums, Value Objects, Errors, Authorization)
-├── Infrastructure/          # Cross-cutting implementations (Redis, RabbitMQ, Email, Search)
-├── WebApi/                  # Host (REST, GraphQL, SignalR, Middleware)
-├── WorkHub.OutboxWorker/    # Background worker (Outbox, Scheduled Jobs, Reminders, Cleanup)
-└── Modules/                 # 11 business modules
-    └── <Module>/
-        ├── <Module>.API/            # Controllers, requests, module registration
-        ├── <Module>.Application/    # Commands, queries, handlers, validators, DTOs
-        ├── <Module>.Domain/         # Aggregates, entities, value objects, domain events
-        └── <Module>.Infrastructure/ # EF Core, repositories, migrations
++-- BuildingBlocks/          # Shared technical abstractions (CQRS, Result, Outbox, Pagination)
++-- SharedKernel/            # Shared domain concepts (Enums, Value Objects, Errors, Authorization)
++-- Infrastructure/          # Cross-cutting implementations (Redis, RabbitMQ, Email, Search)
++-- WebApi/                  # Host (REST, GraphQL, SignalR, Middleware)
++-- WorkHub.OutboxWorker/    # Background worker (Outbox, Scheduled Jobs, Reminders, Cleanup)
++-- Modules/                 # 11 business modules
+    +-- <Module>/
+        +-- <Module>.API/            # Controllers, requests, module registration
+        +-- <Module>.Application/    # Commands, queries, handlers, validators, DTOs
+        +-- <Module>.Domain/         # Aggregates, entities, value objects, domain events
+        +-- <Module>.Infrastructure/ # EF Core, repositories, migrations
 ```
 
 ### Modules
 
 | Module | Schema | Aggregate Roots | Endpoints |
-|--------|--------|-----------------|-----------|
+| -------- | -------- | ----------------- | ----------- |
 | Auth | `auth` | RefreshToken | 8 |
 | Users | `users` | User | 10 |
 | Organization | `organization` | Organization | 18 |
@@ -98,7 +98,7 @@ src/
 ### Key Abstractions
 
 | Abstraction | Location | Purpose |
-|-------------|----------|---------|
+| ------------- | ---------- | --------- |
 | `IRequestSender` | BuildingBlocks/Cqrs | Dispatch commands and queries (custom DI-based resolver) |
 | `IEventPublisher` | BuildingBlocks/Domain | Publish domain events |
 | `ICommand<T>` / `IQuery<T>` | BuildingBlocks/Cqrs | CQRS message contracts |

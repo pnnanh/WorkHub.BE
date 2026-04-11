@@ -11,4 +11,5 @@ public sealed record SendNotificationCommand(
     string Message,
     string? Data,
     string? RelatedEntityType,
-    Guid? RelatedEntityId) : ICommand<Result<Guid>>;
+    Guid? RelatedEntityId,
+    NotificationPriority Priority = NotificationPriority.Medium) : ICommand<Result<Guid>>;

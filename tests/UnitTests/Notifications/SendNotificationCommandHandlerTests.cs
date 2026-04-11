@@ -5,12 +5,15 @@ using Notifications.Application.Queries.GetNotificationSettings;
 using Notifications.Application.ReadStores;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
+using SharedKernel.Application;
 using SharedKernel.Domain.Enums;
 
 namespace UnitTests.Notifications;
 
 public class SendNotificationCommandHandlerTests
 {
+    private static readonly IDateTimeProvider DateTimeProvider = new TestDateTimeProvider();
+
     [Fact(DisplayName = "NOTI-P1-01 SendNotification should suppress task notifications when TaskAssignments is disabled")]
     public async Task Handle_ShouldSuppress_WhenTaskAssignmentsDisabled()
     {
@@ -25,11 +28,11 @@ public class SendNotificationCommandHandlerTests
             Comments: true,
             Mentions: true));
 
-        var handler = new SendNotificationCommandHandler(repository, settingsStore, unitOfWork);
+        var handler = new SendNotificationCommandHandler(repository, settingsStore, unitOfWork, DateTimeProvider);
 
         var result = await handler.Handle(new SendNotificationCommand(
             settingsStore.UserId,
-            NotificationType.Info,
+            NotificationType.TaskAssigned,
             "Task assigned",
             "You were assigned a task",
             Data: null,
@@ -56,11 +59,11 @@ public class SendNotificationCommandHandlerTests
             Comments: true,
             Mentions: true));
 
-        var handler = new SendNotificationCommandHandler(repository, settingsStore, unitOfWork);
+        var handler = new SendNotificationCommandHandler(repository, settingsStore, unitOfWork, DateTimeProvider);
 
         var result = await handler.Handle(new SendNotificationCommand(
             settingsStore.UserId,
-            NotificationType.Info,
+            NotificationType.TaskAssigned,
             "Task assigned",
             "You were assigned a task",
             Data: null,
@@ -113,7 +116,7 @@ public class SendNotificationCommandHandlerTests
         public Task<Notification?> GetByIdAsync(NotificationId id, CancellationToken cancellationToken = default)
             => Task.FromResult<Notification?>(Added.FirstOrDefault(n => n.Id == id));
 
-        public Task<List<Notification>> GetByUserIdAsync(Guid userId, bool onlyUnread, int pageSize, int pageNumber, CancellationToken cancellationToken = default)
+        public Task<List<Notification>> GetByUserIdAsync(Guid userId, bool onlyUnread, NotificationType? type, int pageSize, int pageNumber, CancellationToken cancellationToken = default)
             => Task.FromResult(Added.Where(n => n.UserId == userId).ToList());
 
         public Task<int> GetUnreadCountAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -142,5 +145,15 @@ public class SendNotificationCommandHandlerTests
 
         public Task<int> ClearOldReadNotificationsAsync(Guid userId, DateTime cutoffDate, CancellationToken cancellationToken = default)
             => Task.FromResult(0);
+
+        public Task<int> DeleteExpiredNotificationsAsync(DateTime cutoffDate, CancellationToken cancellationToken = default)
+            => Task.FromResult(0);
+    }
+
+    private sealed class TestDateTimeProvider : IDateTimeProvider
+    {
+        public DateTime UtcNow => DateTime.UtcNow;
+        public DateTime Now => DateTime.Now;
+        public DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
     }
 }

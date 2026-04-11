@@ -1,11 +1,11 @@
-# Architecture
+﻿# Architecture
 
 ## 1. System Shape
 
 WorkHub Backend is a **Modular Monolith** deployed as two processes:
 
-1. **WebApi** — HTTP host serving REST (`/api/v1/...`), GraphQL (`/graphql`), and SignalR hubs.
-2. **WorkHub.OutboxWorker** — Background worker processing outbox messages, scheduled jobs, reminders, and cleanup.
+1. **WebApi** â€” HTTP host serving REST (`/api/v1/...`), GraphQL (`/graphql`), and SignalR hubs.
+2. **WorkHub.OutboxWorker** â€” Background worker processing outbox messages, scheduled jobs, reminders, and cleanup.
 
 Both processes share the same SQL Server database, Redis, and RabbitMQ infrastructure.
 
@@ -13,14 +13,14 @@ Both processes share the same SQL Server database, Redis, and RabbitMQ infrastru
 
 ## 2. Layering Model (Per Module)
 
-```
-API  →  Application  →  Domain
-              ↑
+```text
+API  â†’  Application  â†’  Domain
+              â†‘
         Infrastructure (implements interfaces from Application/Domain)
 ```
 
 | Layer | Contains | Rules |
-|-------|----------|-------|
+| ------- | ---------- | ------- |
 | **Domain** | Aggregates, Entities, Value Objects, Domain Events, Repository Interfaces | No EF Core, no ASP.NET Core, no infrastructure dependencies |
 | **Application** | Commands, Queries, Handlers, Validators, DTOs, Domain Event Handlers | Orchestrates use cases. No direct DbContext access |
 | **Infrastructure** | EF Core DbContext, Repository implementations, External integrations | No business rules |
@@ -28,7 +28,7 @@ API  →  Application  →  Domain
 
 ### Dependency Rules
 
-- Dependencies flow **inward only**: API → Application → Domain.
+- Dependencies flow **inward only**: API â†’ Application â†’ Domain.
 - Infrastructure implements contracts defined by inner layers.
 - **Never** invert this direction.
 
@@ -46,81 +46,81 @@ API  →  Application  →  Domain
 
 ## 4. Project Structure
 
-```
+```text
 src/
-├── BuildingBlocks/                    # Technical infrastructure abstractions
-│   ├── Api/                           # ResultExtensions (Result → HTTP response)
-│   ├── Cqrs/                          # ICommand, IQuery, IRequestSender, handlers
-│   ├── Domain/                        # Entity, AggregateRoot, ValueObject, DomainEvent, IEventPublisher
-│   ├── Idempotency/                   # ProcessedMessage, IIdempotencyStore
-│   ├── IntegrationEvents/             # Cross-module event contracts
-│   ├── Messaging/                     # IMessageBus, IntegrationEvent base
-│   ├── Outbox/                        # OutboxMessage, OutboxProcessor, OutboxDbContext
-│   ├── Pagination/                    # PaginationRequest, PagedList<T>
-│   ├── Persistence/                   # OutboxInterceptor, ModelBuilderExtensions
-│   ├── Results/                       # Result<T>, Error, ErrorType, ErrorCodes
-│   ├── ScheduledJobs/                 # ScheduledJob, IScheduledJobHandler, Processor
-│   └── Validation/                    # ValidationBehavior (FluentValidation pipeline)
-│
-├── SharedKernel/                      # Domain-level shared concepts
-│   ├── Application/                   # IDateTimeProvider
-│   ├── Authorization/                 # Permissions, Roles (RBAC)
-│   ├── Caching/                       # ICachedQuery, CacheKeys
-│   ├── Domain/
-│   │   ├── Constants/                 # SystemRoles
-│   │   ├── Enums/                     # 18 domain enums
-│   │   └── ValueObjects/              # Email, Address, PhoneNumber
-│   ├── Errors/                        # DomainErrors, ValidationErrors
-│   └── Interfaces/                    # ICurrentUserService, IUnitOfWork, IConnectionTracker
-│
-├── Infrastructure/                    # Cross-cutting implementations
-│   ├── Caching/                       # Redis, InMemory, Tagged Cache, Warmup, Invalidation
-│   ├── Decorators/                    # CachedQueryDecorator
-│   ├── Email/                         # SMTP, SendGrid, templated emails
-│   ├── EventHandlers/                 # Cross-module domain event handlers
-│   ├── Messaging/                     # RabbitMQ (MessageBus, Consumers, Publishers)
-│   ├── Observability/                 # OpenTelemetry, Metrics
-│   ├── Persistence/                   # ReadWrite DbContext base, IdempotencyStore, Repositories
-│   ├── RateLimiting/                  # Redis distributed rate limiter
-│   ├── Realtime/                      # Redis connection tracker, notification push
-│   ├── Search/                        # Elasticsearch
-│   ├── Security/                      # Token blacklist
-│   └── Services/                      # CurrentUserService
-│
-├── WebApi/                            # Host application
-│   ├── Controllers/                   # MetricsController
-│   ├── Extensions/                    # ModuleExtensions (AddAllModules)
-│   ├── Filters/                       # ValidationFilter, PaginationHeaderFilter
-│   ├── GraphQL/                       # Types, Queries, Mutations, Subscriptions, DataLoaders
-│   ├── HealthChecks/                  # Liveness, readiness probes
-│   ├── Middlewares/                   # SecurityHeaders, Metrics, RateLimiting, TokenValidation, CorrelationId
-│   ├── Realtime/                      # SignalR hubs (Chat, Notifications)
-│   └── Program.cs                     # App startup and DI configuration
-│
-├── WorkHub.OutboxWorker/              # Background processing
-│   ├── BackgroundServices/            # OutboxBG, ScheduledJobBG, ReminderBG, CleanupBG
-│   ├── Handlers/                      # TaskReminderHandler, MeetingReminderHandler
-│   └── Services/                      # ReminderService, CleanupService
-│
-└── Modules/                           # 11 business modules
-    └── <Module>/
-        ├── <Module>.API/
-        │   ├── Controllers/
-        │   ├── Requests/              # API request DTOs
-        │   └── <Module>Module.cs      # DI registration
-        ├── <Module>.Application/
-        │   ├── Commands/<UseCase>/    # Command + Handler + Validator
-        │   ├── Queries/<UseCase>/     # Query + Handler
-        │   ├── ReadStores/            # DTOs / read models
-        │   └── I<Module>UnitOfWork.cs
-        ├── <Module>.Domain/
-        │   ├── Aggregates/
-        │   ├── Events/
-        │   └── Repositories/          # Repository interfaces
-        └── <Module>.Infrastructure/
-            ├── EF/                    # Entity configurations
-            ├── Migrations/
-            └── Repositories/          # Repository implementations
+â”œâ”€â”€ BuildingBlocks/                    # Technical infrastructure abstractions
+â”‚   â”œâ”€â”€ Api/                           # ResultExtensions (Result â†’ HTTP response)
+â”‚   â”œâ”€â”€ Cqrs/                          # ICommand, IQuery, IRequestSender, handlers
+â”‚   â”œâ”€â”€ Domain/                        # Entity, AggregateRoot, ValueObject, DomainEvent, IEventPublisher
+â”‚   â”œâ”€â”€ Idempotency/                   # ProcessedMessage, IIdempotencyStore
+â”‚   â”œâ”€â”€ IntegrationEvents/             # Cross-module event contracts
+â”‚   â”œâ”€â”€ Messaging/                     # IMessageBus, IntegrationEvent base
+â”‚   â”œâ”€â”€ Outbox/                        # OutboxMessage, OutboxProcessor, OutboxDbContext
+â”‚   â”œâ”€â”€ Pagination/                    # PaginationRequest, PagedList<T>
+â”‚   â”œâ”€â”€ Persistence/                   # OutboxInterceptor, ModelBuilderExtensions
+â”‚   â”œâ”€â”€ Results/                       # Result<T>, Error, ErrorType, ErrorCodes
+â”‚   â”œâ”€â”€ ScheduledJobs/                 # ScheduledJob, IScheduledJobHandler, Processor
+â”‚   â””â”€â”€ Validation/                    # ValidationBehavior (FluentValidation pipeline)
+â”‚
+â”œâ”€â”€ SharedKernel/                      # Domain-level shared concepts
+â”‚   â”œâ”€â”€ Application/                   # IDateTimeProvider
+â”‚   â”œâ”€â”€ Authorization/                 # Permissions, Roles (RBAC)
+â”‚   â”œâ”€â”€ Caching/                       # ICachedQuery, CacheKeys
+â”‚   â”œâ”€â”€ Domain/
+â”‚   â”‚   â”œâ”€â”€ Constants/                 # SystemRoles
+â”‚   â”‚   â”œâ”€â”€ Enums/                     # 18 domain enums
+â”‚   â”‚   â””â”€â”€ ValueObjects/              # Email, Address, PhoneNumber
+â”‚   â”œâ”€â”€ Errors/                        # DomainErrors, ValidationErrors
+â”‚   â””â”€â”€ Interfaces/                    # ICurrentUserService, IUnitOfWork, IConnectionTracker
+â”‚
+â”œâ”€â”€ Infrastructure/                    # Cross-cutting implementations
+â”‚   â”œâ”€â”€ Caching/                       # Redis, InMemory, Tagged Cache, Warmup, Invalidation
+â”‚   â”œâ”€â”€ Decorators/                    # CachedQueryDecorator
+â”‚   â”œâ”€â”€ Email/                         # SMTP, SendGrid, templated emails
+â”‚   â”œâ”€â”€ EventHandlers/                 # Cross-module domain event handlers
+â”‚   â”œâ”€â”€ Messaging/                     # RabbitMQ (MessageBus, Consumers, Publishers)
+â”‚   â”œâ”€â”€ Observability/                 # OpenTelemetry, Metrics
+â”‚   â”œâ”€â”€ Persistence/                   # ReadWrite DbContext base, IdempotencyStore, Repositories
+â”‚   â”œâ”€â”€ RateLimiting/                  # Redis distributed rate limiter
+â”‚   â”œâ”€â”€ Realtime/                      # Redis connection tracker, notification push
+â”‚   â”œâ”€â”€ Search/                        # Elasticsearch
+â”‚   â”œâ”€â”€ Security/                      # Token blacklist
+â”‚   â””â”€â”€ Services/                      # CurrentUserService
+â”‚
+â”œâ”€â”€ WebApi/                            # Host application
+â”‚   â”œâ”€â”€ Controllers/                   # MetricsController
+â”‚   â”œâ”€â”€ Extensions/                    # ModuleExtensions (AddAllModules)
+â”‚   â”œâ”€â”€ Filters/                       # ValidationFilter, PaginationHeaderFilter
+â”‚   â”œâ”€â”€ GraphQL/                       # Types, Queries, Mutations, Subscriptions, DataLoaders
+â”‚   â”œâ”€â”€ HealthChecks/                  # Liveness, readiness probes
+â”‚   â”œâ”€â”€ Middlewares/                   # SecurityHeaders, Metrics, RateLimiting, TokenValidation, CorrelationId
+â”‚   â”œâ”€â”€ Realtime/                      # SignalR hubs (Chat, Notifications)
+â”‚   â””â”€â”€ Program.cs                     # App startup and DI configuration
+â”‚
+â”œâ”€â”€ WorkHub.OutboxWorker/              # Background processing
+â”‚   â”œâ”€â”€ BackgroundServices/            # OutboxBG, ScheduledJobBG, ReminderBG, CleanupBG
+â”‚   â”œâ”€â”€ Handlers/                      # TaskReminderHandler, MeetingReminderHandler
+â”‚   â””â”€â”€ Services/                      # ReminderService, CleanupService
+â”‚
+â””â”€â”€ Modules/                           # 11 business modules
+    â””â”€â”€ <Module>/
+        â”œâ”€â”€ <Module>.API/
+        â”‚   â”œâ”€â”€ Controllers/
+        â”‚   â”œâ”€â”€ Requests/              # API request DTOs
+        â”‚   â””â”€â”€ <Module>Module.cs      # DI registration
+        â”œâ”€â”€ <Module>.Application/
+        â”‚   â”œâ”€â”€ Commands/<UseCase>/    # Command + Handler + Validator
+        â”‚   â”œâ”€â”€ Queries/<UseCase>/     # Query + Handler
+        â”‚   â”œâ”€â”€ ReadStores/            # DTOs / read models
+        â”‚   â””â”€â”€ I<Module>UnitOfWork.cs
+        â”œâ”€â”€ <Module>.Domain/
+        â”‚   â”œâ”€â”€ Aggregates/
+        â”‚   â”œâ”€â”€ Events/
+        â”‚   â””â”€â”€ Repositories/          # Repository interfaces
+        â””â”€â”€ <Module>.Infrastructure/
+            â”œâ”€â”€ EF/                    # Entity configurations
+            â”œâ”€â”€ Migrations/
+            â””â”€â”€ Repositories/          # Repository implementations
 ```
 
 ---
@@ -129,40 +129,40 @@ src/
 
 ### Command (Write)
 
-```
+```text
 HTTP Request
-  → Controller (thin, uses IRequestSender)
-    → ValidationBehavior (FluentValidation, returns Result.Failure if invalid)
-      → CommandHandler
-        → Domain aggregate enforces invariants
-        → Repository persists state
-        → UnitOfWork.SaveChangesAsync()
-          → OutboxInterceptor captures domain events → OutboxMessage (same transaction)
-  → Result<T>.ToActionResult() → HTTP Response
+  â†’ Controller (thin, uses IRequestSender)
+    â†’ ValidationBehavior (FluentValidation, returns Result.Failure if invalid)
+      â†’ CommandHandler
+        â†’ Domain aggregate enforces invariants
+        â†’ Repository persists state
+        â†’ UnitOfWork.SaveChangesAsync()
+          â†’ OutboxInterceptor captures domain events â†’ OutboxMessage (same transaction)
+  â†’ Result<T>.ToActionResult() â†’ HTTP Response
 ```
 
 ### Query (Read)
 
-```
+```text
 HTTP Request
-  → Controller (uses IRequestSender)
-    → [CachedQueryDecorator checks cache if ICachedQuery]
-      → QueryHandler
-        → Read store / repository (AsNoTracking)
-        → Returns DTO
-  → Result<T>.ToActionResult() → HTTP Response
+  â†’ Controller (uses IRequestSender)
+    â†’ [CachedQueryDecorator checks cache if ICachedQuery]
+      â†’ QueryHandler
+        â†’ Read store / repository (AsNoTracking)
+        â†’ Returns DTO
+  â†’ Result<T>.ToActionResult() â†’ HTTP Response
 ```
 
 ### Domain Event (Async)
 
-```
+```text
 SaveChangesAsync()
-  → OutboxInterceptor serializes DomainEvents → OutboxMessages table
-  → OutboxBackgroundService polls unprocessed messages
-    → OutboxProcessor deserializes and publishes via IEventPublisher
-      → IDomainEventHandler<T> executes (idempotent, with ProcessedMessage tracking)
-        → May trigger: notifications, audit logs, cross-module side effects
-        → May publish IntegrationEvents to RabbitMQ
+  â†’ OutboxInterceptor serializes DomainEvents â†’ OutboxMessages table
+  â†’ OutboxBackgroundService polls unprocessed messages
+    â†’ OutboxProcessor deserializes and publishes via IEventPublisher
+      â†’ IDomainEventHandler<T> executes (idempotent, with ProcessedMessage tracking)
+        â†’ May trigger: notifications, audit logs, cross-module side effects
+        â†’ May publish IntegrationEvents to RabbitMQ
 ```
 
 ---
@@ -171,15 +171,15 @@ SaveChangesAsync()
 
 ### CQRS
 
-- **Commands** (writes): `ICommand` / `ICommand<TResponse>` → `ICommandHandler<T>` → returns `Result` or `Result<T>`
-- **Queries** (reads): `IQuery<TResponse>` → `IQueryHandler<T>` → returns DTOs (never domain entities)
+- **Commands** (writes): `ICommand` / `ICommand<TResponse>` â†’ `ICommandHandler<T>` â†’ returns `Result` or `Result<T>`
+- **Queries** (reads): `IQuery<TResponse>` â†’ `IQueryHandler<T>` â†’ returns DTOs (never domain entities)
 - Dispatched via `IRequestSender` (custom in-house implementation using `CustomRequestSender` with DI-based handler resolution)
 
 ### Result Pattern
 
-- Business failures return `Result.Failure(Error)` — **never throw exceptions** for business rules.
+- Business failures return `Result.Failure(Error)` â€” **never throw exceptions** for business rules.
 - `Error` has: `ErrorType` (Validation, NotFound, Conflict, Unauthorized, Forbidden, Internal), `Code`, `Message`.
-- Controllers use `.ToActionResult()` to map Result → ProblemDetails HTTP responses.
+- Controllers use `.ToActionResult()` to map Result â†’ ProblemDetails HTTP responses.
 
 ### Transactional Outbox
 
@@ -272,6 +272,6 @@ SaveChangesAsync()
 
 ### Controller Rules
 
-- Controllers must be **thin** — no business logic.
+- Controllers must be **thin** â€” no business logic.
 - Use `IRequestSender` for commands/queries, `IEventPublisher` for events.
 - Controllers must **never** access repositories or DbContext directly.

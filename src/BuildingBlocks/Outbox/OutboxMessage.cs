@@ -117,6 +117,15 @@ public sealed class OutboxMessage
     }
 
     /// <summary>
+    /// Mark message as terminally failed to stop infinite re-processing loops.
+    /// </summary>
+    public void MarkAsPoisoned(string errorMessage)
+    {
+        Error = errorMessage;
+        ProcessedOnUtc = DateTime.UtcNow;
+    }
+
+    /// <summary>
     /// Check if the message has been processed
     /// </summary>
     public bool IsProcessed => ProcessedOnUtc.HasValue;

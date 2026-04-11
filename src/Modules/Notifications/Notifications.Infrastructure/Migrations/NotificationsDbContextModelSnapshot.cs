@@ -42,7 +42,9 @@ namespace Notifications.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<bool>("IsDeleted")
-                        .HasColumnType("bit");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("IsRead")
                         .HasColumnType("bit");
@@ -51,6 +53,13 @@ namespace Notifications.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Medium");
 
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("datetime2");
@@ -75,8 +84,8 @@ namespace Notifications.Infrastructure.Migrations
 
                     b.Property<string>("Type")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -86,13 +95,18 @@ namespace Notifications.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedAt");
+                    b.HasIndex("CreatedAt")
+                        .IsDescending()
+                        .HasDatabaseName("IX_Notifications_CreatedAt");
 
-                    b.HasIndex("ExpiresAt");
+                    b.HasIndex("Type")
+                        .HasDatabaseName("IX_Notifications_Type");
 
-                    b.HasIndex("IsRead");
+                    b.HasIndex("UserId", "IsDeleted")
+                        .HasDatabaseName("IX_Notifications_UserId_IsDeleted");
 
-                    b.HasIndex("UserId");
+                    b.HasIndex("UserId", "ReadAt")
+                        .HasDatabaseName("IX_Notifications_UserId_ReadAt");
 
                     b.ToTable("Notifications", "notifications");
                 });

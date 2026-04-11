@@ -1,7 +1,7 @@
 namespace Notifications.API.Requests;
 
 public sealed record UpdateNotificationSettingsRequest(
-    Guid UserId,
+    Guid? UserId,
     bool EmailNotifications,
     bool PushNotifications,
     bool TaskAssignments,

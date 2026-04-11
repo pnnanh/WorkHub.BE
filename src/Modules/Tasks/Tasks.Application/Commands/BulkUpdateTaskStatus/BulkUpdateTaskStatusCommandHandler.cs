@@ -43,6 +43,16 @@ internal sealed class BulkUpdateTaskStatusCommandHandler : ICommandHandler<BulkU
         if (tasks.Count != taskIds.Count)
             return Result.Failure(Error.NotFound(ErrorCodes.TaskBulkPartialNotFound, "One or more tasks were not found"));
 
+        // Only allow status updates for tasks the user owns or is assigned to.
+        var unauthorizedTask = tasks.FirstOrDefault(t => t.CreatorId != currentUserId && t.AssigneeId != currentUserId);
+        if (unauthorizedTask is not null)
+        {
+            return Result.Failure(
+                Error.Forbidden(
+                    ErrorCodes.OrganizationNotAuthorized,
+                    "User is not authorized to update one or more tasks"));
+        }
+
         var utcNow = _dateTimeProvider.UtcNow;
 
         foreach (var task in tasks)

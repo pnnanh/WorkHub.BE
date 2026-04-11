@@ -28,10 +28,10 @@ public class GraphQLSubscriptionTopicsTests
         var orgId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
-        await publisher.PublishTaskUpdatedAsync(new TaskUpdatedEvent(taskId, "Task", "InProgress", "High", DateTime.UtcNow, Guid.NewGuid()));
-        await publisher.PublishTaskCreatedAsync(new TaskCreatedEvent(taskId, orgId, "Task", "ToDo", DateTime.UtcNow, Guid.NewGuid()));
-        await publisher.PublishTaskStatusChangedAsync(new TaskStatusChangedEvent(taskId, "ToDo", "InProgress", DateTime.UtcNow, Guid.NewGuid()));
-        await publisher.PublishNotificationAsync(new NotificationReceivedEvent(Guid.NewGuid(), userId, "Info", "Ping", DateTime.UtcNow));
+        await publisher.PublishTaskUpdatedAsync(new TaskUpdatedEvent(taskId, "Task", "InProgress", "High", DateTime.UtcNow, Guid.NewGuid()), TestContext.Current.CancellationToken);
+        await publisher.PublishTaskCreatedAsync(new TaskCreatedEvent(taskId, orgId, "Task", "ToDo", DateTime.UtcNow, Guid.NewGuid()), TestContext.Current.CancellationToken);
+        await publisher.PublishTaskStatusChangedAsync(new TaskStatusChangedEvent(taskId, "ToDo", "InProgress", DateTime.UtcNow, Guid.NewGuid()), TestContext.Current.CancellationToken);
+        await publisher.PublishNotificationAsync(new NotificationReceivedEvent(Guid.NewGuid(), userId, "Info", "Ping", DateTime.UtcNow), TestContext.Current.CancellationToken);
 
         sender.Topics.Should().Contain($"task-updated-{taskId}");
         sender.Topics.Should().Contain($"task-created-{orgId}");
@@ -60,11 +60,11 @@ public class GraphQLSubscriptionTopicsTests
         var orgId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
-        await publisher.PublishChatMessageAsync(new ChatMessageEvent(Guid.NewGuid(), roomId, Guid.NewGuid(), "Alice", "Hello", DateTime.UtcNow));
-        await publisher.PublishUserPresenceAsync(new UserPresenceEvent(userId, "alice", true, DateTime.UtcNow));
-        await publisher.PublishMeetingReminderAsync(new MeetingReminderEvent(meetingId, userId, "Planning", DateTime.UtcNow.AddMinutes(30), 30));
-        await publisher.PublishMeetingStatusChangedAsync(new MeetingStatusChangedEvent(meetingId, "Scheduled", "InProgress", DateTime.UtcNow));
-        await publisher.PublishMeetingCreatedAsync(new MeetingCreatedEvent(meetingId, orgId, "Planning", DateTime.UtcNow, DateTime.UtcNow, Guid.NewGuid()));
+        await publisher.PublishChatMessageAsync(new ChatMessageEvent(Guid.NewGuid(), roomId, Guid.NewGuid(), "Alice", "Hello", DateTime.UtcNow), TestContext.Current.CancellationToken);
+        await publisher.PublishUserPresenceAsync(new UserPresenceEvent(userId, "alice", true, DateTime.UtcNow), TestContext.Current.CancellationToken);
+        await publisher.PublishMeetingReminderAsync(new MeetingReminderEvent(meetingId, userId, "Planning", DateTime.UtcNow.AddMinutes(30), 30), TestContext.Current.CancellationToken);
+        await publisher.PublishMeetingStatusChangedAsync(new MeetingStatusChangedEvent(meetingId, "Scheduled", "InProgress", DateTime.UtcNow), TestContext.Current.CancellationToken);
+        await publisher.PublishMeetingCreatedAsync(new MeetingCreatedEvent(meetingId, orgId, "Planning", DateTime.UtcNow, DateTime.UtcNow, Guid.NewGuid()), TestContext.Current.CancellationToken);
 
         sender.Topics.Should().Contain($"chat-message-{roomId}");
         sender.Topics.Should().Contain("user-presence");
@@ -77,13 +77,13 @@ public class GraphQLSubscriptionTopicsTests
     {
         public List<string> Topics { get; } = new();
 
-        public ValueTask SendAsync<TMessage>(string topic, TMessage message, CancellationToken cancellationToken = default)
+        public ValueTask SendAsync<TMessage>(string topicName, TMessage message, CancellationToken cancellationToken = default)
         {
-            Topics.Add(topic);
+            Topics.Add(topicName);
             return ValueTask.CompletedTask;
         }
 
-        public ValueTask CompleteAsync(string topic)
+        public ValueTask CompleteAsync(string topicName)
             => ValueTask.CompletedTask;
     }
 }

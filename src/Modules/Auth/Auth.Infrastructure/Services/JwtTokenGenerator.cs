@@ -4,6 +4,7 @@ using System.Text;
 using Auth.Application.Services;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using SharedKernel.Authorization;
 
 namespace Auth.Infrastructure.Services;
 
@@ -16,9 +17,9 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
         _jwtSettings = jwtSettings.Value;
     }
 
-    public string Generate(Guid userId, string email, string firstName, string lastName)
+    public string Generate(Guid userId, string email, string firstName, string lastName, IEnumerable<string>? roles = null)
     {
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new Claim(JwtRegisteredClaimNames.Email, email),
@@ -27,6 +28,17 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new Claim(ClaimTypes.NameIdentifier, userId.ToString())
         };
+
+        var roleValues = (roles?.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList() ?? new List<string>());
+        if (roleValues.Count == 0)
+        {
+            roleValues.Add(Roles.Member);
+        }
+
+        foreach (var role in roleValues)
+        {
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SecretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);

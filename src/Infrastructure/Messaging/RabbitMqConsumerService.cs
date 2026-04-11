@@ -160,7 +160,7 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
 
             try
             {
-                await ProcessMessageAsync(ea, cancellationToken);
+                await ProcessMessageWithRetryAsync(ea, cancellationToken);
                 await _channel.BasicAckAsync(ea.DeliveryTag, multiple: false, cancellationToken);
 
                 _logger.LogDebug("Successfully processed message {MessageId}", messageId);
@@ -209,6 +209,40 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
         await handler.HandleAsync(message, cancellationToken);
     }
 
+    private async Task ProcessMessageWithRetryAsync(BasicDeliverEventArgs ea, CancellationToken cancellationToken)
+    {
+        var attempts = Math.Max(1, _options.MaxRetryAttempts);
+        Exception? lastException = null;
+
+        for (var attempt = 1; attempt <= attempts; attempt++)
+        {
+            try
+            {
+                await ProcessMessageAsync(ea, cancellationToken);
+                return;
+            }
+            catch (Exception ex) when (attempt < attempts)
+            {
+                lastException = ex;
+                var delayMs = (int)Math.Min(30000, _options.RetryDelay.TotalMilliseconds * Math.Pow(2, attempt - 1));
+                _logger.LogWarning(ex,
+                    "Retrying message {MessageId} in {DelayMs}ms (attempt {Attempt}/{MaxAttempts})",
+                    ea.BasicProperties?.MessageId,
+                    delayMs,
+                    attempt + 1,
+                    attempts);
+                await Task.Delay(delayMs, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                lastException = ex;
+                break;
+            }
+        }
+
+        throw lastException ?? new InvalidOperationException(ErrorCodes.GeneralInternalError);
+    }
+
     private async Task HandleFailureAsync(
         BasicDeliverEventArgs ea,
         Exception exception,
@@ -231,13 +265,10 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
         {
             _logger.LogWarning(
                 exception,
-                "Error processing message {MessageId}. Retry {RetryCount}/{MaxRetries}. Requeueing with delay.",
-                messageId, retryCount + 1, _options.MaxRetryAttempts);
+                "Error processing message {MessageId}. Sending to DLQ to avoid retry storm.",
+                messageId);
 
-            // For simple retry, requeue the message
-            // In production, consider using a delay exchange plugin or scheduling
-            await Task.Delay(_options.RetryDelay, cancellationToken);
-            await _channel!.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: true, cancellationToken);
+            await _channel!.BasicNackAsync(ea.DeliveryTag, multiple: false, requeue: false, cancellationToken);
         }
     }
 

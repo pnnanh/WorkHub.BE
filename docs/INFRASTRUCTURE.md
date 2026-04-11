@@ -1,4 +1,4 @@
-# Infrastructure & Deployment
+﻿# Infrastructure & Deployment
 
 ---
 
@@ -28,13 +28,13 @@ docker compose up -d
 ```
 
 | Service | Image | Port | Credentials | Purpose |
-|---------|-------|------|-------------|---------|
+| --------- | ------- | ------ | ------------- | --------- |
 | SQL Server | `mcr.microsoft.com/mssql/server:2022-latest` | 1433 | `sa / WorkHub@2025!` | Primary database |
 | Redis | `redis:7-alpine` | 6379 | `WorkHub@2025!` | Cache, rate limiting, pub/sub, presence |
 | RabbitMQ | `rabbitmq:3-management-alpine` | 5672 / 15672 | `workhub / WorkHub@2025!` | Integration events |
-| Elasticsearch | `elasticsearch:8.11.0` | 9200 / 9300 | — (security disabled) | Full-text search |
-| Redis Commander | `rediscommander/redis-commander` | 8081 | — | Redis UI |
-| Adminer | `adminer` | 8080 | — | SQL Server UI |
+| Elasticsearch | `elasticsearch:8.11.0` | 9200 / 9300 | â€” (security disabled) | Full-text search |
+| Redis Commander | `rediscommander/redis-commander` | 8081 | â€” | Redis UI |
+| Adminer | `adminer` | 8080 | â€” | SQL Server UI |
 
 **Network:** `workhub-network` (bridge)
 **Volumes:** `sqlserver-data`, `redis-data`, `rabbitmq-data`, `elasticsearch-data`
@@ -48,7 +48,7 @@ Configuration files: `appsettings.json`, `appsettings.Development.json`, `appset
 ### ConnectionStrings
 
 | Key | Purpose | Environment Variable Override |
-|-----|---------|-------------------------------|
+| ----- | --------- | ------------------------------- |
 | `DefaultConnection` | Primary SQL Server | `ConnectionStrings__DefaultConnection` |
 | `ReadReplicaConnection` | Read-only replica (optional) | `ConnectionStrings__ReadReplicaConnection` |
 | `Redis` | Redis connection | `ConnectionStrings__Redis` |
@@ -93,7 +93,7 @@ Configuration files: `appsettings.json`, `appsettings.Development.json`, `appset
 ```
 
 | Setting | Dev | Prod |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | `UseReadReplica` | `false` | `true` |
 | `ReadReplicaPercentage` | `0` | `100` |
 
@@ -131,7 +131,7 @@ Configuration files: `appsettings.json`, `appsettings.Development.json`, `appset
 ```
 
 | Setting | Dev | Prod |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | `Enabled` | `false` | `true` |
 | `PrefetchCount` | `10` | `20` |
 | `MaxRetryAttempts` | `3` | `5` |
@@ -149,7 +149,7 @@ Configuration files: `appsettings.json`, `appsettings.Development.json`, `appset
 }
 ```
 
-### Rate Limiting
+### Rate Limiting (Security)
 
 ```json
 {
@@ -172,7 +172,7 @@ Configuration files: `appsettings.json`, `appsettings.Development.json`, `appset
 ```
 
 | Setting | Dev | Prod |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | `EnableDistributed` | `false` | `true` |
 
 ### OutboxProcessor
@@ -190,7 +190,7 @@ Configuration files: `appsettings.json`, `appsettings.Development.json`, `appset
 ```
 
 | Setting | Dev | Prod |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | `BatchSize` | `500` | `1000` |
 | `ProcessingIntervalSeconds` | `10` | `5` |
 | `MaxDegreeOfParallelism` | `10` | `20` |
@@ -213,7 +213,7 @@ Configuration files: `appsettings.json`, `appsettings.Development.json`, `appset
 ```
 
 | Setting | Dev | Prod |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | `ReminderProcessingIntervalSeconds` | `60` | `30` |
 | `CleanupIntervalSeconds` | `3600` | `1800` |
 
@@ -261,7 +261,7 @@ Providers: `SMTP` (default), `SendGrid` (set `SendGridApiKey`)
 }
 ```
 
-Modes: `Adapter` (default — uses `DefaultRequestSenderAdapter`), `Custom` (direct `CustomRequestSender`), `DualRun` (runs both, compares results)
+Modes: `Adapter` (default â€” uses `DefaultRequestSenderAdapter`), `Custom` (direct `CustomRequestSender`), `DualRun` (runs both, compares results)
 
 ### Session
 
@@ -276,7 +276,7 @@ Modes: `Adapter` (default — uses `DefaultRequestSenderAdapter`), `Custom` (dir
 ```
 
 | Setting | Dev | Prod |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | `Enabled` | `false` | `true` |
 | `IdleTimeoutMinutes` | `20` | `30` |
 
@@ -308,11 +308,11 @@ Modes: `Adapter` (default — uses `DefaultRequestSenderAdapter`), `Custom` (dir
 ```
 
 | Setting | Dev | Prod |
-|---------|-----|------|
+| --------- | ----- | ------ |
 | Default Level | `Information` | `Warning` |
-| EF Commands | `Information` | — |
+| EF Commands | `Information` | â€” |
 | File retention | 30 days | 90 days |
-| File size limit | — | 100 MB |
+| File size limit | â€” | 100 MB |
 
 ---
 
@@ -323,7 +323,7 @@ Modes: `Adapter` (default — uses `DefaultRequestSenderAdapter`), `Custom` (dir
 Each module owns a separate schema:
 
 | Module | Schema |
-|--------|--------|
+| -------- | -------- |
 | Auth | `auth` |
 | Users | `users` |
 | Organization | `organization` |
@@ -445,7 +445,7 @@ ORDER BY user_seeks + user_scans + user_lookups DESC;
 ### Redis Uses
 
 | Feature | Purpose |
-|---------|---------|
+| --------- | --------- |
 | Query cache | CQRS read-side caching |
 | Rate limiting | Distributed rate limiter (sliding window) |
 | SignalR backplane | Multi-instance hub message broadcast |
@@ -459,7 +459,7 @@ ORDER BY user_seeks + user_scans + user_lookups DESC;
 ### Exchanges
 
 | Exchange | Type | Purpose |
-|----------|------|---------|
+| ---------- | ------ | --------- |
 | `workhub.events` | Topic | Domain events / integration events |
 | `workhub.commands` | Direct | Cross-module commands |
 
@@ -495,7 +495,7 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 ### Providers
 
 | Provider | Config | Use Case |
-|----------|--------|----------|
+| ---------- | -------- | ---------- |
 | SMTP | `SmtpHost`, `SmtpPort`, `Username`, `Password` | Development (Gmail) |
 | SendGrid | `SendGridApiKey` | Production |
 
@@ -526,7 +526,7 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 
 ### Metrics Endpoint
 
-- `GET /api/v1/metrics` — Custom application metrics (via `MetricsController`)
+- `GET /api/v1/metrics` â€” Custom application metrics (via `MetricsController`)
 
 ---
 
@@ -537,7 +537,7 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 - JWT Bearer tokens (HMAC-SHA256)
 - Refresh token rotation (one-time use, max 5 per user)
 - Token blacklist (`TokenValidationMiddleware`)
-- Brute force protection (5 failed attempts → 15 min lockout)
+- Brute force protection (5 failed attempts â†’ 15 min lockout)
 
 ### Authorization
 
@@ -567,7 +567,7 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 ### Endpoints
 
 | Endpoint | Purpose | Checks |
-|----------|---------|--------|
+| ---------- | --------- | -------- |
 | `GET /health` | Full health report | All checks, JSON response |
 | `GET /health/live` | Liveness probe | None (process alive) |
 | `GET /health/ready` | Readiness probe (K8s) | All tagged `"ready"` |
@@ -575,7 +575,7 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 ### Registered Checks
 
 | Check | Component | Tag |
-|-------|-----------|-----|
+| ------- | ----------- | ----- |
 | Outbox | Event publisher | `ready` |
 | Cache | Redis / in-memory | `ready` |
 | RateLimit | Redis rate limiter | `ready` |
@@ -592,11 +592,11 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 
 ### Service Registration Order
 
-1. Serilog → 2. Kestrel limits → 3. Response compression → 4. MVC + filters → 5. Swagger → 6. JWT auth → 7. Authorization → 8. HTTPS redirect → 9. CORS → 10. Global exception handler → 11. Outbox DB → 12. Caching + SignalR → 13. Rate limiting → 14. Session → 15. Read replica → 16. Search → 17. Infrastructure → 18. RabbitMQ → 19. Analytics → 20. Cache warmup → 21. Scheduled jobs → 22. OpenTelemetry → 23. Module registrations → 24. GraphQL → 25. Request logging → 26. Health checks
+1. Serilog â†’ 2. Kestrel limits â†’ 3. Response compression â†’ 4. MVC + filters â†’ 5. Swagger â†’ 6. JWT auth â†’ 7. Authorization â†’ 8. HTTPS redirect â†’ 9. CORS â†’ 10. Global exception handler â†’ 11. Outbox DB â†’ 12. Caching + SignalR â†’ 13. Rate limiting â†’ 14. Session â†’ 15. Read replica â†’ 16. Search â†’ 17. Infrastructure â†’ 18. RabbitMQ â†’ 19. Analytics â†’ 20. Cache warmup â†’ 21. Scheduled jobs â†’ 22. OpenTelemetry â†’ 23. Module registrations â†’ 24. GraphQL â†’ 25. Request logging â†’ 26. Health checks
 
 ### HTTP Pipeline Order
 
-```
+```text
 1. Response compression (prod only)
 2. SecurityHeadersMiddleware
 3. RequestResponseLoggingMiddleware
@@ -624,7 +624,7 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 ### OutboxWorker Services
 
 | Service | Interval | Purpose |
-|---------|----------|---------|
+| --------- | ---------- | --------- |
 | `OutboxBackgroundService` | 5-10s | Process outbox messages (domain events) |
 | `ScheduledJobBackgroundService` | 30s | Execute scheduled jobs |
 | `ReminderBackgroundService` | 30-60s | Task and meeting reminders |
@@ -633,14 +633,14 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 ### Scheduled Job Handlers
 
 | Handler | Trigger | Action |
-|---------|---------|--------|
+| --------- | --------- | -------- |
 | `TaskReminderHandler` | Before task due date | Send reminder notification |
 | `MeetingReminderHandler` | Before meeting start | Send reminder notification |
 
 ### Cleanup Retention
 
 | Data | Retention |
-|------|-----------|
+| ------ | ----------- |
 | Expired refresh tokens | 7 days |
 | Processed outbox messages | 30 days |
 | Read notifications | 30 days |
@@ -654,7 +654,7 @@ When Elasticsearch is disabled, in-memory search is used (limited functionality)
 Managed via `Microsoft.FeatureManagement`:
 
 | Flag | Dev | Prod | Description |
-|------|-----|------|-------------|
+| ------ | ----- | ------ | ------------- |
 | `GraphQL` | On | On | Enable GraphQL endpoint |
 | `EmailNotifications` | On | On | Send email notifications |
 | `AdvancedSearch` | 50% | 100% | Elasticsearch-powered search |

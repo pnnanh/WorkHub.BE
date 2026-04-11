@@ -105,7 +105,8 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenCommand command, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(command, cancellationToken);
+        var accessToken = ExtractBearerToken();
+        var result = await _sender.Send(command with { AccessToken = accessToken }, cancellationToken);
 
         return result.ToActionResult(Ok);
     }
@@ -136,7 +137,8 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Logout([FromBody] LogoutCommand command, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(command, cancellationToken);
+        var accessToken = ExtractBearerToken();
+        var result = await _sender.Send(command with { AccessToken = accessToken }, cancellationToken);
 
         return result.ToActionResult(Ok(new { message = "Logged out successfully" }));
     }
@@ -165,6 +167,19 @@ public class AuthController : ControllerBase
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(Ok(new { message = "Password reset successfully" }));
+    }
+
+    private string? ExtractBearerToken()
+    {
+        var authorization = Request.Headers.Authorization.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(authorization))
+            return null;
+
+        const string prefix = "Bearer ";
+        if (!authorization.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        return authorization[prefix.Length..].Trim();
     }
 }
 

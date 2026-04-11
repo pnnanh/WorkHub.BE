@@ -24,21 +24,40 @@ public sealed class CleanupService : ICleanupService
     public async Task CleanupOldNotificationsAsync(CancellationToken cancellationToken)
     {
         var cutoffDate = DateTime.UtcNow.AddDays(-NotificationRetentionDays);
-        _logger.LogInformation("Cleaning notifications older than {CutoffDate}", cutoffDate);
+        _logger.LogInformation("Cleaning soft-deleted notifications older than {CutoffDate}", cutoffDate);
 
         try
         {
-            // Implementation requires access to Notifications module DbContext
-            // Inject NotificationsDbContext when cross-module access is configured
-            _logger.LogDebug("Notification cleanup queued - awaiting module integration");
+            var deleted = await _outboxContext.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM notifications.Notifications WHERE IsDeleted = 1 AND DeletedAt < {cutoffDate}",
+                cancellationToken);
+
+            if (deleted > 0)
+            {
+                _logger.LogInformation("Permanently removed {Count} soft-deleted notifications older than {CutoffDate}",
+                    deleted, cutoffDate);
+            }
+            else
+            {
+                _logger.LogDebug("No soft-deleted notifications to clean up");
+            }
+
+            // Also clean expired notifications
+            var now = DateTime.UtcNow;
+            var expiredDeleted = await _outboxContext.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE notifications.Notifications SET IsDeleted = 1, DeletedAt = {now} WHERE IsDeleted = 0 AND ExpiresAt < {now}",
+                cancellationToken);
+
+            if (expiredDeleted > 0)
+            {
+                _logger.LogInformation("Soft-deleted {Count} expired notifications", expiredDeleted);
+            }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error cleaning up notifications");
             throw;
         }
-
-        await Task.CompletedTask;
     }
 
     public async Task CleanupSoftDeletedFilesAsync(CancellationToken cancellationToken)

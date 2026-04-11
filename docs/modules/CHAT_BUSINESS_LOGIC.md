@@ -1,6 +1,7 @@
 # CHAT MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
+
 **Purpose:** Real-time messaging and collaboration  
 **Schema:** `chat`  
 **Aggregate Roots:** ChatRoom, Message  
@@ -11,6 +12,7 @@
 ## Domain Model
 
 ### ChatRoom Aggregate
+
 - **ID:** ChatRoomId (strongly-typed)
 - **Properties:**
   - Name (string, required for GROUP)
@@ -19,6 +21,7 @@
   - Members (collection of RoomMember entities)
 
 **Business Rules:**
+
 1. DIRECT: Exactly 2 members
 2. GROUP: ?2 members, name required
 3. CHANNEL: ?2 members, public visibility
@@ -26,6 +29,7 @@
 5. Cannot remove creator
 
 ### Message Aggregate
+
 - **ID:** MessageId (strongly-typed)
 - **Properties:**
   - RoomId, SenderId
@@ -34,6 +38,7 @@
   - Reactions (collection of MessageReaction entities)
 
 **Business Rules:**
+
 1. Sender must be room member
 2. Edit within 1 hour only
 3. Delete within 24 hours only
@@ -45,128 +50,175 @@
 ## Features
 
 ### 1. Create Room
+
 **Endpoint:** `POST /api/v1/chat/rooms`
+
 - Name?, Type, CreatorId, MemberIds[]
 - Creator auto-added as admin
 - Event: `ChatRoomCreatedDomainEvent`
 
 ### 2. Send Message
+
 **Endpoint:** `POST /api/v1/chat/rooms/{roomId}/messages`
+
 - Content, AttachmentIds?
 - Max 5000 chars
 - Real-time via SignalR
 - Supports threaded replies via `ParentMessageId`
+- Parent message must exist and belong to the same room
 - Supports `@{userId}` mention parsing for room members
 - Event: `MessageSentDomainEvent`
 
 ### 3. Edit Message
+
 **Endpoint:** `PUT /api/v1/chat/messages/{id}`
+
 - Sender only
 - Within 1 hour
 - Mark as edited
 - Event: `MessageEditedDomainEvent`
 
 ### 4. Delete Message
+
 **Endpoint:** `DELETE /api/v1/chat/messages/{id}`
+
 - Sender only
 - Within 24 hours
 - Soft delete
 - Event: `MessageDeletedDomainEvent`
 
 ### 5. React to Message
+
 **Endpoint:** `POST /api/v1/chat/messages/{id}/react`
+
 - Room member only
 - Toggle reaction (add/remove)
 - Event: `MessageReactedDomainEvent`
+- Remove reaction also requires room membership validation
 
 ### 6. Add Member (GROUP only)
+
 **Endpoint:** `POST /api/v1/chat/rooms/{id}/members`
+
 - Admin/Creator only
 - User not already member
 - Event: `RoomMemberAddedDomainEvent`
 
 ### 7. Remove Member (GROUP only)
+
 **Endpoint:** `DELETE /api/v1/chat/rooms/{id}/members/{userId}`
+
 - Admin/Creator only
 - Cannot remove creator
 - Event: `RoomMemberRemovedDomainEvent`
 
 ### 8. Leave Room
+
 **Endpoint:** `POST /api/v1/chat/rooms/{id}/leave`
+
 - Cannot leave if creator (transfer first)
 - Event: `MemberLeftRoomDomainEvent`
 
 ### 9. Get Message History
+
 **Endpoint:** `GET /api/v1/chat/rooms/{roomId}/messages`
+
 - Cursor-based pagination (BeforeMessageId)
 - Reverse chronological
 - Members only
 
 ### 10. Get Thread Replies
+
 **Endpoint:** `GET /api/v1/chat/rooms/{roomId}/messages/{parentMessageId}/replies`
+
 - Cursor-based pagination for reply chain
 - Returns replies for a specific parent message
 
 ### 11. Pin Message
+
 **Endpoint:** `POST /api/v1/chat/messages/{id}/pin`
+
 - Adds pin metadata to message
+- Requesting user must be a room member
 - Event: `MessagePinnedDomainEvent`
 
 ### 12. Unpin Message
+
 **Endpoint:** `DELETE /api/v1/chat/messages/{id}/pin`
+
 - Clears pin metadata
+- Requesting user must be a room member
 - Event: `MessageUnpinnedDomainEvent`
 
 ### 13. Get Pinned Messages
+
 **Endpoint:** `GET /api/v1/chat/rooms/{roomId}/pinned`
+
 - Returns pinned non-deleted messages ordered by `PinnedAt`
 
 ### 14. Delete Room
+
 **Endpoint:** `DELETE /api/v1/chat/rooms/{roomId}`
+
 - Creator only
 - Not allowed for direct chats
 - Event: `ChatRoomDeletedDomainEvent`
 
 ### 15. Mute Room
+
 **Endpoint:** `POST /api/v1/chat/rooms/{roomId}/mute`
+
 - Per-user mute state
 - Optional `MutedUntil`
 - Event: `RoomMutedDomainEvent`
 
 ### 16. Unmute Room
+
 **Endpoint:** `DELETE /api/v1/chat/rooms/{roomId}/mute`
+
 - Clears per-user mute state
 - Event: `RoomUnmutedDomainEvent`
 
 ### 17. Mention Notifications
+
 - `@{userId}` in message content raises `UsersMentionedDomainEvent`
+
 - Mentioned users receive targeted SignalR notification
 
 ### 18. Get Rooms
+
 **Endpoint:** `GET /api/v1/chat/rooms`
+
 - User's rooms only
 - Include: Last message, unread count
 - Paginated
 
 ### 19. Search Messages
+
 **Endpoint:** `GET /api/v1/chat/rooms/{roomId}/search`
+
 - Full-text search in room
 - Paginated
 
 ### 20. Mark Read
+
 **Endpoint:** `PUT /api/v1/chat/rooms/{id}/read`
+
 - Update LastReadMessageId
 - Event: `MessagesReadDomainEvent`
 
 ### 13. Transfer Room Creator
+
 **Command:** `TransferRoomCreatorCommand`
 **Endpoint:** `PUT /api/v1/chat/rooms/{id}/transfer-creator`
 
 **Input:**
+
 - RoomId (Guid)
 - NewCreatorId (Guid)
 
 **Business Rules:**
+
 - Current Creator only
 - GROUP or CHANNEL rooms only (not DIRECT)
 - New creator must be room member
@@ -177,23 +229,28 @@
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `RoomCreatorTransferredDomainEvent`
 
 **Side Effects:**
+
 - Notification sent to new creator
 - AuditLog entry created
 
 ---
 
 ### 14. Promote/Demote Member
+
 **Command:** `ChangeMemberRoleCommand`
 **Endpoint:** `PUT /api/v1/chat/rooms/{id}/members/{userId}/role`
 
 **Input:**
+
 - RoomId, UserId
 - NewRole (ADMIN or MEMBER)
 
 **Business Rules:**
+
 - Creator only
 - Cannot change creator's role
 - Cannot demote last admin (if creator absent)
@@ -201,6 +258,7 @@
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `MemberRoleChangedDomainEvent`
 
 ---
@@ -208,10 +266,12 @@
 ## Child Entities
 
 ### RoomMember
+
 - UserId, Role (CREATOR, ADMIN, MEMBER)
 - JoinedAt, LastReadMessageId?, IsMuted, MutedUntil?
 
 ### MessageReaction
+
 - UserId, Reaction (THUMBS_UP, HEART, LAUGH, etc.)
 - CreatedAt
 
@@ -315,12 +375,14 @@ CREATE TABLE chat.MessageReactions (
 ### Hub: ChatHub (`/hubs/chat`)
 
 **Methods:**
+
 - `SendMessage(roomId, content)` ? Broadcast to room members
 - `TypingIndicator(roomId, isTyping)` ? Notify typing status
 - `JoinRoom(roomId)` ? Subscribe to room updates
 - `LeaveRoom(roomId)` ? Unsubscribe
 
 **Events:**
+
 - `ReceiveMessage` - New message broadcast
 - `MessageEdited` - Edit notification
 - `MessageDeleted` - Delete notification
@@ -332,6 +394,7 @@ CREATE TABLE chat.MessageReactions (
 ## Integration Points
 
 **Outgoing Events:**
+
 - `MessageSentDomainEvent` ? Notifications (if mentioned), AuditLog
 - `MessageEditedDomainEvent` ? AuditLog
 - `MessageDeletedDomainEvent` ? AuditLog
@@ -342,7 +405,7 @@ CREATE TABLE chat.MessageReactions (
 ## Access Control
 
 | Action | Creator | Admin | Member | Non-Member |
-|--------|---------|-------|--------|------------|
+| ------ | ------- | ----- | ------ | ---------- |
 | Send Message | ? | ? | ? | ? |
 | Edit Own Message | ? | ? | ? | ? |
 | Delete Own Message | ? | ? | ? | ? |

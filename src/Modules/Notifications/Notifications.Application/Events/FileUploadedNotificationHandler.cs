@@ -36,7 +36,7 @@ public class FileUploadedNotificationHandler : IdempotentDomainEventHandler<File
 
         var notificationResult = Notification.Create(
             userId: notification.UploadedBy,
-            type: NotificationType.Success,
+            type: NotificationType.FileUploaded,
             title: "File Upload Complete",
             message: $"Your file '{notification.OriginalFileName}' has been uploaded successfully",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

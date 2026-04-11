@@ -212,6 +212,46 @@ namespace Tasks.Infrastructure.Migrations
                     b.ToTable("TaskComments", "tasks");
                 });
 
+            modelBuilder.Entity("Tasks.Domain.Entities.TaskLabel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(7)
+                        .HasColumnType("nvarchar(7)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TaskId_FK")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId_FK");
+
+                    b.ToTable("TaskLabels", "tasks");
+                });
+
             modelBuilder.Entity("Tasks.Domain.Entities.ChecklistItem", b =>
                 {
                     b.HasOne("Tasks.Domain.Aggregates.Task", null)
@@ -232,11 +272,23 @@ namespace Tasks.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Tasks.Domain.Entities.TaskLabel", b =>
+                {
+                    b.HasOne("Tasks.Domain.Aggregates.Task", null)
+                        .WithMany("_labels")
+                        .HasForeignKey("TaskId_FK")
+                        .HasPrincipalKey("Id_Guid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Tasks.Domain.Aggregates.Task", b =>
                 {
                     b.Navigation("_checklistItems");
 
                     b.Navigation("_comments");
+
+                    b.Navigation("_labels");
                 });
 #pragma warning restore 612, 618
         }

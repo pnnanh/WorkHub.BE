@@ -27,7 +27,7 @@ public class TeamMemberAddedNotificationHandler : IdempotentDomainEventHandler<T
     {
         var notificationResult = Notification.Create(
             userId: notification.UserId,
-            type: NotificationType.Info,
+            type: NotificationType.TeamInvitation,
             title: "Added to Team",
             message: "You've been added to a team",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

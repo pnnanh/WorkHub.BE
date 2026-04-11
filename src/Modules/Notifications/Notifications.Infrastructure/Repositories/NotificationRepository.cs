@@ -3,6 +3,7 @@ using BuildingBlocks.Persistence;
 using Notifications.Domain.Aggregates;
 using Notifications.Domain.Repositories;
 using Notifications.Infrastructure.EF;
+using SharedKernel.Domain.Enums;
 using NotificationAggregate = Notifications.Domain.Aggregates.Notification;
 
 namespace Notifications.Infrastructure.Repositories;
@@ -22,6 +23,7 @@ public sealed class NotificationRepository : EfRepositoryBase<NotificationAggreg
     public async System.Threading.Tasks.Task<List<NotificationAggregate>> GetByUserIdAsync(
         Guid userId,
         bool onlyUnread,
+        NotificationType? type,
         int pageSize,
         int pageNumber,
         CancellationToken cancellationToken = default)
@@ -30,9 +32,10 @@ public sealed class NotificationRepository : EfRepositoryBase<NotificationAggreg
             .Where(n => n.UserId == userId);
 
         if (onlyUnread)
-        {
             query = query.Where(n => !n.IsRead);
-        }
+
+        if (type.HasValue)
+            query = query.Where(n => n.Type == type.Value);
 
         return await query
             .OrderByDescending(n => n.CreatedAt)
@@ -88,20 +91,35 @@ public sealed class NotificationRepository : EfRepositoryBase<NotificationAggreg
     {
         await _context.Notifications
             .Where(n => n.UserId == userId && !n.IsRead)
-                        .ExecuteUpdateAsync(
-                            setters => setters
-                                .SetProperty(n => n.IsRead, true)
-                                .SetProperty(n => n.ReadAt, DateTime.UtcNow),
-                            cancellationToken);
-                }
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(n => n.IsRead, true)
+                    .SetProperty(n => n.ReadAt, DateTime.UtcNow),
+                cancellationToken);
+    }
 
-                public async System.Threading.Tasks.Task<int> ClearOldReadNotificationsAsync(
-                    Guid userId,
-                    DateTime cutoffDate,
-                    CancellationToken cancellationToken = default)
-                {
-                    return await _context.Notifications
-                        .Where(n => n.UserId == userId && n.IsRead && n.CreatedAt < cutoffDate)
-                        .ExecuteDeleteAsync(cancellationToken);
-                }
-            }
+    public async System.Threading.Tasks.Task<int> ClearOldReadNotificationsAsync(
+        Guid userId,
+        DateTime cutoffDate,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Notifications
+            .Where(n => n.UserId == userId && n.IsRead && n.CreatedAt < cutoffDate)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(n => n.IsDeleted, true)
+                    .SetProperty(n => n.DeletedAt, DateTime.UtcNow),
+                cancellationToken);
+    }
+
+    public async System.Threading.Tasks.Task<int> DeleteExpiredNotificationsAsync(
+        DateTime cutoffDate,
+        CancellationToken cancellationToken = default)
+    {
+        // Physically delete soft-deleted notifications older than cutoff
+        return await _context.Notifications
+            .IgnoreQueryFilters()
+            .Where(n => n.IsDeleted && n.DeletedAt < cutoffDate)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+}

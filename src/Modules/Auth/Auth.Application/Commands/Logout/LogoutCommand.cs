@@ -5,5 +5,6 @@ namespace Auth.Application.Commands.Logout;
 
 public record LogoutCommand(
     Guid UserId,
-    string RefreshToken
+    string RefreshToken,
+    string? AccessToken = null
 ) : ICommand<Result>;

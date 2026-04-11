@@ -9,6 +9,7 @@ public sealed class Notification : AggregateRoot<NotificationId>
 {
     public Guid UserId { get; private set; }
     public NotificationType Type { get; private set; }
+    public NotificationPriority Priority { get; private set; }
     public string Title { get; private set; } = null!;
     public string Message { get; private set; } = null!;
     public string? Data { get; private set; }
@@ -25,6 +26,7 @@ public sealed class Notification : AggregateRoot<NotificationId>
         NotificationId id,
         Guid userId,
         NotificationType type,
+        NotificationPriority priority,
         string title,
         string message,
         string? data,
@@ -35,12 +37,14 @@ public sealed class Notification : AggregateRoot<NotificationId>
     {
         UserId = userId;
         Type = type;
+        Priority = priority;
         Title = title;
         Message = message;
         Data = data;
         RelatedEntityType = relatedEntityType;
         RelatedEntityId = relatedEntityId;
         IsRead = false;
+        IsDeleted = false;
         CreatedAt = utcNow;
         ExpiresAt = expiresAt ?? utcNow.AddDays(30);
     }
@@ -54,7 +58,8 @@ public sealed class Notification : AggregateRoot<NotificationId>
         string? data = null,
         string? relatedEntityType = null,
         Guid? relatedEntityId = null,
-        DateTime? expiresAt = null)
+        DateTime? expiresAt = null,
+        NotificationPriority priority = NotificationPriority.Medium)
     {
         if (userId == Guid.Empty)
             return Result<Notification>.Failure(
@@ -81,6 +86,7 @@ public sealed class Notification : AggregateRoot<NotificationId>
             id,
             userId,
             type,
+            priority,
             title,
             message,
             data,
@@ -94,7 +100,8 @@ public sealed class Notification : AggregateRoot<NotificationId>
             userId,
             type,
             title,
-            message));
+            message,
+            priority));
 
         return Result<Notification>.Success(notification);
     }
@@ -109,6 +116,19 @@ public sealed class Notification : AggregateRoot<NotificationId>
         ReadAt = utcNow;
 
         RaiseDomainEvent(new NotificationReadDomainEvent(Id.Value, UserId));
+
+        return Result.Success();
+    }
+
+    public Result SoftDelete(DateTime utcNow)
+    {
+        if (IsDeleted)
+            return Result.Success();
+
+        IsDeleted = true;
+        DeletedAt = utcNow;
+
+        RaiseDomainEvent(new NotificationDeletedDomainEvent(Id.Value, UserId));
 
         return Result.Success();
     }

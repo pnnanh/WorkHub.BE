@@ -28,7 +28,7 @@ public class TaskCompletedNotificationHandler : IdempotentDomainEventHandler<Tas
     {
         var notificationResult = Notification.Create(
             userId: notification.CompletedById,
-            type: NotificationType.Success,
+            type: NotificationType.TaskStatusChanged,
             title: "Task Completed",
             message: $"Task has been marked as completed on {notification.CompletedAt:g}",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

@@ -12,17 +12,20 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
 {
     private readonly IMeetingRepository _meetingRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IUserIdentityIntegrationService _userIdentityIntegrationService;
     private readonly IMeetingsUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public CreateMeetingCommandHandler(
         IMeetingRepository meetingRepository,
         ICurrentUserService currentUserService,
+        IUserIdentityIntegrationService userIdentityIntegrationService,
         IMeetingsUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;
+        _userIdentityIntegrationService = userIdentityIntegrationService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
     }
@@ -31,6 +34,19 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
     {
         if (_currentUserService.UserId is not { } currentUserId)
             return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+
+        if (request.AttendeeIds is { Count: > 0 })
+        {
+            foreach (var attendeeId in request.AttendeeIds.Distinct())
+            {
+                if (attendeeId == currentUserId)
+                    continue;
+
+                var exists = await _userIdentityIntegrationService.ExistsAsync(attendeeId, cancellationToken);
+                if (!exists)
+                    return Result<Guid>.Failure(Error.NotFound(ErrorCodes.UserNotFound, $"Attendee {attendeeId} not found"));
+            }
+        }
 
         var parameters = new CreateMeetingParams(
             OrganizerId: currentUserId,

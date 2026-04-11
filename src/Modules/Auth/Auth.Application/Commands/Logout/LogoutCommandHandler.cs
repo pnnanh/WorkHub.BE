@@ -10,15 +10,18 @@ internal sealed class LogoutCommandHandler : ICommandHandler<LogoutCommand, Resu
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAuthUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly ITokenRevocationService _tokenRevocationService;
 
     public LogoutCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAuthUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        ITokenRevocationService tokenRevocationService)
     {
         _refreshTokenRepository = refreshTokenRepository;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _tokenRevocationService = tokenRevocationService;
     }
 
     public async Task<Result> Handle(LogoutCommand request, CancellationToken cancellationToken)
@@ -42,6 +45,11 @@ internal sealed class LogoutCommandHandler : ICommandHandler<LogoutCommand, Resu
 
         await _refreshTokenRepository.UpdateAsync(token, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(request.AccessToken))
+        {
+            await _tokenRevocationService.RevokeAsync(request.AccessToken, cancellationToken);
+        }
 
         return Result.Success();
     }
