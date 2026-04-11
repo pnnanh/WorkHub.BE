@@ -84,7 +84,9 @@ public sealed class OutboxProcessor
                 message.AggregateId,
                 message.EventType);
 
-            // Don't update - leave for manual review
+            message.MarkAsPoisoned(
+                $"Poison message. Retries exceeded max allowed {_options.MaxRetryAttempts} attempts.");
+            await _outboxRepository.UpdateAsync(message, cancellationToken);
             return;
         }
 

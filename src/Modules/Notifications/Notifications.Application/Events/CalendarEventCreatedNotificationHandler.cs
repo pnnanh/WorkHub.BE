@@ -27,7 +27,7 @@ public class CalendarEventCreatedNotificationHandler : IdempotentDomainEventHand
     {
         var notificationResult = Notification.Create(
             userId: notification.CreatorId,
-            type: NotificationType.Success,
+            type: NotificationType.MeetingScheduled,
             title: "Calendar Event Created",
             message: $"Your calendar event '{notification.Title}' has been created for {notification.StartTime:g}",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

@@ -1,6 +1,7 @@
 # FILE STORAGE MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
+
 **Purpose:** Secure file management and storage  
 **Schema:** `filestorage`  
 **Aggregate Roots:** FileRecord  
@@ -11,6 +12,7 @@
 ## Domain Model
 
 ### FileRecord Aggregate
+
 - **ID:** FileId (strongly-typed)
 - **Properties:**
   - FileName (string, max 255)
@@ -26,6 +28,7 @@
   - Hash (string, SHA-256 for integrity)
 
 **Business Rules:**
+
 1. Max file size: 50MB
 2. Supported file types only (whitelist)
 3. Files must be associated with an entity
@@ -37,7 +40,9 @@
 ## Features
 
 ### 1. Upload File
+
 **Endpoint:** `POST /api/v1/files/upload`
+
 - File (FormFile), EntityType, EntityId
 - Validate size (<50MB)
 - Validate extensions (whitelist)
@@ -46,31 +51,41 @@
 - Event: `FileUploadedDomainEvent`
 
 ### 2. Download File
+
 **Endpoint:** `GET /api/v1/files/{id}/download`
+
 - Access control check (owner or related entity access)
 - Returns file stream
 - Supports range requests (for video/audio)
 
 ### 3. Get File Metadata
+
 **Endpoint:** `GET /api/v1/files/{id}`
+
 - Returns FileMetadataDto
 - Size, type, owner, upload date
 
 ### 4. Delete File
+
 **Endpoint:** `DELETE /api/v1/files/{id}`
+
 - Owner or Admin only
 - Soft delete initially
 - Schedule physical deletion (7 days)
 - Event: `FileDeletedDomainEvent`
 
 ### 5. List Files
+
 **Endpoint:** `GET /api/v1/files`
+
 - Filter: EntityType, EntityId
 - Paginated
 - Sort by UploadedAt DESC
 
 ### 6. Get File URL (Temporary)
+
 **Endpoint:** `GET /api/v1/files/{id}/url`
+
 - Returns pre-signed URL (if using S3/Blob)
 - Expiry (default 60 mins)
 
@@ -126,9 +141,11 @@ CREATE TABLE filestorage.FileRecords (
 ## Storage Strategy
 
 **Local Development:**
+
 - Path: `App_Data/Uploads/{EntityType}/{Date}/{Guid}_{FileName}`
 
 **Production (Azure Blob / S3):**
+
 - Container: `uploads`
 - Path: `{EntityType}/{Guid}/{FileName}`
 
@@ -137,9 +154,11 @@ CREATE TABLE filestorage.FileRecords (
 ## Integration Points
 
 **Dependencies:**
+
 - Users: Access control validation
 
 **Outgoing Events:**
+
 - `FileUploadedDomainEvent` ? Notifications, AuditLog
 - `FileDeletedDomainEvent` ? Notifications, AuditLog
 
@@ -148,6 +167,7 @@ CREATE TABLE filestorage.FileRecords (
 ## Access Control Logic
 
 **Entity-Based Access:**
+
 - **UserAvatar:** Public (read), Owner/Admin (write)
 - **OrganizationLogo:** Public (read), Admin (write)
 - **TaskAttachment:** Team Member (read/write)

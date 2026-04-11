@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Caching.Distributed;
+using SharedKernel.Application;
 using System.Text.Json;
 
 namespace Infrastructure.Security;
@@ -32,7 +33,7 @@ public interface ITokenBlacklistService
 /// <summary>
 /// Redis-based token blacklist implementation
 /// </summary>
-public sealed class TokenBlacklistService : ITokenBlacklistService
+public sealed class TokenBlacklistService : ITokenBlacklistService, ITokenRevocationService
 {
     private readonly IDistributedCache _cache;
 
@@ -96,6 +97,12 @@ public sealed class TokenBlacklistService : ITokenBlacklistService
         
         // If token was issued before the blacklist, it's blacklisted
         return blacklist != null && tokenIssuedAt < blacklist.BlacklistedAt;
+    }
+
+    public Task RevokeAsync(string token, CancellationToken cancellationToken = default)
+    {
+        // Fallback TTL of 24h when exact JWT expiry is not supplied.
+        return BlacklistTokenAsync(token, DateTime.UtcNow.AddHours(24), cancellationToken);
     }
 
     private static string HashToken(string token)

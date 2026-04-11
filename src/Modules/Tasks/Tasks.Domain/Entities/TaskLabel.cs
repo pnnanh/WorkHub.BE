@@ -7,12 +7,11 @@ public sealed class TaskLabel : Entity<Guid>
     public Guid TaskId { get; private set; }
     public string Name { get; private set; } = null!;
     public string? Color { get; private set; }
-    public DateTime CreatedAt { get; private set; }
 
     private TaskLabel() { } // EF Core
 
     internal TaskLabel(
-        Guid id,
+        Guid id,    
         Guid taskId,
         string name,
         string? color,
@@ -21,6 +20,6 @@ public sealed class TaskLabel : Entity<Guid>
         TaskId = taskId;
         Name = name;
         Color = color;
-        CreatedAt = utcNow;
+        CreatedAt = utcNow; // This sets the inherited property from Entity<TId>
     }
 }

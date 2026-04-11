@@ -263,7 +263,7 @@ public class AuthEndpointsTests
 
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/v1/auth/verification-status?email=pending.user@workhub.local");
+        var response = await client.GetAsync("/api/v1/auth/verification-status?email=pending.user@workhub.local", TestContext.Current.CancellationToken);
         var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);

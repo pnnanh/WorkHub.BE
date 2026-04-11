@@ -2,7 +2,7 @@ using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
 using Notifications.Application.ReadStores;
 using Notifications.Domain.Repositories;
-using SharedKernel.Interfaces;
+using SharedKernel.Application;
 using NotificationAggregate = Notifications.Domain.Aggregates.Notification;
 
 namespace Notifications.Application.Commands.SendNotification;
@@ -12,15 +12,18 @@ internal sealed class SendNotificationCommandHandler : ICommandHandler<SendNotif
     private readonly INotificationRepository _notificationRepository;
     private readonly INotificationSettingsStore _notificationSettingsStore;
     private readonly INotificationsUnitOfWork _unitOfWork;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public SendNotificationCommandHandler(
         INotificationRepository notificationRepository,
         INotificationSettingsStore notificationSettingsStore,
-        INotificationsUnitOfWork unitOfWork)
+        INotificationsUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider)
     {
         _notificationRepository = notificationRepository;
         _notificationSettingsStore = notificationSettingsStore;
         _unitOfWork = unitOfWork;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result<Guid>> Handle(SendNotificationCommand request, CancellationToken cancellationToken)
@@ -34,10 +37,11 @@ internal sealed class SendNotificationCommandHandler : ICommandHandler<SendNotif
             request.Type,
             request.Title,
             request.Message,
-            DateTimeOffset.UtcNow.UtcDateTime,
+            _dateTimeProvider.UtcNow,
             request.Data,
             request.RelatedEntityType,
-            request.RelatedEntityId);
+            request.RelatedEntityId,
+            priority: request.Priority);
 
         if (notificationResult.IsFailure)
             return Result<Guid>.Failure(notificationResult.Error);

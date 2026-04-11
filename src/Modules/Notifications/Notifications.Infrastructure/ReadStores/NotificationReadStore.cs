@@ -3,6 +3,7 @@ using Notifications.Application.Queries.GetNotifications;
 using Notifications.Application.Queries.GetNotificationStatistics;
 using Notifications.Application.ReadStores;
 using Notifications.Infrastructure.EF;
+using SharedKernel.Domain.Enums;
 
 namespace Notifications.Infrastructure.ReadStores;
 
@@ -18,6 +19,7 @@ public sealed class NotificationReadStore : INotificationReadStore
     public async Task<List<NotificationDto>> GetByUserAsync(
         Guid userId,
         bool onlyUnread,
+        NotificationType? type,
         int pageSize,
         int pageNumber,
         CancellationToken cancellationToken = default)
@@ -28,6 +30,9 @@ public sealed class NotificationReadStore : INotificationReadStore
         if (onlyUnread)
             query = query.Where(n => !n.IsRead);
 
+        if (type.HasValue)
+            query = query.Where(n => n.Type == type.Value);
+
         return await query
             .OrderByDescending(n => n.CreatedAt)
             .Skip((pageNumber - 1) * pageSize)
@@ -35,6 +40,7 @@ public sealed class NotificationReadStore : INotificationReadStore
             .Select(n => new NotificationDto(
                 n.Id.Value,
                 n.Type,
+                n.Priority,
                 n.Title,
                 n.Message,
                 n.Data,

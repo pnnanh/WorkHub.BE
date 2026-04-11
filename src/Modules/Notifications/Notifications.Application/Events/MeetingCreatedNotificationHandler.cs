@@ -31,7 +31,7 @@ public class MeetingCreatedNotificationHandler : IdempotentDomainEventHandler<Me
         {
             var notificationResult = Notification.Create(
                 userId: attendeeId,
-                type: NotificationType.Info,
+                type: NotificationType.MeetingScheduled,
                 title: "New Meeting Invitation",
                 message: $"You've been invited to meeting: {notification.Title}. Starts at {notification.StartTime:g}",
                 utcNow: DateTimeOffset.UtcNow.UtcDateTime,

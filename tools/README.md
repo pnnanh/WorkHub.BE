@@ -9,17 +9,20 @@ This directory contains scripts to manage Entity Framework Core migrations for t
 Applies all pending migrations across all 11 modules to the database.
 
 **Windows (PowerShell):**
+
 ```powershell
 .\scripts\apply-all-migrations.ps1
 ```
 
 **Linux/Mac (Bash):**
+
 ```bash
 chmod +x scripts/apply-all-migrations.sh
 ./scripts/apply-all-migrations.sh
 ```
 
 **What it does:**
+
 - Applies migrations for all 11 modules in order:
   1. Auth
   2. Users
@@ -43,11 +46,13 @@ chmod +x scripts/apply-all-migrations.sh
 Checks which migrations have been applied and which are pending.
 
 **Windows (PowerShell):**
+
 ```powershell
 .\scripts\check-migration-status.ps1
 ```
 
 **What it does:**
+
 - Lists all modules with their migration status
 - Shows which migrations are:
   - ? Applied
@@ -57,7 +62,8 @@ Checks which migrations have been applied and which are pending.
 - Provides recommendations
 
 **Example Output:**
-```
+
+```text
 Module         Schema        Context              Status
 ------         ------        -------              ------
 Auth           auth          AuthDbContext        APPLIED
@@ -75,11 +81,13 @@ Organization   organization  OrganizationDbContext PENDING
 Removes all migrations and reverts the database to initial state.
 
 **Windows (PowerShell):**
+
 ```powershell
 .\scripts\rollback-all-migrations.ps1
 ```
 
 **What it does:**
+
 - Prompts for confirmation (type "yes" to proceed)
 - Rolls back migrations in reverse order
 - Removes all schemas and tables
@@ -94,12 +102,14 @@ Removes all migrations and reverts the database to initial state.
 Before running these scripts, ensure you have:
 
 1. **.NET 10 SDK installed**
+
    ```bash
    dotnet --version
    # Should show 10.x.x
    ```
 
 2. **Entity Framework Core tools installed**
+
    ```bash
    dotnet tool install --global dotnet-ef
    # Or update existing:
@@ -112,6 +122,7 @@ Before running these scripts, ensure you have:
    - Database will be created if it doesn't exist
 
 4. **Build the solution first**
+
    ```bash
    dotnet build
    ```
@@ -133,6 +144,7 @@ Update the connection string in `src/WebApi/appsettings.json`:
 ```
 
 **For SQL Server Authentication:**
+
 ```json
 {
   "ConnectionStrings": {
@@ -142,6 +154,7 @@ Update the connection string in `src/WebApi/appsettings.json`:
 ```
 
 **For Azure SQL:**
+
 ```json
 {
   "ConnectionStrings": {
@@ -157,7 +170,7 @@ Update the connection string in `src/WebApi/appsettings.json`:
 After applying all migrations, your database will have these schemas:
 
 | Schema | Tables | Description |
-|--------|--------|-------------|
+| -------- | -------- | ------------- |
 | auth | 1 | Authentication & refresh tokens |
 | users | 3 | Users, roles, user roles |
 | organization | 2 | Organizations & members |
@@ -180,6 +193,7 @@ After applying all migrations, your database will have these schemas:
 ### Error: "Build failed"
 
 **Solution:**
+
 ```bash
 # Build the solution first
 dotnet build
@@ -191,9 +205,11 @@ dotnet build
 ### Error: "Unable to connect to database"
 
 **Solutions:**
+
 1. Check SQL Server is running
 2. Verify connection string in appsettings.json
 3. Test connection:
+
    ```bash
    sqlcmd -S localhost -U sa -P YourPassword
    ```
@@ -202,6 +218,7 @@ dotnet build
 
 **Solution:**
 This means migrations are already applied. Check status:
+
 ```powershell
 .\scripts\check-migration-status.ps1
 ```
@@ -210,6 +227,7 @@ This means migrations are already applied. Check status:
 
 **Solution:**
 Ensure you've built the solution:
+
 ```bash
 dotnet build
 ```
@@ -218,6 +236,7 @@ dotnet build
 
 **Solution:**
 Apply migrations manually for that module:
+
 ```bash
 dotnet ef database update --project src/Modules/Auth/Auth.Infrastructure --startup-project src/WebApi --context AuthDbContext
 ```
@@ -229,56 +248,67 @@ dotnet ef database update --project src/Modules/Auth/Auth.Infrastructure --start
 If you need to run migrations manually for specific modules:
 
 ### Auth Module
+
 ```bash
 dotnet ef database update --project src/Modules/Auth/Auth.Infrastructure --startup-project src/WebApi --context AuthDbContext
 ```
 
 ### Users Module
+
 ```bash
 dotnet ef database update --project src/Modules/Users/Users.Infrastructure --startup-project src/WebApi --context UsersDbContext
 ```
 
 ### Organization Module
+
 ```bash
 dotnet ef database update --project src/Modules/Organization/Organization.Infrastructure --startup-project src/WebApi --context OrganizationDbContext
 ```
 
 ### Teams Module
+
 ```bash
 dotnet ef database update --project src/Modules/Teams/Teams.Infrastructure --startup-project src/WebApi --context TeamsDbContext
 ```
 
 ### Tasks Module
+
 ```bash
 dotnet ef database update --project src/Modules/Tasks/Tasks.Infrastructure --startup-project src/WebApi --context TasksDbContext
 ```
 
 ### Calendar Module
+
 ```bash
 dotnet ef database update --project src/Modules/Calendar/Calendar.Infrastructure --startup-project src/WebApi --context CalendarDbContext
 ```
 
 ### Meetings Module
+
 ```bash
 dotnet ef database update --project src/Modules/Meetings/Meetings.Infrastructure --startup-project src/WebApi --context MeetingsDbContext
 ```
 
 ### Chat Module
+
 ```bash
 dotnet ef database update --project src/Modules/Chat/Chat.Infrastructure --startup-project src/WebApi --context ChatDbContext
 ```
 
 ### Notifications Module
+
 ```bash
 dotnet ef database update --project src/Modules/Notifications/Notifications.Infrastructure --startup-project src/WebApi --context NotificationsDbContext
 ```
 
 ### FileStorage Module
+
 ```bash
 dotnet ef database update --project src/Modules/FileStorage/FileStorage.Infrastructure --startup-project src/WebApi --context FileStorageDbContext
 ```
 
 ### AuditLog Module
+
 ```bash
 dotnet ef database update --project src/Modules/AuditLog/AuditLog.Infrastructure --startup-project src/WebApi --context AuditLogDbContext
 ```
@@ -320,18 +350,25 @@ For first-time setup:
 
 1. **Update connection string** in `appsettings.json`
 2. **Build the solution:**
+
    ```bash
    dotnet build
    ```
+
 3. **Apply all migrations:**
+
    ```powershell
    .\scripts\apply-all-migrations.ps1
    ```
+
 4. **Verify:**
+
    ```powershell
    .\scripts\check-migration-status.ps1
    ```
+
 5. **Run the application:**
+
    ```bash
    dotnet run --project src/WebApi
    ```

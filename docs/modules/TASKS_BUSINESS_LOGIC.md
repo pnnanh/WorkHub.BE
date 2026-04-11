@@ -3,7 +3,7 @@
 ## Module Overview
 
 | Attribute | Value |
-|-----------|-------|
+| --------- | ----- |
 | **Purpose** | Task/work item management and tracking |
 | **Schema** | `tasks` |
 | **Aggregate Roots** | `TaskEntity` |
@@ -18,7 +18,7 @@
 
 The `TaskEntity` is the main aggregate root that manages task lifecycle, comments, and checklist items.
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                        TaskEntity                            │
 ├─────────────────────────────────────────────────────────────┤
@@ -55,7 +55,7 @@ The `TaskEntity` is the main aggregate root that manages task lifecycle, comment
 ### Properties Reference
 
 | Property | Type | Constraints | Description |
-|----------|------|-------------|-------------|
+| -------- | ---- | ----------- | ----------- |
 | `Id` | `Guid` | Required | Unique identifier |
 | `OrganizationId` | `Guid` | Required | Parent organization |
 | `TeamId` | `Guid?` | Optional | Team (null = personal task) |
@@ -71,7 +71,7 @@ The `TaskEntity` is the main aggregate root that manages task lifecycle, comment
 
 ### Status Workflow
 
-```
+```plaintext
      ┌─────────────────────────────────────────────────────────┐
      │                                                         │
      │  ┌──────┐    ┌─────────────┐    ┌──────────┐    ┌────┐ │
@@ -89,6 +89,7 @@ The `TaskEntity` is the main aggregate root that manages task lifecycle, comment
 ```
 
 **Valid Transitions:**
+
 - `Todo` → `InProgress`, `Cancelled`
 - `InProgress` → `InReview`, `Todo`, `Cancelled`
 - `InReview` → `Done`, `InProgress`, `Cancelled`
@@ -98,7 +99,7 @@ The `TaskEntity` is the main aggregate root that manages task lifecycle, comment
 ### Business Rules
 
 | # | Rule | Enforcement |
-|---|------|-------------|
+| --- | ------ | ------------- |
 | 1 | DueDate must be in the future for incomplete tasks | Domain validation |
 | 2 | Assignee must be a team member (if TeamId is set) | Command handler |
 | 3 | Status transitions must follow valid workflow | Domain method |
@@ -117,7 +118,7 @@ The `TaskEntity` is the main aggregate root that manages task lifecycle, comment
 Comments allow team collaboration on tasks.
 
 | Property | Type | Constraints | Description |
-|----------|------|-------------|-------------|
+| -------- | ---- | ----------- | ----------- |
 | `Id` | `Guid` | Required | Unique identifier |
 | `TaskId` | `Guid` | Required | Parent task |
 | `UserId` | `Guid` | Required | Comment author |
@@ -127,6 +128,7 @@ Comments allow team collaboration on tasks.
 | `IsDeleted` | `bool` | Default: false | Soft delete flag |
 
 **Business Rules:**
+
 1. Only the comment author can edit their comments
 2. Editing is only allowed within 24 hours of creation
 3. Deletion is soft (shows "deleted" placeholder in UI)
@@ -137,7 +139,7 @@ Comments allow team collaboration on tasks.
 Checklist items track sub-tasks within a task.
 
 | Property | Type | Constraints | Description |
-|----------|------|-------------|-------------|
+| ---------- | ------ | ------------- | ------------- |
 | `Id` | `Guid` | Required | Unique identifier |
 | `TaskId` | `Guid` | Required | Parent task |
 | `Description` | `string` | Max 500 chars | Item description |
@@ -148,6 +150,7 @@ Checklist items track sub-tasks within a task.
 | `CreatedAt` | `DateTime` | Required | Creation timestamp |
 
 **Business Rules:**
+
 1. Maximum 50 checklist items per task
 2. Order is 0-indexed, auto-incremented
 3. `CompletedBy` and `CompletedAt` set automatically when toggled to complete
@@ -159,7 +162,7 @@ Checklist items track sub-tasks within a task.
 ### Endpoint Summary
 
 | Method | Endpoint | Description | Permission |
-|--------|----------|-------------|------------|
+| -------- | ---------- | ------------- | ------------ |
 | POST | `/` | Create task | `task:create` |
 | GET | `/{id}` | Get task details | `task:read` |
 | PUT | `/{id}` | Update task | `task:update` |
@@ -196,6 +199,7 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `POST /api/v1/tasks`
 
 **Request Body:**
+
 ```json
 {
   "organizationId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -208,15 +212,19 @@ Checklist items track sub-tasks within a task.
 ```
 
 **Business Rules:**
+
 - `OrganizationId` is required
 - `TeamId` is optional (null = personal task)
+- Organization must exist and creator must be a member of that organization
 - `Title` is required, max 200 characters
+- Active task title must be unique within organization (`IsDeleted = 0` scope)
 - `Priority` must be valid enum: `Low`, `Medium`, `High`, `Critical`
 - `DueDate` must be in the future (if provided)
 - Creator is automatically assigned as the initial assignee
 - Initial status is `Todo`
 
 **Response:** `201 Created`
+
 ```json
 {
   "taskId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
@@ -226,6 +234,7 @@ Checklist items track sub-tasks within a task.
 **Domain Events:** `TaskCreatedDomainEvent`
 
 **Consumers:**
+
 - Notifications module creates notification for creator
 - AuditLog module records the creation
 
@@ -237,6 +246,7 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `PUT /api/v1/tasks/{id}`
 
 **Request Body:**
+
 ```json
 {
   "title": "Updated task title",
@@ -247,6 +257,7 @@ Checklist items track sub-tasks within a task.
 ```
 
 **Business Rules:**
+
 - Only the creator or current assignee can update
 - Cannot update cancelled or completed tasks
 - All fields are optional (partial update)
@@ -263,6 +274,7 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `PUT /api/v1/tasks/{id}/assign`
 
 **Request Body:**
+
 ```json
 {
   "assigneeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6"
@@ -270,6 +282,7 @@ Checklist items track sub-tasks within a task.
 ```
 
 **Business Rules:**
+
 - If task belongs to a team, assignee must be a team member
 - Cannot assign cancelled or completed tasks
 - Previous assignee is notified
@@ -283,25 +296,30 @@ Checklist items track sub-tasks within a task.
 ### Bulk Operations
 
 **Endpoints:**
+
 - `PUT /api/v1/tasks/bulk/status`
 - `PUT /api/v1/tasks/bulk/assign`
 - `POST /api/v1/tasks/bulk/cancel`
 
 **Business Rules:**
+
 - At least one task ID is required
 - Maximum 100 task IDs per request
 - Duplicate IDs are de-duplicated before execution
 - Request fails if any referenced task is not found
 - Bulk status change still enforces normal workflow transitions per task
+- Bulk status change only allowed for tasks where current user is creator or assignee
 - Bulk assign or cancel still enforces the same domain restrictions as single-item operations
 
 ### Labels
 
 **Endpoints:**
+
 - `POST /api/v1/tasks/{id}/labels`
 - `DELETE /api/v1/tasks/{id}/labels/{labelId}`
 
 **Business Rules:**
+
 - Maximum 20 labels per task
 - Label name required, max 50 chars
 - No duplicate label names on the same task
@@ -311,10 +329,12 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `PUT /api/v1/tasks/{id}/checklist/reorder`
 
 **Business Rules:**
+
 - Must provide all checklist item IDs exactly once
 - Reorder is not allowed for cancelled tasks
 
 **Consumers:**
+
 - Notifications module notifies new assignee
 - Notifications module notifies previous assignee (if different)
 
@@ -326,6 +346,7 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `PUT /api/v1/tasks/{id}/status`
 
 **Request Body:**
+
 ```json
 {
   "newStatus": "InProgress"
@@ -333,6 +354,7 @@ Checklist items track sub-tasks within a task.
 ```
 
 **Business Rules:**
+
 - Must follow valid status workflow transitions
 - `CompletedAt` is set automatically when status becomes `Done`
 - Cannot transition from terminal states (`Done`, `Cancelled`)
@@ -349,6 +371,7 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `POST /api/v1/tasks/{id}/complete`
 
 **Business Rules:**
+
 - Shortcut for setting status to `Done`
 - Cannot complete already cancelled tasks
 - Sets `CompletedAt` to current UTC time
@@ -358,6 +381,7 @@ Checklist items track sub-tasks within a task.
 **Domain Events:** `TaskCompletedDomainEvent`
 
 **Consumers:**
+
 - Notifications module notifies task creator (if different from completer)
 
 ---
@@ -368,6 +392,7 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `DELETE /api/v1/tasks/{id}`
 
 **Business Rules:**
+
 - Cannot cancel already completed tasks
 - Sets status to `Cancelled`
 - Creator or team lead can cancel
@@ -384,8 +409,9 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `GET /api/v1/tasks`
 
 **Query Parameters:**
+
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| ----------- | ------ | ------------- |
 | `organizationId` | Guid | Filter by organization |
 | `teamId` | Guid | Filter by team |
 | `assigneeId` | Guid | Filter by assignee |
@@ -397,6 +423,7 @@ Checklist items track sub-tasks within a task.
 | `pageSize` | int | Items per page (default: 20) |
 
 **Response:** `200 OK`
+
 ```json
 {
   "items": [
@@ -426,8 +453,9 @@ Checklist items track sub-tasks within a task.
 **Endpoint:** `GET /api/v1/tasks/search`
 
 **Query Parameters:**
+
 | Parameter | Type | Description |
-|-----------|------|-------------|
+| ----------- | ------ | ------------- |
 | `query` | string | Search term (searches title, description) |
 | `organizationId` | Guid | Filter by organization |
 | `pageNumber` | int | Page number |
@@ -450,6 +478,7 @@ Returns all tasks where `DueDate < Now` and `Status` is not `Done` or `Cancelled
 **Endpoint:** `GET /api/v1/tasks/statistics`
 
 **Response:**
+
 ```json
 {
   "totalTasks": 100,
@@ -469,7 +498,7 @@ Returns all tasks where `DueDate < Now` and `Status` is not `Done` or `Cancelled
 ## 🎯 Domain Events
 
 | Event | Trigger | Consumers |
-|-------|---------|-----------|
+| ------- | --------- | ----------- |
 | `TaskCreatedDomainEvent` | Task created | Notifications, AuditLog |
 | `TaskUpdatedDomainEvent` | Task updated | AuditLog |
 | `TaskAssignedDomainEvent` | Assignee changed | Notifications, AuditLog |
@@ -538,23 +567,27 @@ CREATE INDEX IX_Tasks_DueDate ON tasks.Tasks(DueDate);
 
 ---
 
-*Last Updated: 2025*
+## Last Updated: 2025
 
 **Output:** ChecklistItemId (Guid)
 
 **Domain Events:**
+
 - `ChecklistItemAddedDomainEvent`
 
 ---
 
 ### 14. Toggle Checklist Item
+
 **Command:** `ToggleChecklistItemCommand`
 **Endpoint:** `PUT /api/v1/tasks/{id}/checklist/{itemId}/toggle`
 
 **Input:**
+
 - TaskId, ChecklistItemId
 
 **Business Rules:**
+
 - Team members only
 - Toggles IsCompleted (true ↔ false)
 - Sets CompletedAt & CompletedBy when completing
@@ -564,18 +597,22 @@ CREATE INDEX IX_Tasks_DueDate ON tasks.Tasks(DueDate);
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `ChecklistItemToggledDomainEvent`
 
 ---
 
 ### 15. Delete Checklist Item
+
 **Command:** `DeleteChecklistItemCommand`
 **Endpoint:** `DELETE /api/v1/tasks/{id}/checklist/{itemId}`
 
 **Input:**
+
 - TaskId, ChecklistItemId
 
 **Business Rules:**
+
 - Creator or Assignee only
 - Hard delete (no soft delete for checklist)
 - Reorders remaining items
@@ -583,19 +620,23 @@ CREATE INDEX IX_Tasks_DueDate ON tasks.Tasks(DueDate);
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `ChecklistItemDeletedDomainEvent`
 
 ---
 
 ### 16. Reorder Checklist Items
+
 **Command:** `ReorderChecklistCommand`
 **Endpoint:** `PUT /api/v1/tasks/{id}/checklist/reorder`
 
 **Input:**
+
 - TaskId
 - ItemIds (Guid[], ordered list)
 
 **Business Rules:**
+
 - Creator or Assignee only
 - All item IDs must belong to task
 - Updates Order property for each item
@@ -603,19 +644,23 @@ CREATE INDEX IX_Tasks_DueDate ON tasks.Tasks(DueDate);
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `ChecklistReorderedDomainEvent`
 
 ---
 
 ### 17. Set Due Date Reminder
+
 **Command:** `SetReminderCommand`
 **Endpoint:** `POST /api/v1/tasks/{id}/reminder`
 
 **Input:**
+
 - TaskId (Guid)
 - ReminderAt (DateTime)
 
 **Business Rules:**
+
 - Assignee or Creator only
 - ReminderAt must be in future
 - ReminderAt must be before DueDate (if set)
@@ -625,28 +670,34 @@ CREATE INDEX IX_Tasks_DueDate ON tasks.Tasks(DueDate);
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `TaskReminderSetDomainEvent`
 
 **Side Effects:**
+
 - Creates calendar reminder event
 - Triggers notification at reminder time (background job)
 
 ---
 
 ### 18. Remove Reminder
+
 **Command:** `RemoveReminderCommand`
 **Endpoint:** `DELETE /api/v1/tasks/{id}/reminder`
 
 **Input:**
+
 - TaskId (Guid)
 
 **Business Rules:**
+
 - Assignee or Creator only
 - Sets ReminderAt to null
 
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `TaskReminderRemovedDomainEvent`
 
 ---
@@ -737,11 +788,13 @@ CREATE TABLE tasks.ChecklistItems (
 ## Integration Points
 
 **Dependencies:**
+
 - Teams: Validate team exists, user is member
 - Users: Validate user exists and active
 - Organization: Validate org exists
 
 **Outgoing Events:**
+
 - `TaskCreatedDomainEvent` → Calendar (optional reminder), Notifications, AuditLog
 - `TaskAssignedDomainEvent` → Notifications, AuditLog
 - `TaskStatusChangedDomainEvent` → Notifications, AuditLog
@@ -759,7 +812,7 @@ CREATE TABLE tasks.ChecklistItems (
 ## Access Control
 
 | Action | Creator | Assignee | Team Member | Non-Member |
-|--------|---------|----------|-------------|------------|
+| ------ | ------- | -------- | ----------- | ---------- |
 | Create | ✓ | - | ✓ | ✗ |
 | Update | ✓ | ✓ | ✗ | ✗ |
 | Assign | ✓ | ✓ | ✗ | ✗ |

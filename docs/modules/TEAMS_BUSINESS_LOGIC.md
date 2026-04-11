@@ -1,6 +1,7 @@
 # TEAMS MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
+
 **Purpose:** Team management within organizations  
 **Schema:** `teams`  
 **Aggregate Roots:** Team  
@@ -11,6 +12,7 @@
 ## Domain Model
 
 ### Team Aggregate
+
 - **ID:** TeamId (strongly-typed)
 - **Properties:**
   - OrganizationId (Guid) - parent organization
@@ -21,6 +23,7 @@
   - Members (collection of TeamMember entities)
 
 **Business Rules:**
+
 1. Team name unique per organization (not globally)
 2. Creator or specified user becomes Lead
 3. Lead must be organization member
@@ -33,55 +36,73 @@
 ## Features
 
 ### 1. Create Team
+
 **Endpoint:** `POST /api/v1/teams`
+
 - OrganizationId, Name, Description, LeadId
 - Lead automatically added as member
 - Domain Event: `TeamCreatedDomainEvent`
 
 ### 2. Update Team
+
 **Endpoint:** `PUT /api/v1/teams/{id}`
+
 - Lead or Org Admin only
 - Name unique per organization
 - Cannot update archived team
 
 ### 3. Add Member
+
 **Endpoint:** `POST /api/v1/teams/{id}/members`
+
 - User must be org member
 - Not already team member
 - Lead or Org Admin only
 
 ### 4. Remove Member
+
 **Endpoint:** `DELETE /api/v1/teams/{id}/members/{userId}`
+
 - Cannot remove Lead
 - Lead or Org Admin only
 - Domain Event: `TeamMemberRemovedDomainEvent`
 
 ### 5. Transfer Lead
+
 **Endpoint:** `PUT /api/v1/teams/{id}/lead`
+
 - Current Lead or Org Admin only
 - New Lead must be team member
 - Old Lead becomes regular Member
 - Domain Event: `TeamLeadTransferredDomainEvent`
 
 ### 6. Archive Team
+
 **Endpoint:** `DELETE /api/v1/teams/{id}`
+
 - Lead or Org Admin only
 - Cascade: Archive all tasks
 - Domain Event: `TeamArchivedDomainEvent`
 
 ### 7. Get Team Details
+
 **Endpoint:** `GET /api/v1/teams/{id}`
+
 - Team members only
 - Include: member count, active tasks count
 
 ### 8. List Teams
+
 **Endpoint:** `GET /api/v1/teams`
+
 - Filter by OrganizationId
 - Paginated (mandatory)
 - Search by name
 
 ### 9. Get Team Members
+
 **Endpoint:** `GET /api/v1/teams/{id}/members`
+
 - Team members only
 - Paginated
 - Include user details (join with Users)
@@ -135,10 +156,12 @@ public enum TeamStatus { Active = 0, Archived = 1 }
 ## Integration Points
 
 **Dependencies:**
+
 - Organization: Validate org exists, user is org member
 - Users: Validate user exists and active
 
 **Outgoing Events:**
+
 - `TeamCreatedDomainEvent` ? Notifications, AuditLog
 - `TeamMemberAddedDomainEvent` ? Notifications, AuditLog
 - `TeamMemberRemovedDomainEvent` ? Tasks (unassign), Notifications, AuditLog
@@ -150,7 +173,7 @@ public enum TeamStatus { Active = 0, Archived = 1 }
 ## Access Control
 
 | Action | Lead | Org Admin | Member | Non-Member |
-|--------|------|-----------|--------|------------|
+| ------ | ---- | --------- | ------ | ---------- |
 | Create | ? | ? | ? | ? |
 | Update | ? | ? | ? | ? |
 | Add Member | ? | ? | ? | ? |

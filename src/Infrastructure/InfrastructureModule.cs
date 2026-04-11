@@ -106,6 +106,8 @@ public static class InfrastructureModule
 
         // Register security services
         services.AddSingleton<ITokenBlacklistService, TokenBlacklistService>();
+        services.AddSingleton<SharedKernel.Application.ITokenRevocationService>(sp =>
+            (TokenBlacklistService)sp.GetRequiredService<ITokenBlacklistService>());
 
         // Register observability services
         services.AddSingleton<WorkHubInstrumentation>();

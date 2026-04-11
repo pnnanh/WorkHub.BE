@@ -2,6 +2,7 @@ using BuildingBlocks.Outbox;
 using BuildingBlocks.Persistence;
 using ErrorCodes = BuildingBlocks.Results.ErrorCodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 
 namespace WebApi.Extensions;
 
@@ -11,8 +12,9 @@ public static class DatabaseExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
+        var rawConnectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException(ErrorCodes.ConfigurationDefaultConnectionMissing);
+        var connectionString = EnsurePoolSettings(rawConnectionString);
 
         // Register factory (required by OutboxInterceptor which runs inside SaveChanges)
         services.AddDbContextFactory<OutboxDbContext>(options =>
@@ -38,5 +40,21 @@ public static class DatabaseExtensions
         services.AddScoped<OutboxInterceptor>();
 
         return services;
+    }
+
+    private static string EnsurePoolSettings(string connectionString)
+    {
+        var builder = new SqlConnectionStringBuilder(connectionString);
+
+        if (!builder.ContainsKey("Min Pool Size"))
+            builder.MinPoolSize = 5;
+
+        if (!builder.ContainsKey("Max Pool Size"))
+            builder.MaxPoolSize = 200;
+
+        if (!builder.ContainsKey("Load Balance Timeout"))
+            builder.LoadBalanceTimeout = 300;
+
+        return builder.ConnectionString;
     }
 }

@@ -87,10 +87,8 @@ public sealed class InMemoryCacheService : ICacheService
 
     public Task RemoveByPrefixAsync(string prefix, CancellationToken cancellationToken = default)
     {
-        // In-memory distributed cache doesn't support prefix-based removal
-        // This is a limitation of IDistributedCache interface
         _logger.LogWarning("RemoveByPrefixAsync is not supported by in-memory cache. Prefix: {Prefix}", prefix);
-        return Task.CompletedTask;
+        throw new NotSupportedException("Prefix-based invalidation is not supported by InMemoryCacheService.");
     }
 }
 

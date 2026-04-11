@@ -1,6 +1,7 @@
 # AUDIT LOG MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
+
 **Purpose:** Comprehensive system activity tracking and compliance  
 **Schema:** `auditlog`  
 **Aggregate Roots:** AuditLogEntry  
@@ -11,6 +12,7 @@
 ## Domain Model
 
 ### AuditLogEntry Aggregate
+
 - **ID:** AuditLogId (strongly-typed)
 - **Properties:**
   - UserId (Guid, who performed action)
@@ -26,6 +28,7 @@
   - AdditionalData (JSON string, optional)
 
 **Business Rules:**
+
 1. Records are immutable (App-level only, DB permissions recommended)
 2. All critical actions must be logged
 3. Sensitive data (passwords) must be redacted before logging
@@ -36,25 +39,33 @@
 ## Features
 
 ### 1. Log Action (Internal)
+
 **Command:** `LogActionCommand`
 **Endpoint:** `POST /api/audit` (Internal/Admin)
+
 - Triggered by Domain Events from other modules
 - Captures state changes (Old/New values)
 
 ### 2. Get Entity Audit
+
 **Endpoint:** `GET /api/v1/audit/entities/{type}/{id}`
+
 - Admin only
 - Returns change history for specific entity
 - Paginated
 
 ### 3. Get User Activity
+
 **Endpoint:** `GET /api/v1/audit/users/{userId}/activity`
+
 - Admin only
 - Track all actions by specific user
 - Date range filter
 
 ### 4. Search Audit Logs
+
 **Endpoint:** `GET /api/v1/audit/search`
+
 - Admin only
 - Advanced filtering: User, Entity, Action, DateRange
 - Export capability (CSV/JSON) - Future
@@ -112,8 +123,10 @@ CREATE TABLE auditlog.AuditLogs (
 ## Integration Points
 
 **Incoming Events (Subscribed):**
+
 - System-wide Domain Events trigger logs
-- Examples: 
+- Examples:
+
   - `UserRegistered` ? Create Log
   - `TaskUpdated` ? Update Log (with diff)
   - `FileDeleted` ? Delete Log

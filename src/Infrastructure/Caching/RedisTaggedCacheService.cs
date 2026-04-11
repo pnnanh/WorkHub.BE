@@ -10,6 +10,8 @@ namespace Infrastructure.Caching;
 /// </summary>
 public sealed class RedisTaggedCacheService : ITaggedCacheService
 {
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> KeyLocks = new();
+
     private readonly IConnectionMultiplexer _redis;
     private readonly ICacheService _cacheService;
     private readonly ILogger<RedisTaggedCacheService> _logger;
@@ -61,13 +63,28 @@ public sealed class RedisTaggedCacheService : ITaggedCacheService
             return cached;
         }
 
-        var value = await factory(cancellationToken);
-        if (value != null)
+        var keyLock = KeyLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await keyLock.WaitAsync(cancellationToken);
+        try
         {
-            await SetAsync(key, value, expiration, tags, cancellationToken);
-        }
+            cached = await GetAsync<T>(key, cancellationToken);
+            if (cached != null)
+            {
+                return cached;
+            }
 
-        return value;
+            var value = await factory(cancellationToken);
+            if (value != null)
+            {
+                await SetAsync(key, value, expiration, tags, cancellationToken);
+            }
+
+            return value;
+        }
+        finally
+        {
+            keyLock.Release();
+        }
     }
 
     public async Task InvalidateByTagAsync(string tag, CancellationToken cancellationToken = default)

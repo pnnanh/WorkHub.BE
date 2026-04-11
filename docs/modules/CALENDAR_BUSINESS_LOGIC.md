@@ -1,6 +1,7 @@
 # CALENDAR MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
+
 **Purpose:** Calendar and scheduling management  
 **Schema:** `calendar`  
 **Aggregate Roots:** CalendarEvent  
@@ -11,6 +12,7 @@
 ## Domain Model
 
 ### CalendarEvent Aggregate
+
 - **ID:** CalendarEventId (strongly-typed)
 - **Properties:**
   - CreatorId (Guid)
@@ -23,6 +25,7 @@
   - Attendees (collection of EventAttendee entities)
 
 **Business Rules:**
+
 1. EndTime must be > StartTime
 2. No overlapping events for same user
 3. Cannot add attendees to past events
@@ -34,72 +37,93 @@
 ## Features
 
 ### 1. Create Event
+
 **Endpoint:** `POST /api/v1/calendar/events`
+
 - Title, Description?, StartTime, EndTime, EventType, Location?, IsAllDay, AttendeeIds?
 - Validates no overlaps for creator
 - Event: `CalendarEventCreatedDomainEvent`
 
 ### 2. Update Event
+
 **Endpoint:** `PUT /api/v1/calendar/events/{id}`
+
 - Creator only
 - Check overlaps with new time
 - Notify attendees of changes
 - Event: `CalendarEventUpdatedDomainEvent`
 
 ### 3. Delete Event
+
 **Endpoint:** `DELETE /api/v1/calendar/events/{id}`
+
 - Creator only
 - Soft delete
 - Notify attendees
 - Event: `CalendarEventDeletedDomainEvent`
 
 ### 4. Add Attendee
+
 **Endpoint:** `POST /api/v1/calendar/events/{id}/attendees`
+
 - Before event start only
 - User not already attendee
 - Cannot add creator
 - Event: `AttendeeAddedDomainEvent`
 
 ### 5. Remove Attendee
+
 **Endpoint:** `DELETE /api/v1/calendar/events/{id}/attendees/{userId}`
+
 - Creator only
 - Before event start only
 - Event: `AttendeeRemovedDomainEvent`
 
 ### 6. Get Calendar (User's Events)
+
 **Endpoint:** `GET /api/v1/calendar`
+
 - Query: UserId, StartDate, EndDate (max 3 months)
 - Returns creator's events + events where user is attendee
 - No pagination (limited by date range)
 
 ### 7. Get Event Details
+
 **Endpoint:** `GET /api/v1/calendar/events/{id}`
+
 - Creator or Attendee only
 - Include attendees list with response status
 
 ### 8. Suggest Meeting Times
+
 **Endpoint:** `GET /api/v1/calendar/suggest-times`
+
 - Query: AttendeeIds[], Duration (minutes), DateRange
 - Find free slots where all attendees available
 - Returns list of TimeSlot suggestions
 
 ### 9. Mark Leave
+
 **Endpoint:** `POST /api/v1/calendar/leave`
+
 - StartDate, EndDate, LeaveType
 - Blocks calendar with EventType = LEAVE
 - Future: Validate leave balance
 - Event: `LeaveMarkedDomainEvent`
 
 ### 10. Respond to Event (RSVP)
+
 **Command:** `RespondToEventCommand`
 **Endpoint:** `PUT /api/v1/calendar/events/{id}/respond`
 
 **Input:**
+
 - EventId (Guid)
 - UserId (from authentication)
 - Response (AttendeeResponseStatus: Accepted, Declined, Tentative)
 
 **Business Rules:**
+
 - User must be an attendee (not creator)
 - Can respond before event ends
 - Updates ResponseStatus in EventAttendee
@@ -109,44 +133,51 @@
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `AttendeeRespondedDomainEvent`
 
 **Side Effects:**
+
 - Notifies event creator of response
 - Updates attendee count in event details
 
 **Validation:**
+
 - Response must be valid enum value
 - User cannot respond to own events (creator implied accepted)
 
 ---
 
 ### 11. Get Event Attendees
+
 **Query:** `GetEventAttendeesQuery`
 **Endpoint:** `GET /api/v1/calendar/events/{id}/attendees`
 
 **Input:**
+
 - EventId (Guid)
 
 **Business Rules:**
+
 - Creator or Attendee only
 - Returns list of attendees with response status
 
 **Output:** List\<EventAttendeeDto\>
+
 - UserId, UserName, Email
 - ResponseStatus, RespondedAt
 
 ---
 
-
-
 ## Value Objects
 
 ### EventTitle
+
 - Max 200 characters
 - Required
 
 ### DateTimeRange
+
 - StartTime, EndTime
 - Validation: EndTime > StartTime
 - Overlap detection logic
@@ -224,9 +255,11 @@ CREATE TABLE calendar.EventAttendees (
 ## Integration Points
 
 **Dependencies:**
+
 - Users: Validate attendees exist and active
 
 **Outgoing Events:**
+
 - `CalendarEventCreatedDomainEvent` ? Notifications, AuditLog
 - `CalendarEventUpdatedDomainEvent` ? Notifications (attendees), AuditLog
 - `CalendarEventDeletedDomainEvent` ? Notifications (attendees), AuditLog
@@ -235,6 +268,7 @@ CREATE TABLE calendar.EventAttendees (
 - `LeaveMarkedDomainEvent` ? Notifications, AuditLog
 
 **Consumed By:**
+
 - Meetings: Creates calendar events when meeting scheduled
 - Tasks: Optional deadline reminders
 
@@ -243,6 +277,7 @@ CREATE TABLE calendar.EventAttendees (
 ## Business Logic Highlights
 
 ### Overlap Detection
+
 ```csharp
 // Checks if two time ranges overlap
 public bool HasOverlapWith(DateTimeRange otherRange)
@@ -252,6 +287,7 @@ public bool HasOverlapWith(DateTimeRange otherRange)
 ```
 
 ### Suggest Meeting Times Algorithm
+
 1. Get all attendees' calendar events in date range
 2. Identify busy slots for each attendee
 3. Find free slots where all are available

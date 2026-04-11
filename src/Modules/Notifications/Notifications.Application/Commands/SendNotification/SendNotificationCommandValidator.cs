@@ -12,6 +12,9 @@ public sealed class SendNotificationCommandValidator : AbstractValidator<SendNot
         RuleFor(x => x.Type)
             .IsInEnum().WithMessage("Invalid notification type");
 
+        RuleFor(x => x.Priority)
+            .IsInEnum().WithMessage("Invalid notification priority");
+
         RuleFor(x => x.Title)
             .NotEmpty().WithMessage("Title is required")
             .MaximumLength(200).WithMessage("Title cannot exceed 200 characters");

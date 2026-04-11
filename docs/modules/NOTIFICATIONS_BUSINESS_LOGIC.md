@@ -1,6 +1,7 @@
 # NOTIFICATIONS MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
+
 **Purpose:** User notifications and real-time alerts  
 **Schema:** `notifications`  
 **Aggregate Roots:** Notification  
@@ -11,6 +12,7 @@
 ## Domain Model
 
 ### Notification Aggregate
+
 - **ID:** NotificationId (strongly-typed)
 - **Properties:**
   - UserId (recipient)
@@ -23,6 +25,7 @@
   - CreatedAt
 
 **Business Rules:**
+
 1. Triggered by domain events from other modules
 2. Stored in DB for persistence
 3. Sent via SignalR for real-time delivery
@@ -34,19 +37,23 @@
 ## Features
 
 ### 1. Send Notification (Internal)
+
 **Command:** `SendNotificationCommand`
 **Endpoint:** None (internal only)
 
 **Input:**
+
 - UserId, Title, Message, Type, SourceEntityId?, Priority
 
 **Business Rules:**
+
 - Triggered by domain event handlers
 - Stored in database
 - Real-time push via SignalR
 - Event: `NotificationSentDomainEvent`
 
 **Notification Types:**
+
 - TASK_ASSIGNED
 - TASK_STATUS_CHANGED
 - MEETING_SCHEDULED
@@ -60,13 +67,16 @@
 ---
 
 ### 2. Mark Read
+
 **Command:** `MarkReadCommand`
-**Endpoint:** `PUT /api/notifications/{id}/read`
+**Endpoint:** `PUT /api/v1/notifications/{id}/read`
 
 **Input:**
+
 - NotificationId, UserId
 
 **Business Rules:**
+
 - User must be recipient
 - Sets ReadAt timestamp
 - Event: `NotificationReadDomainEvent`
@@ -74,13 +84,16 @@
 ---
 
 ### 3. Mark All Read
+
 **Command:** `MarkAllReadCommand`
-**Endpoint:** `PUT /api/notifications/read-all`
+**Endpoint:** `PUT /api/v1/notifications/read-all`
 
 **Input:**
+
 - UserId (from authentication)
 
 **Business Rules:**
+
 - Marks all unread notifications as read
 - Bulk update operation
 - Event: `AllNotificationsReadDomainEvent`
@@ -88,13 +101,16 @@
 ---
 
 ### 4. Delete Notification
+
 **Command:** `DeleteNotificationCommand`
-**Endpoint:** `DELETE /api/notifications/{id}`
+**Endpoint:** `DELETE /api/v1/notifications/{id}`
 
 **Input:**
+
 - NotificationId, UserId
 
 **Business Rules:**
+
 - User must be recipient
 - Soft delete (IsDeleted = true)
 - Event: `NotificationDeletedDomainEvent`
@@ -102,13 +118,16 @@
 ---
 
 ### 5. Clear All
+
 **Command:** `ClearAllCommand`
-**Endpoint:** `DELETE /api/notifications/clear`
+**Endpoint:** `DELETE /api/v1/notifications/clear`
 
 **Input:**
+
 - UserId (from authentication)
 
 **Business Rules:**
+
 - Deletes all READ notifications older than 30 days
 - Cleanup operation
 - Event: `NotificationsClearedDomainEvent`
@@ -116,35 +135,41 @@
 ---
 
 ### 6. Get User Notifications
+
 **Query:** `GetUserNotificationsQuery`
-**Endpoint:** `GET /api/notifications`
+**Endpoint:** `GET /api/v1/notifications`
 
 **Input (Query Parameters):**
+
 - UserId (from authentication)
 - IsRead (bool?, filter by read status)
 - Type (NotificationType?, filter by type)
 - PageNumber, PageSize
 
 **Business Rules:**
+
 - User's notifications only
 - Paginated (mandatory)
 - Filter by read status and/or type
 - Ordered by CreatedAt DESC (newest first)
 
-**Output:** PagedList<NotificationDto>
+**Output:** `List<NotificationDto>` (ordered by newest first)
 
 ---
 
 ### 7. Get Unread Count
+
 **Query:** `GetUnreadCountQuery`
-**Endpoint:** `GET /api/notifications/unread-count`
+**Endpoint:** `GET /api/v1/notifications/unread-count`
 
 **Input:**
+
 - UserId (from authentication)
 
 **Business Rules:**
+
 - Count unread notifications for user
-- Frequently accessed (consider caching)
+- Frequently accessed and cached via `ICachedQuery` with very short TTL
 - Fast query (indexed)
 
 **Output:** int (count)
@@ -207,6 +232,8 @@ CREATE TABLE notifications.Notifications (
 );
 ```
 
+**Latest Migration:** `20260411111629_EnhanceNotificationsSoftDeletePriorityFiltering`
+
 ---
 
 ## Domain Event Handlers
@@ -214,7 +241,7 @@ CREATE TABLE notifications.Notifications (
 **Subscribed Events (Examples):**
 
 | Source Module | Event | Notification Created |
-|---------------|-------|---------------------|
+| ------------- | ----- | -------------------- |
 | Auth | UserRegisteredDomainEvent | Welcome notification |
 | Tasks | TaskAssignedDomainEvent | "Task assigned to you" |
 | Tasks | TaskStatusChangedDomainEvent | "Task status updated" |
@@ -226,6 +253,7 @@ CREATE TABLE notifications.Notifications (
 | Chat | MessageSentDomainEvent | "New message" (if mentioned) |
 
 **Pattern:**
+
 ```csharp
 public class TaskAssignedDomainEventHandler 
     : INotificationHandler<TaskAssignedDomainEvent>
@@ -250,15 +278,18 @@ public class TaskAssignedDomainEventHandler
 ### Hub: NotificationHub (`/hubs/notifications`)
 
 **Methods:**
+
 - `GetUnreadCount()` ? Returns unread count
 - `MarkAsRead(notificationId)` ? Mark notification read
 - `MarkAllAsRead()` ? Mark all read
 
 **Events (Server ? Client):**
+
 - `ReceiveNotification(notification)` - New notification push
 - `UnreadCountChanged(count)` - Updated unread count
 
 **Connection:**
+
 - User connects on login
 - Receives real-time notifications
 - Grouped by UserId
@@ -268,9 +299,11 @@ public class TaskAssignedDomainEventHandler
 ## Integration Points
 
 **Incoming Events (Subscribed):**
+
 - ALL module domain events that require notifications
 
 **Outgoing Events:**
+
 - `NotificationSentDomainEvent` ? AuditLog
 - `NotificationReadDomainEvent` ? AuditLog
 
@@ -278,7 +311,9 @@ public class TaskAssignedDomainEventHandler
 
 ## Caching Strategy (Future)
 
-```
+## Caching Strategy
+
+```plaintext
 Key: "notifications:unread:{userId}"
 TTL: 5 minutes
 Invalidate on: Send, MarkRead, MarkAllRead, Delete
@@ -294,14 +329,16 @@ Invalidate on: Send, MarkRead, MarkAllRead, Delete
 
 ---
 
-## Background Jobs (Future)
+## Background Jobs
 
 **Cleanup Job:**
+
 - Schedule: Daily at 2 AM
-- Action: Delete read notifications > 30 days old
+- Action: hard-delete soft-deleted rows older than retention; soft-delete expired notifications
 - Prevents database bloat
 
 **Reminder Job:**
+
 - Schedule: Every 15 minutes
 - Action: Send meeting/task reminders
 - Check upcoming events

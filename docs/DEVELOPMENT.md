@@ -5,7 +5,7 @@
 ### Prerequisites
 
 | Tool | Version | Purpose |
-|------|---------|---------|
+| ------ | --------- | --------- |
 | .NET SDK | 10.0+ | Build and run |
 | SQL Server | 2022+ | Primary database |
 | Redis | 7+ | Cache, rate limiting, pub/sub |
@@ -20,7 +20,7 @@ docker compose up -d
 ```
 
 | Service | Port | Credentials |
-|---------|------|-------------|
+| --------- | ------ | ------------- |
 | SQL Server | 1433 | sa / YourPassword |
 | Redis | 6379 | (see compose file) |
 | RabbitMQ | 5672 / 15672 | guest / guest |
@@ -60,7 +60,7 @@ dotnet run --project src/WorkHub.OutboxWorker  # separate terminal
 ### Naming Conventions
 
 | Element | Convention | Example |
-|---------|-----------|---------|
+| --------- | ----------- | --------- |
 | Classes | PascalCase | `TaskAggregate` |
 | Interfaces | IPascalCase | `ITaskRepository` |
 | Private fields | _camelCase | `_taskRepository` |
@@ -183,7 +183,7 @@ internal sealed class TaskAssignedHandler : IDomainEventHandler<TaskAssignedDoma
 
 Each use case is a self-contained folder:
 
-```
+```text
 <Module>.Application/
 ├── Commands/
 │   ├── CreateTask/
@@ -234,14 +234,14 @@ All modules are registered in `WebApi/Extensions/ModuleExtensions.AddAllModules(
 ### Test Pyramid
 
 | Level | Target | Location |
-|-------|--------|----------|
+| ------- | -------- | ---------- |
 | Unit (70%) | Domain invariants, handlers, validators | `tests/UnitTests/` |
 | Integration (20%) | DbContext, repositories, API endpoints | `tests/IntegrationTests/` |
 | E2E (10%) | Critical user journeys | `tests/EndToEndTests/` |
 
 ### Naming Convention
 
-```
+```text
 Method_Scenario_ExpectedResult
 ```
 
@@ -275,14 +275,15 @@ dotnet test --filter "FullyQualifiedName~Tasks"        # Filtered
 
 ### Commit Convention (Conventional Commits)
 
-```
+```text
 type(scope): subject
 ```
 
 Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`
 
 Examples:
-```
+
+```text
 feat(tasks): add checklist item management
 fix(auth): correct token validation logic
 refactor(chat): extract message validation
@@ -304,7 +305,7 @@ refactor(chat): extract message validation
 ### Build Errors
 
 | Error | Solution |
-|-------|----------|
+| ------- | ---------- |
 | `CS0246: type or namespace not found` | `dotnet restore` then check project references |
 | `CS0104: ambiguous reference` (e.g., TaskStatus) | Add alias: `using TaskStatusEnum = SharedKernel.Domain.Enums.TaskStatus;` |
 | `NU1107: version conflict` | Check `Directory.Build.props` for centralized versions |
@@ -312,7 +313,7 @@ refactor(chat): extract message validation
 ### Database Errors
 
 | Error | Solution |
-|-------|----------|
+| ------- | ---------- |
 | `Login failed for user` | Verify connection string in `appsettings.json` |
 | `Cannot open database` | Run `.\tools\apply-all-migrations.ps1` |
 | `There is already an object named` | Check schema names — each module uses its own schema |
@@ -321,7 +322,7 @@ refactor(chat): extract message validation
 ### Authentication Errors
 
 | Error | Solution |
-|-------|----------|
+| ------- | ---------- |
 | `401 Unauthorized` | Verify JWT token, check expiration, verify `Jwt` config matches |
 | `403 Forbidden` | Check user roles/permissions for the endpoint |
 | Token expired | Use refresh token endpoint: `POST /api/v1/auth/refresh` |
@@ -329,7 +330,7 @@ refactor(chat): extract message validation
 ### Infrastructure Errors
 
 | Error | Solution |
-|-------|----------|
+| ------- | ---------- |
 | Redis connection failed | Verify Redis is running: `docker ps` |
 | RabbitMQ connection refused | Check RabbitMQ container and credentials |
 | Outbox messages not processing | Verify OutboxWorker is running; check logs |

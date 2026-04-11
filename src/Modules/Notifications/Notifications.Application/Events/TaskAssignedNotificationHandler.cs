@@ -28,7 +28,7 @@ public class TaskAssignedNotificationHandler : IdempotentDomainEventHandler<Task
     {
         var notificationResult = Notification.Create(
             userId: notification.AssigneeId,
-            type: NotificationType.Info,
+            type: NotificationType.TaskAssigned,
             title: "Task Assigned to You",
             message: $"You have been assigned a task by user {notification.AssignedById}",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

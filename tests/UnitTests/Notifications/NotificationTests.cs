@@ -11,7 +11,7 @@ public class NotificationTests
     {
         var result = Notification.Create(
             userId: Guid.NewGuid(),
-            type: NotificationType.Info,
+            type: NotificationType.TaskAssigned,
             title: string.Empty,
             message: "message",
             utcNow: DateTime.UtcNow);
@@ -25,7 +25,7 @@ public class NotificationTests
     {
         var result = Notification.Create(
             userId: Guid.NewGuid(),
-            type: NotificationType.Info,
+            type: NotificationType.TaskAssigned,
             title: "Title",
             message: string.Empty,
             utcNow: DateTime.UtcNow);
@@ -39,7 +39,7 @@ public class NotificationTests
     {
         var result = Notification.Create(
             userId: Guid.Empty,
-            type: NotificationType.Info,
+            type: NotificationType.TaskAssigned,
             title: "Title",
             message: "Message",
             utcNow: DateTime.UtcNow);
@@ -51,7 +51,7 @@ public class NotificationTests
     [Fact(DisplayName = "NOTI-P0-02 Mark read should update read state")]
     public void MarkAsRead_ShouldSetReadState_WhenUnread()
     {
-        var notification = Notification.Create(Guid.NewGuid(), NotificationType.Info, "Title", "Message", DateTime.UtcNow).Value;
+        var notification = Notification.Create(Guid.NewGuid(), NotificationType.TaskAssigned, "Title", "Message", DateTime.UtcNow).Value;
 
         var result = notification.MarkAsRead(DateTime.UtcNow);
 
@@ -63,7 +63,7 @@ public class NotificationTests
     [Fact(DisplayName = "NOTI-P0-02 Mark read should fail when already read")]
     public void MarkAsRead_ShouldFail_WhenAlreadyRead()
     {
-        var notification = Notification.Create(Guid.NewGuid(), NotificationType.Info, "Title", "Message", DateTime.UtcNow).Value;
+        var notification = Notification.Create(Guid.NewGuid(), NotificationType.TaskAssigned, "Title", "Message", DateTime.UtcNow).Value;
         notification.MarkAsRead(DateTime.UtcNow);
 
         var result = notification.MarkAsRead(DateTime.UtcNow);
@@ -77,7 +77,7 @@ public class NotificationTests
     {
         var notification = Notification.Create(
             userId: Guid.NewGuid(),
-            type: NotificationType.Warning,
+            type: NotificationType.MeetingReminder,
             title: "Expired",
             message: "Message",
             utcNow: DateTime.UtcNow,

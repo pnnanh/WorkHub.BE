@@ -1,6 +1,7 @@
 # USERS MODULE - BUSINESS LOGIC REFERENCE
 
 ## Module Overview
+
 **Purpose:** User profile management and administration  
 **Schema:** `users`  
 **Aggregate Roots:** User  
@@ -13,6 +14,7 @@
 ### Aggregates
 
 #### User
+
 - **ID:** UserId (strongly-typed)
 - **Properties:**
   - Email (Email value object from SharedKernel)
@@ -31,6 +33,7 @@
   - UpdatedAt (DateTime?)
 
 **Business Rules:**
+
 1. Email must be unique across the system
 2. User status controls access (only ACTIVE users can login)
 3. Email is immutable after creation
@@ -43,18 +46,22 @@
 ## Features Implemented
 
 ### 1. Get User Profile
+
 **Query:** `GetUserProfileQuery`
 **Endpoint:** `GET /api/v1/users/{id}`
 
 **Input:**
+
 - UserId (Guid, from route)
 
 **Business Rules:**
+
 - User must exist
 - Only ACTIVE users profiles are returned
 - Returns full profile information
 
 **Output:** UserProfileDto
+
 - Id, Email, FirstName, LastName
 - Status, PhoneNumber, Avatar, Bio
 - CreatedAt, UpdatedAt
@@ -62,16 +69,19 @@
 **Domain Events:** None (read operation)
 
 **Access Control:**
+
 - Any authenticated user can view profiles
 - Admin can view all statuses
 
 ---
 
 ### 2. Update Profile
+
 **Command:** `UpdateProfileCommand`
 **Endpoint:** `PUT /api/v1/users/{id}/profile`
 
 **Input:**
+
 - UserId (Guid)
 - FirstName (string, required)
 - LastName (string, required)
@@ -80,6 +90,7 @@
 - Bio (string, optional)
 
 **Business Rules:**
+
 - Only user themselves or admin can update
 - Email is immutable (cannot be changed)
 - Phone number must be valid format if provided
@@ -90,9 +101,11 @@
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `UserProfileUpdatedDomainEvent`
 
 **Validation:**
+
 - FirstName: required, max 100 chars
 - LastName: required, max 100 chars
 - PhoneNumber: valid format (if provided)
@@ -102,14 +115,17 @@
 ---
 
 ### 3. Deactivate User
+
 **Command:** `DeactivateUserCommand`
 **Endpoint:** `DELETE /api/v1/users/{id}`
 
 **Input:**
+
 - UserId (Guid)
 - Reason (string, optional)
 
 **Business Rules:**
+
 - Admin or user themselves can deactivate
 - Status changes from ACTIVE ? INACTIVE
 - Soft delete (user data retained)
@@ -124,9 +140,11 @@
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `UserDeactivatedDomainEvent`
 
 **Side Effects:**
+
 - Cross-module events trigger cleanup in:
   - Organization module
   - Teams module
@@ -136,13 +154,16 @@
 ---
 
 ### 4. Activate User
+
 **Command:** `ActivateUserCommand`
 **Endpoint:** `PUT /api/v1/users/{id}/activate`
 
 **Input:**
+
 - UserId (Guid)
 
 **Business Rules:**
+
 - Admin only operation
 - Status changes from INACTIVE ? ACTIVE
 - User must exist
@@ -151,61 +172,73 @@
 **Output:** Result (success/failure)
 
 **Domain Events:**
+
 - `UserActivatedDomainEvent`
 
 **Access Control:**
+
 - Admin role required
 
 ---
 
 ### 5. List Users (Paginated)
+
 **Query:** `ListUsersQuery`
 **Endpoint:** `GET /api/v1/users`
 
 **Input (Query Parameters):**
+
 - PageNumber (int, default 1)
 - PageSize (int, default 20, max 100)
 - SearchTerm (string, optional) - searches FirstName, LastName, Email
 - StatusFilter (string, optional) - "Active", "Inactive", "Pending", "Suspended"
 
 **Business Rules:**
+
 - Pagination is mandatory (cannot retrieve all users)
 - Default page size: 20
 - Maximum page size: 100
 - Search is case-insensitive
 - Results ordered by CreatedAt descending
 
-**Output:** PagedList<UserListItemDto>
+**Output:** PagedList`<UserListItemDto>`
+
 - Items (list of users)
 - PageNumber, PageSize
 - TotalCount, TotalPages
 - HasPreviousPage, HasNextPage
 
 **UserListItemDto:**
+
 - Id, Email, FirstName, LastName
 - Status, CreatedAt
 
 **Performance:**
+
 - Indexed on: Email, Status
 - Query optimization with pagination
 
 ---
 
 ### 6. Get User By Email (Internal)
+
 **Query:** `GetUserByEmailQuery`
 **Endpoint:** None (internal use only)
 
 **Input:**
+
 - Email (string)
 
 **Business Rules:**
+
 - Internal use for authentication
 - Used by Auth module for login
 - No HTTP endpoint exposed
 
-**Output:** Result<UserDto>
+**Output:** Result`<UserDto>`
 
 **Usage:**
+
 - Auth module: Login validation
 - Auth module: Password reset
 
@@ -214,6 +247,7 @@
 ## Value Objects
 
 ### Email (from SharedKernel)
+
 - **Properties:** Value (string)
 - **Validation:**
   - Required
@@ -223,6 +257,7 @@
 - **Immutable:** Yes
 
 ### PhoneNumber (from SharedKernel)
+
 - **Properties:** Value (string)
 - **Validation:**
   - Optional
@@ -235,6 +270,7 @@
 ## Enums
 
 ### UserStatus
+
 ```csharp
 public enum UserStatus
 {
@@ -246,6 +282,7 @@ public enum UserStatus
 ```
 
 **Status Transitions:**
+
 - Pending ? Active (email verification)
 - Active ? Inactive (deactivation)
 - Inactive ? Active (reactivation by admin)
@@ -290,17 +327,20 @@ CREATE TABLE users.Users (
 ## Integration Points
 
 ### Incoming Dependencies
+
 - **Auth Module:**
   - Creates users during registration
   - Updates verification/reset tokens
   - Validates credentials
 
 ### Outgoing Events
+
 - `UserProfileUpdatedDomainEvent` ? AuditLog, Notifications
 - `UserDeactivatedDomainEvent` ? Organization, Teams, Tasks, Meetings, AuditLog
 - `UserActivatedDomainEvent` ? Notifications, AuditLog
 
 ### Cross-Module Usage
+
 - **Organization:** Validates user exists and is active before adding to org
 - **Teams:** Validates user exists and is active before adding to team
 - **Tasks:** Validates user exists for assignment
@@ -311,7 +351,7 @@ CREATE TABLE users.Users (
 ## Validation Rules Summary
 
 | Field | Rules |
-|-------|-------|
+| ------- | ------- |
 | Email | Required, valid format, max 255 chars, unique, immutable |
 | FirstName | Required, max 100 chars |
 | LastName | Required, max 100 chars |
@@ -328,7 +368,7 @@ CREATE TABLE users.Users (
 ## Error Codes
 
 | Code | Message | HTTP Status |
-|------|---------|-------------|
+| ------ | --------- | ------------- |
 | User.NotFound | User not found | 404 |
 | User.EmailAlreadyExists | Email is already registered | 400 |
 | User.InvalidStatus | Invalid user status | 400 |
@@ -342,12 +382,14 @@ CREATE TABLE users.Users (
 ## Security Considerations
 
 ### Password Security
+
 - Passwords never stored in Users module
 - Only PasswordHash stored (from Auth module)
 - BCrypt hashing with salt
 - Hash verification only in Auth module
 
 ### Access Control
+
 - Profile updates: Self or Admin only
 - Deactivation: Self or Admin only
 - Activation: Admin only
@@ -355,6 +397,7 @@ CREATE TABLE users.Users (
 - Profile view: Authenticated users only
 
 ### Data Privacy
+
 - Soft delete preserves data for audit
 - Email is PII (handle with care)
 - Phone number is PII (optional)
@@ -365,11 +408,13 @@ CREATE TABLE users.Users (
 ## Testing Scenarios
 
 ### Happy Path
+
 1. Create user ? Update profile ? View profile
 2. Create user ? Deactivate ? Activate ? View profile
 3. List users with filters ? Pagination working
 
 ### Edge Cases
+
 1. Update profile with invalid phone ? Error
 2. Deactivate already inactive user ? Error
 3. Activate with non-admin user ? Forbidden
@@ -377,6 +422,7 @@ CREATE TABLE users.Users (
 5. Page size exceeding max ? Capped at 100
 
 ### Concurrent Operations
+
 1. Two users updating same profile ? Last write wins (optimistic concurrency)
 2. Deactivation while user is logging in ? Login fails
 
@@ -385,18 +431,21 @@ CREATE TABLE users.Users (
 ## Performance Considerations
 
 ### Indexes
+
 - Email (unique) - for login/search
 - Status - for filtering active users
 - VerificationToken - for email verification
 - ResetToken - for password reset
 
 ### Query Optimization
+
 - Pagination prevents full table scans
 - Search uses indexed columns (Email, FirstName, LastName)
 - Status filter uses indexed column
 
 ### Caching Strategy (Future)
-```
+
+```yaml
 Key: "user:profile:{userId}"
 TTL: 15 minutes
 Invalidate on: Update, Deactivate, Activate

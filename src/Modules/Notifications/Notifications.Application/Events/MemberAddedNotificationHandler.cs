@@ -27,7 +27,7 @@ public class MemberAddedNotificationHandler : IdempotentDomainEventHandler<Membe
     {
         var notificationResult = Notification.Create(
             userId: notification.UserId,
-            type: NotificationType.Success,
+            type: NotificationType.OrganizationInvitation,
             title: "Added to Organization",
             message: $"You've been added to an organization with role: {notification.Role}",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

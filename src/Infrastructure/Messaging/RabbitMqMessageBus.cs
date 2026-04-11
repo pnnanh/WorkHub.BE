@@ -13,10 +13,12 @@ namespace Infrastructure.Messaging;
 public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
 {
     private readonly IConnection _connection;
-    private readonly IChannel _channel;
+    private IChannel? _channel;
     private readonly RabbitMqOptions _options;
     private readonly ILogger<RabbitMqMessageBus> _logger;
     private readonly JsonSerializerOptions _jsonOptions;
+    private readonly SemaphoreSlim _initializeLock = new(1, 1);
+    private bool _initialized;
     private bool _disposed;
 
     public RabbitMqMessageBus(
@@ -33,27 +35,57 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = false
         };
-
-        // Create channel and declare exchanges
-        _channel = _connection.CreateChannelAsync().GetAwaiter().GetResult();
-        InitializeExchangesAsync().GetAwaiter().GetResult();
     }
 
-    private async Task InitializeExchangesAsync()
+    private async Task<IChannel> EnsureInitializedAsync(CancellationToken cancellationToken)
+    {
+        if (_initialized && _channel is not null)
+            return _channel;
+
+        await _initializeLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_initialized && _channel is not null)
+                return _channel;
+
+            _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
+            await InitializeExchangesAsync(_channel, cancellationToken);
+            _initialized = true;
+
+            return _channel;
+        }
+        finally
+        {
+            _initializeLock.Release();
+        }
+    }
+
+    private async Task InitializeExchangesAsync(IChannel channel, CancellationToken cancellationToken)
     {
         // Events exchange - topic for pub/sub
-        await _channel.ExchangeDeclareAsync(
+        await channel.ExchangeDeclareAsync(
             exchange: _options.EventsExchange,
             type: ExchangeType.Topic,
             durable: true,
-            autoDelete: false);
+            autoDelete: false,
+            cancellationToken: cancellationToken);
 
         // Commands exchange - direct for point-to-point
-        await _channel.ExchangeDeclareAsync(
+        await channel.ExchangeDeclareAsync(
             exchange: _options.CommandsExchange,
             type: ExchangeType.Direct,
             durable: true,
-            autoDelete: false);
+            autoDelete: false,
+            cancellationToken: cancellationToken);
+
+        // Delayed exchange for deferred delivery.
+        await channel.ExchangeDeclareAsync(
+            exchange: _options.DelayedExchange,
+            type: "x-delayed-message",
+            durable: true,
+            autoDelete: false,
+            arguments: new Dictionary<string, object?> { ["x-delayed-type"] = ExchangeType.Topic },
+            cancellationToken: cancellationToken);
 
         _logger.LogInformation(
             "RabbitMQ exchanges initialized: {EventsExchange}, {CommandsExchange}",
@@ -72,6 +104,7 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
         where T : class
     {
         ObjectDisposedException.ThrowIf(_disposed, nameof(RabbitMqMessageBus));
+        var channel = await EnsureInitializedAsync(cancellationToken);
 
         var exchange = message is IntegrationCommand 
             ? _options.CommandsExchange 
@@ -94,7 +127,7 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
             }
         };
 
-        await _channel.BasicPublishAsync(
+        await channel.BasicPublishAsync(
             exchange: exchange,
             routingKey: routingKey,
             mandatory: false,
@@ -111,6 +144,7 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
         where T : class
     {
         ObjectDisposedException.ThrowIf(_disposed, nameof(RabbitMqMessageBus));
+        var channel = await EnsureInitializedAsync(cancellationToken);
 
         var routingKey = GetRoutingKey<T>();
         var exchange = message is IntegrationCommand 
@@ -139,7 +173,7 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
 
         // Publish to delayed exchange (requires rabbitmq_delayed_message_exchange plugin)
         // Or implement using dead-letter exchange with TTL
-        await _channel.BasicPublishAsync(
+        await channel.BasicPublishAsync(
             exchange: _options.DelayedExchange,
             routingKey: routingKey,
             mandatory: false,
@@ -169,8 +203,12 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
 
         try
         {
-            await _channel.CloseAsync();
+            if (_channel is not null)
+            {
+                await _channel.CloseAsync();
+            }
             await _connection.CloseAsync();
+            _initializeLock.Dispose();
         }
         catch (Exception ex)
         {

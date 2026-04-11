@@ -66,10 +66,19 @@ internal sealed class SendMessageCommandHandler : ICommandHandler<SendMessageCom
                 MessageId.From(request.ParentMessageId.Value),
                 cancellationToken);
 
-            if (parentMessage is not null)
+            if (parentMessage is null)
             {
-                parentMessage.IncrementReplyCount();
+                return Result<Guid>.Failure(
+                    Error.NotFound(ErrorCodes.MessageNotFound, "Parent message not found"));
             }
+
+            if (parentMessage.ChatRoomId != request.RoomId)
+            {
+                return Result<Guid>.Failure(
+                    Error.Validation(ErrorCodes.MessageNotFound, "Parent message must belong to the same room"));
+            }
+
+            parentMessage.IncrementReplyCount();
         }
 
         // Extract @mentions and raise events

@@ -39,6 +39,11 @@ public static class GraphQLExtensions
             .AddFiltering()
             .AddSorting()
             .AddProjections()
+            .AddCostAnalyzer()
+            .ModifyCostOptions(opt =>
+            {
+                opt.MaxFieldCost = 200;
+            })
             .ModifyRequestOptions(opt =>
             {
                 opt.IncludeExceptionDetails = environment.IsDevelopment();

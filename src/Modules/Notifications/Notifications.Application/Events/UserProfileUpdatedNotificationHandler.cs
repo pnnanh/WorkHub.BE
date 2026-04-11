@@ -27,7 +27,7 @@ public class UserProfileUpdatedNotificationHandler : IdempotentDomainEventHandle
     {
         var notificationResult = Notification.Create(
             userId: notification.UserId,
-            type: NotificationType.Success,
+            type: NotificationType.System,
             title: "Profile Updated",
             message: "Your profile has been updated successfully",
             utcNow: DateTimeOffset.UtcNow.UtcDateTime,

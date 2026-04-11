@@ -27,4 +27,5 @@ public static class JobTypes
     public const string PushNotification = "push.notification";
     public const string DataExport = "data.export";
     public const string ReportGeneration = "report.generation";
+    public const string NotificationCleanup = "notification.cleanup";
 }

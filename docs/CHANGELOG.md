@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [Unreleased]
 
-#### Added
+### Added (Unreleased)
 
 - Custom CQRS dispatch (`CustomRequestSender`) replacing MediatR dependency
 - `MediatorMigration` config with `Adapter` / `DualRun` modes for gradual transition
@@ -21,8 +21,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 - Batch query handlers: `GetUsersByIdsQuery`, `GetTeamsByIdsQuery`, `GetMeetingsByIdsQuery`, `GetTeamsByUserIdQuery`, `GetOrganizationsByUserIdQuery`
 - GraphQL subscription topic integration tests (`GQL-SUB-01`, `GQL-SUB-02`) validating all 9 topic naming patterns
 - GraphQL relationship resolver integration tests (`GQL-INT-08`, `GQL-INT-09`, `GQL-INT-10`)
+- Notifications migration `EnhanceNotificationsSoftDeletePriorityFiltering`
+- Notification priority support (`Low`, `Medium`, `High`, `Urgent`) and soft-delete query filtering
+- DB-level unique index for active task titles per organization (`UX_Tasks_OrganizationId_Title_Active`)
 
-#### Changed
+### Changed (Unreleased)
 
 - `IRequestSender` now resolves handlers directly via DI instead of MediatR
 - Module registration uses `AddModuleCqrs<T>()` instead of `AddModuleMediatR<T>()`
@@ -30,8 +33,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 - `UsersDataLoader`, `TeamsDataLoader`, `MeetingsDataLoader` now use batch queries (N+1 eliminated)
 - GraphQL `myTasks` query fixed to correctly filter by authenticated user's `AssigneeId`
 - `createTask`, `createTeam`, `createMeeting` mutations now enforce authentication guard consistently
+- Auth refresh/logout now revoke current access token when bearer token is provided
+- JWT generation now includes role claims with safe fallback to `Member`
+- Notifications API now supports filtering by notification type and cached unread-count query
+- Outbox poison messages are terminally marked to prevent infinite retries
+- Health endpoints (`/health`, `/health/ready`) are now probe-friendly without authorization
 
-#### Removed
+### Removed (Unreleased)
 
 - MediatR NuGet package dependency (fully removed from all projects)
 
@@ -39,14 +47,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [3.2.1] — 2026-03-15
 
-#### Added
+### Added (3.2.1)
 
 - Redis Commander (port 8081) and Adminer (port 8080) to docker-compose
 - `HubRateLimitingFilter` for SignalR ChatHub (SendMessage: 30/min, Typing: 120/min)
 - Cursor-based pagination for chat message history (`beforeMessageId` parameter)
 - SSE notification stream (`GET /api/notifications/stream`) with 30s heartbeat
 
-#### Fixed
+### Fixed (3.2.1)
 
 - Token validation middleware now checks blacklist before processing
 - Chat room creator transfer correctly updates member role
@@ -55,7 +63,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [3.2.0] — 2026-02-28
 
-#### Added
+### Added (3.2.0)
 
 - GraphQL API via HotChocolate 15.1.12 (`/graphql`)
   - 11 queries (tasks, users, teams, meetings, organizations)
@@ -66,7 +74,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 - Feature flags via `Microsoft.FeatureManagement` (GraphQL, AdvancedSearch, VideoMeetings, etc.)
 - `IGraphQLEventPublisher` for publishing subscription events from domain event handlers
 
-#### Changed
+### Changed (3.2.0)
 
 - Upgraded HotChocolate from 14.x to 15.1.12
 
@@ -74,7 +82,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [3.1.0] — 2026-01-20
 
-#### Added
+### Added (3.1.0)
 
 - AuditLog module (5 endpoints) with immutable records and configurable retention
 - Audit log export (CSV/JSON) for compliance
@@ -83,7 +91,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 - `MetricsMiddleware` and `MetricsController` for application metrics
 - `WorkHubInstrumentation` for custom OpenTelemetry meters
 
-#### Changed
+### Changed (3.1.0)
 
 - Background cleanup service now handles audit log retention (90 days)
 
@@ -91,7 +99,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [3.0.0] — 2025-12-01
 
-#### Added
+### Added (3.0.0)
 
 - FileStorage module (11 endpoints) with upload, download, pre-signed URLs
 - File type whitelist and 50MB size limit
@@ -100,7 +108,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 - Organization invitation system (bulk invite, resend, cancel)
 - Team unarchive functionality
 
-#### Changed
+### Changed (3.0.0)
 
 - **BREAKING:** Upgraded to .NET 10
 - **BREAKING:** EF Core upgraded to 10.0.5
@@ -110,7 +118,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [2.5.0] — 2025-10-15
 
-#### Added
+### Added (2.5.0)
 
 - Chat module with real-time messaging (SignalR ChatHub)
   - Room types: Direct, Group, Channel
@@ -124,7 +132,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [2.4.0] — 2025-09-01
 
-#### Added
+### Added (2.4.0)
 
 - Meetings module (20 endpoints)
   - Full meeting lifecycle: Scheduled → InProgress → Completed/Cancelled
@@ -136,7 +144,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [2.3.0] — 2025-07-15
 
-#### Added
+### Added (2.3.0)
 
 - Calendar module (13 endpoints)
   - Event types: Meeting, Personal, Leave, TaskDeadline
@@ -150,7 +158,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [2.2.0] — 2025-06-01
 
-#### Added
+### Added (2.2.0)
 
 - Tasks module (26 endpoints)
   - Status workflow: Todo → InProgress → InReview → Done (+ Cancelled)
@@ -163,7 +171,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [2.1.0] — 2025-04-15
 
-#### Added
+### Added (2.1.0)
 
 - Teams module (12 endpoints)
   - Team leadership model with transfer
@@ -177,7 +185,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [2.0.0] — 2025-03-01
 
-#### Added
+### Added (2.0.0)
 
 - Modular monolith architecture (Clean Architecture + DDD + CQRS)
 - BuildingBlocks: `ICommand`, `IQuery`, `IRequestSender`, `Result<T>`, `AggregateRoot<TId>`
@@ -189,7 +197,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 - Infrastructure: Redis caching, distributed rate limiting, SendGrid email
 - WorkHub.OutboxWorker with 4 background services
 
-#### Changed
+### Changed (2.0.0)
 
 - **BREAKING:** Complete rewrite from monolithic to modular monolith architecture
 
@@ -197,7 +205,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 
 ## [1.0.0] — 2025-01-15
 
-#### Added
+### Added (1.0.0)
 
 - Initial monolithic ASP.NET Core backend
 - Basic CRUD for users and organizations

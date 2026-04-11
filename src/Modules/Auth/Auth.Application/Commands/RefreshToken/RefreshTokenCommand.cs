@@ -10,5 +10,6 @@ public record RefreshTokenResponse(
 );
 
 public record RefreshTokenCommand(
-    string RefreshToken
+    string RefreshToken,
+    string? AccessToken = null
 ) : ICommand<Result<RefreshTokenResponse>>;

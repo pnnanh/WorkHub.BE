@@ -1,4 +1,4 @@
-# API Reference
+﻿# API Reference
 
 **Total Surface:** 134 REST endpoints + 21 GraphQL operations + 9 subscriptions + 2 SignalR hubs + 1 SSE stream
 
@@ -47,7 +47,7 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/auth`
 
 | Method | Route | Description | Auth | Rate Limit |
-|--------|-------|-------------|------|------------|
+| -------- | ------- | ------------- | ------ | ------------ |
 | POST | `/register` | Register new user | Public | 10/min |
 | POST | `/login` | Login (returns JWT + refresh token) | Public | 10/min |
 | POST | `/verify-email` | Verify email with token | Public | 10/min |
@@ -65,7 +65,7 @@ Base URL: `/api/v1`
   "email": "user@example.com",
   "password": "SecureP@ss1"
 }
-// → 200 OK
+// â†’ 200 OK
 {
   "accessToken": "eyJ...",
   "refreshToken": "a1b2c3...",
@@ -80,8 +80,8 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/users` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
-| GET | `/me` | Current user profile | — |
+| -------- | ------- | ------------- | ------------ |
+| GET | `/me` | Current user profile | â€” |
 | GET | `/{id}` | User profile by ID | `id: Guid` (route) |
 | PUT | `/{id}/profile` | Update profile (self or admin) | `id: Guid` (route), body: `UpdateProfileCommand` |
 | DELETE | `/{id}` | Deactivate user (soft delete) | `id: Guid` (route), body: `DeactivateUserCommand` |
@@ -99,7 +99,7 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/organizations` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | POST | `/` | Create organization (creator = Owner) | body: `CreateOrganizationCommand` |
 | GET | `/{id}` | Get organization details | `id: Guid` (route) |
 | PUT | `/{id}` | Update organization | `id: Guid` (route), body: `UpdateOrganizationCommand` |
@@ -112,7 +112,7 @@ Base URL: `/api/v1`
 | PUT | `/{id}/transfer-ownership` | Transfer ownership | body: `TransferOwnershipRequest` |
 | POST | `/{id}/invite` | Bulk invite members | body: `BulkInviteMembersRequest` |
 | POST | `/{id}/invitations` | Invite single user | body: `InviteUserRequest` |
-| GET | `/{id}/statistics` | Organization statistics | — |
+| GET | `/{id}/statistics` | Organization statistics | â€” |
 | GET | `/{id}/invitations` | List invitations | `?pageNumber=1&pageSize=20` |
 | DELETE | `/{id}/invitations/{invitationId}` | Cancel invitation | `invitationId: Guid` (route) |
 | POST | `/{id}/invitations/{invitationId}/resend` | Resend invitation | `invitationId: Guid` (route) |
@@ -126,7 +126,7 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/teams` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | POST | `/` | Create team | body: `CreateTeamCommand` |
 | GET | `/{id}` | Team details | `id: Guid` (route) |
 | PUT | `/{id}` | Update team | `id: Guid` (route), body: `UpdateTeamCommand` |
@@ -136,7 +136,7 @@ Base URL: `/api/v1`
 | PUT | `/{id}/lead` | Transfer leadership | body: `TransferLeadCommand` |
 | GET | `/{id}/members` | List members | `?pageNumber=1&pageSize=10` |
 | DELETE | `/{id}` | Archive team (cascade tasks) | `id: Guid` (route) |
-| GET | `/{id}/statistics` | Team statistics | — |
+| GET | `/{id}/statistics` | Team statistics | â€” |
 | GET | `/search` | Search teams | `?organizationId=&searchTerm=&pageNumber=1&pageSize=20` |
 | PUT | `/{id}/unarchive` | Unarchive team | `id: Guid` (route) |
 
@@ -147,39 +147,39 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/tasks` | **Auth:** Bearer (all endpoints) | **Policy-based auth on CRUD**
 
 | Method | Route | Description | Policy | Parameters |
-|--------|-------|-------------|--------|------------|
+| -------- | ------- | ------------- | -------- | ------------ |
 | POST | `/` | Create task | `TaskCreate` | body: `CreateTaskRequest` |
 | GET | `/{id}` | Get task details | `TaskRead` | `id: Guid` (route) |
 | PUT | `/{id}` | Update task | `TaskUpdate` | body: `UpdateTaskRequest` |
 | DELETE | `/{id}` | Cancel task | `TaskDelete` | `id: Guid` (route) |
 | PUT | `/{id}/assign` | Assign to user | `TaskAssign` | body: `AssignTaskRequest` |
-| PUT | `/{id}/unassign` | Unassign | — | `id: Guid` (route) |
-| PUT | `/{id}/status` | Change status | — | body: `ChangeTaskStatusRequest` |
-| PUT | `/bulk/status` | Bulk update status | — | body: `BulkUpdateTaskStatusRequest` |
-| PUT | `/bulk/assign` | Bulk assign tasks | — | body: `BulkAssignTaskRequest` |
-| POST | `/bulk/cancel` | Bulk cancel tasks | — | body: `BulkCancelTasksRequest` |
+| PUT | `/{id}/unassign` | Unassign | â€” | `id: Guid` (route) |
+| PUT | `/{id}/status` | Change status | â€” | body: `ChangeTaskStatusRequest` |
+| PUT | `/bulk/status` | Bulk update status | â€” | body: `BulkUpdateTaskStatusRequest` |
+| PUT | `/bulk/assign` | Bulk assign tasks | â€” | body: `BulkAssignTaskRequest` |
+| POST | `/bulk/cancel` | Bulk cancel tasks | â€” | body: `BulkCancelTasksRequest` |
 | POST | `/{id}/complete` | Mark complete | `TaskComplete` | `id: Guid` (route) |
-| GET | `/` | List tasks (filtered) | — | `?organizationId=&teamId=&status=&priority=&pageNumber=1&pageSize=20` |
-| GET | `/my` | Current user's tasks | — | `?status=&sortBy=&sortOrder=&pageNumber=1&pageSize=20` |
-| GET | `/search` | Search tasks | — | query: `SearchTasksRequest` |
-| GET | `/overdue` | Overdue tasks | — | `?organizationId=&teamId=&assigneeId=` |
-| GET | `/statistics` | Task statistics | — | `?organizationId=&teamId=` |
-| GET | `/{id}/history` | Task change history | — | `id: Guid` (route) |
-| POST | `/{id}/duplicate` | Duplicate task | — | `id: Guid` (route) |
-| POST | `/{id}/comments` | Add comment | — | body: `AddCommentRequest` |
-| PUT | `/{id}/comments/{commentId}` | Update comment | — | body: `UpdateCommentRequest` |
-| DELETE | `/{id}/comments/{commentId}` | Delete comment | — | `commentId: Guid` (route) |
-| GET | `/{id}/comments` | List comments | — | `?pageNumber=1&pageSize=20` |
-| POST | `/{id}/checklist` | Add checklist item | — | body: `AddChecklistItemRequest` |
-| PUT | `/{id}/checklist/{itemId}/toggle` | Toggle checklist item | — | `itemId: Guid` (route) |
-| DELETE | `/{id}/checklist/{itemId}` | Delete checklist item | — | `itemId: Guid` (route) |
-| PUT | `/{id}/checklist/reorder` | Reorder checklist items | — | body: `ReorderChecklistItemsRequest` |
-| POST | `/{id}/reminder` | Set reminder | — | body: `SetReminderRequest` |
-| DELETE | `/{id}/reminder` | Remove reminder | — | `id: Guid` (route) |
-| GET | `/{id}/attachments` | List attachments | — | `id: Guid` (route) |
-| POST | `/{id}/attachments` | Add attachment | — | body: `AddTaskAttachmentRequest` |
-| POST | `/{id}/labels` | Add label | — | body: `AddLabelRequest` |
-| DELETE | `/{id}/labels/{labelId}` | Remove label | — | `labelId: Guid` (route) |
+| GET | `/` | List tasks (filtered) | â€” | `?organizationId=&teamId=&status=&priority=&pageNumber=1&pageSize=20` |
+| GET | `/my` | Current user's tasks | â€” | `?status=&sortBy=&sortOrder=&pageNumber=1&pageSize=20` |
+| GET | `/search` | Search tasks | â€” | query: `SearchTasksRequest` |
+| GET | `/overdue` | Overdue tasks | â€” | `?organizationId=&teamId=&assigneeId=` |
+| GET | `/statistics` | Task statistics | â€” | `?organizationId=&teamId=` |
+| GET | `/{id}/history` | Task change history | â€” | `id: Guid` (route) |
+| POST | `/{id}/duplicate` | Duplicate task | â€” | `id: Guid` (route) |
+| POST | `/{id}/comments` | Add comment | â€” | body: `AddCommentRequest` |
+| PUT | `/{id}/comments/{commentId}` | Update comment | â€” | body: `UpdateCommentRequest` |
+| DELETE | `/{id}/comments/{commentId}` | Delete comment | â€” | `commentId: Guid` (route) |
+| GET | `/{id}/comments` | List comments | â€” | `?pageNumber=1&pageSize=20` |
+| POST | `/{id}/checklist` | Add checklist item | â€” | body: `AddChecklistItemRequest` |
+| PUT | `/{id}/checklist/{itemId}/toggle` | Toggle checklist item | â€” | `itemId: Guid` (route) |
+| DELETE | `/{id}/checklist/{itemId}` | Delete checklist item | â€” | `itemId: Guid` (route) |
+| PUT | `/{id}/checklist/reorder` | Reorder checklist items | â€” | body: `ReorderChecklistItemsRequest` |
+| POST | `/{id}/reminder` | Set reminder | â€” | body: `SetReminderRequest` |
+| DELETE | `/{id}/reminder` | Remove reminder | â€” | `id: Guid` (route) |
+| GET | `/{id}/attachments` | List attachments | â€” | `id: Guid` (route) |
+| POST | `/{id}/attachments` | Add attachment | â€” | body: `AddTaskAttachmentRequest` |
+| POST | `/{id}/labels` | Add label | â€” | body: `AddLabelRequest` |
+| DELETE | `/{id}/labels/{labelId}` | Remove label | â€” | `labelId: Guid` (route) |
 
 ---
 
@@ -188,7 +188,7 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/calendar` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | POST | `/events` | Create event | body: `CreateEventRequest` |
 | GET | `/events/{id}` | Get event | `id: Guid` (route) |
 | PUT | `/events/{id}` | Update event | body: `UpdateEventRequest` |
@@ -210,7 +210,7 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/meetings` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | POST | `/` | Create meeting | body: `CreateMeetingRequest` |
 | GET | `/{id}` | Get meeting details | `id: Guid` (route) |
 | PUT | `/{id}` | Update meeting | body: `UpdateMeetingRequest` |
@@ -239,9 +239,9 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/chat` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | POST | `/rooms` | Create room | body: `CreateRoomRequest` |
-| GET | `/rooms` | List user's rooms | — |
+| GET | `/rooms` | List user's rooms | â€” |
 | PUT | `/rooms/{roomId}` | Update room | body: `UpdateRoomRequest` |
 | DELETE | `/rooms/{roomId}` | Delete room | `roomId: Guid` (route) |
 | POST | `/rooms/{roomId}/messages` | Send message | body: `SendMessageRequest` |
@@ -272,11 +272,11 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/users/presence` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | GET | `/{userId}` | Get user presence status | `userId: Guid` (route) |
 | POST | `/bulk` | Get bulk user presence | body: `List<Guid>` |
-| GET | `/online/count` | Online user count | — |
-| GET | `/online/users` | List online users | — |
+| GET | `/online/count` | Online user count | â€” |
+| GET | `/online/users` | List online users | â€” |
 
 ---
 
@@ -285,14 +285,14 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/notifications` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | POST | `/send` | Send notification | body: `SendNotificationRequest` |
 | GET | `/` | List notifications | `?onlyUnread=false&pageSize=50&pageNumber=1` |
 | PUT | `/{id}/read` | Mark as read | `id: Guid` (route) |
-| PUT | `/read-all` | Mark all as read | — |
+| PUT | `/read-all` | Mark all as read | â€” |
 | DELETE | `/{id}` | Delete notification | `id: Guid` (route) |
-| DELETE | `/clear` | Clear old read notifications | — |
-| GET | `/unread-count` | Get unread count | — |
+| DELETE | `/clear` | Clear old read notifications | â€” |
+| GET | `/unread-count` | Get unread count | â€” |
 | PUT | `/settings` | Update notification preferences | body: `UpdateNotificationSettingsRequest` |
 | GET | `/settings/{userId}` | Get notification settings | `userId: Guid` (route) |
 | GET | `/statistics` | Notification statistics | `?userId=` |
@@ -304,7 +304,7 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/notifications` | **Auth:** Bearer
 
 | Method | Route | Description | Notes |
-|--------|-------|-------------|-------|
+| -------- | ------- | ------------- | ------- |
 | GET | `/stream` | SSE notification stream | Server-Sent Events, 30s heartbeat, auto-reconnection |
 
 ---
@@ -314,7 +314,7 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/files` | **Auth:** Bearer (all endpoints)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | POST | `/upload` | Upload file (multipart) | `[FromForm]`, max 50MB, `multipart/form-data` |
 | GET | `/{id}` | Get file metadata | `id: Guid` (route) |
 | GET | `/{id}/download` | Download file | `id: Guid` (route) |
@@ -334,7 +334,7 @@ Base URL: `/api/v1`
 **Route prefix:** `/api/v1/audit` | **Auth:** Bearer (Admin only)
 
 | Method | Route | Description | Parameters |
-|--------|-------|-------------|------------|
+| -------- | ------- | ------------- | ------------ |
 | POST | `/` | Log action (internal/system) | body: `LogActionRequest` |
 | GET | `/entities/{type}/{id}` | Entity change history | `?pageSize=50&pageNumber=1` |
 | GET | `/users/{userId}/activity` | User activity log | `?startDate=&endDate=&pageSize=50&pageNumber=1` |
@@ -352,13 +352,13 @@ Base URL: `/api/v1`
 ### Queries (11)
 
 | Field | Return Type | Parameters | Description |
-|-------|-------------|------------|-------------|
+| ------- | ------------- | ------------ | ------------- |
 | `tasks` | `PagedTasksResult` | `input: GetTasksInput` | Paginated tasks with filters |
 | `myTasks` | `PagedTasksResult` | `status?, pageNumber, pageSize` | Current user's assigned tasks |
 | `searchTasks` | `SearchTasksResult` | `input: SearchTasksInput` | Full-text task search |
 | `task` | `Task` | `id: Guid` | Task details by ID |
 | `user` | `User` | `id: Guid` | User profile by ID |
-| `me` | `User` | — | Current authenticated user |
+| `me` | `User` | â€” | Current authenticated user |
 | `team` | `Team` | `id: Guid` | Team details by ID |
 | `meeting` | `Meeting` | `id: Guid` | Meeting details by ID |
 | `upcomingMeetings` | `[UpcomingMeeting]` | `organizationId, days` | Upcoming meetings |
@@ -368,7 +368,7 @@ Base URL: `/api/v1`
 ### Mutations (10)
 
 | Field | Return Type | Input | Description |
-|-------|-------------|-------|-------------|
+| ------- | ------------- | ------- | ------------- |
 | `createTask` | `TaskMutationResult` | `CreateTaskInput` | Create a new task |
 | `updateProfile` | `UserMutationResult` | `UpdateProfileInput` | Update current user profile |
 | `createTeam` | `TeamMutationResult` | `CreateTeamInput` | Create a new team |
@@ -383,7 +383,7 @@ Base URL: `/api/v1`
 ### Subscriptions (9)
 
 | Field | Topic Pattern | Event Type | Description |
-|-------|---------------|------------|-------------|
+| ------- | --------------- | ------------ | ------------- |
 | `onTaskUpdated` | `task-updated-{taskId}` | `TaskUpdatedEvent` | Task field changes |
 | `onTaskCreated` | `task-created-{organizationId}` | `TaskCreatedEvent` | New task in organization |
 | `onTaskStatusChanged` | `task-status-changed-{taskId}` | `TaskStatusChangedEvent` | Task status transitions |
@@ -397,7 +397,7 @@ Base URL: `/api/v1`
 ### GraphQL Types
 
 | Type | Source DTO | Description |
-|------|-----------|-------------|
+| ------ | ----------- | ------------- |
 | `User` | `UserProfileDto` | User profile with `fullName`, `teams`, `organizations`, `assignedTasks` relationship fields |
 | `Team` | `TeamDetailsDto` | Team with `lead` (via `UsersDataLoader`), `members` relationship fields |
 | `TeamListItem` | `TeamListItemDto` | Lightweight team item (used in `User.teams`) |
@@ -414,12 +414,12 @@ Base URL: `/api/v1`
 ### DataLoaders (N+1 Prevention)
 
 | DataLoader | Batches | Strategy |
-|------------|---------|----------|
-| `UsersDataLoader` | `Guid → UserProfileDto` | Batch via `GetUsersByIdsQuery` → `IUserRepository.GetByIdsAsync` |
-| `TeamsDataLoader` | `Guid → TeamDetailsDto` | Batch via `GetTeamsByIdsQuery` → `ITeamRepository.GetByIdsAsync` |
-| `TasksDataLoader` | `Guid → TaskListItemDto` | Batch via `ITasksReadStore.GetTasksByIdsAsync` |
-| `OrganizationsDataLoader` | `Guid → OrganizationDetailsDto` | Batch via `IOrganizationReadStore` |
-| `MeetingsDataLoader` | `Guid → MeetingDetailsDto` | Batch via `GetMeetingsByIdsQuery` → `IMeetingRepository.GetByIdsAsync` |
+| ------------ | --------- | ---------- |
+| `UsersDataLoader` | `Guid â†’ UserProfileDto` | Batch via `GetUsersByIdsQuery` â†’ `IUserRepository.GetByIdsAsync` |
+| `TeamsDataLoader` | `Guid â†’ TeamDetailsDto` | Batch via `GetTeamsByIdsQuery` â†’ `ITeamRepository.GetByIdsAsync` |
+| `TasksDataLoader` | `Guid â†’ TaskListItemDto` | Batch via `ITasksReadStore.GetTasksByIdsAsync` |
+| `OrganizationsDataLoader` | `Guid â†’ OrganizationDetailsDto` | Batch via `IOrganizationReadStore` |
+| `MeetingsDataLoader` | `Guid â†’ MeetingDetailsDto` | Batch via `GetMeetingsByIdsQuery` â†’ `IMeetingRepository.GetByIdsAsync` |
 
 ---
 
@@ -493,23 +493,23 @@ subscription OnTaskUpdated($taskId: ID!) {
 
 **URL:** `/hubs/chat` | **Auth:** Bearer token required | **Rate Limited**
 
-#### Server Methods (Client → Server)
+#### Server Methods (NotificationHub)
 
 | Method | Parameters | Description | Rate Limit |
-|--------|-----------|-------------|------------|
-| `JoinRoom` | `roomId: string` | Join chat room group | — |
-| `LeaveRoom` | `roomId: string` | Leave chat room group | — |
+| -------- | ----------- | ------------- | ------------ |
+| `JoinRoom` | `roomId: string` | Join chat room group | â€” |
+| `LeaveRoom` | `roomId: string` | Leave chat room group | â€” |
 | `SendMessage` | `roomId: string, content: string` | Send message (persisted + broadcast) | 30/min |
 | `NotifyTyping` | `roomId: string` | Typing indicator (3s debounce) | 120/min |
-| `MemberAddedToRoom` | `roomId: string, userId: string` | Notify member added | — |
-| `RoomMemberRemoved` | `roomId: string, userId: string` | Notify member removed | — |
-| `RoomMemberLeft` | `roomId: string` | Notify member left | — |
-| `RoomMessagesRead` | `roomId: string` | Notify messages read | — |
+| `MemberAddedToRoom` | `roomId: string, userId: string` | Notify member added | â€” |
+| `RoomMemberRemoved` | `roomId: string, userId: string` | Notify member removed | â€” |
+| `RoomMemberLeft` | `roomId: string` | Notify member left | â€” |
+| `RoomMessagesRead` | `roomId: string` | Notify messages read | â€” |
 
-#### Client Events (Server → Client)
+#### Client Events (Server â†’ Client)
 
 | Event | Payload | Description |
-|-------|---------|-------------|
+| ------- | --------- | ------------- |
 | `UserOnline` | `{ userId, connectionId }` | User came online |
 | `UserOffline` | `{ userId }` | User went offline |
 | `ReceiveMessage` | `{ messageId, roomId, senderId, content, sentAt }` | New message |
@@ -526,17 +526,17 @@ subscription OnTaskUpdated($taskId: ID!) {
 
 #### Connection Lifecycle
 
-- `OnConnectedAsync` — Track user presence via `IConnectionTracker`, broadcast `UserOnline`
-- `OnDisconnectedAsync` — Remove tracking, broadcast `UserOffline` if no remaining connections
+- `OnConnectedAsync` â€” Track user presence via `IConnectionTracker`, broadcast `UserOnline`
+- `OnDisconnectedAsync` â€” Remove tracking, broadcast `UserOffline` if no remaining connections
 
 ### NotificationHub
 
 **URL:** `/hubs/notifications` | **Auth:** Bearer token required
 
-#### Server Methods (Client → Server)
+#### Server Methods (Client â†’ Server)
 
 | Method | Parameters | Description |
-|--------|------------|-------------|
+| -------- | ------------ | ------------- |
 | `JoinUserGroup` | `userId: string` | Join user-specific notification group |
 | `LeaveUserGroup` | `userId: string` | Leave user-specific notification group |
 
@@ -549,9 +549,10 @@ subscription OnTaskUpdated($taskId: ID!) {
 **Request:** `?pageNumber=1&pageSize=20` (defaults vary per endpoint)
 
 **Response Headers:**
-- `X-Total-Count` — Total matching records
-- `X-Page-Number` — Current page
-- `X-Page-Size` — Page size
+
+- `X-Total-Count` â€” Total matching records
+- `X-Page-Number` â€” Current page
+- `X-Page-Size` â€” Page size
 
 ### Error Responses
 
@@ -572,7 +573,7 @@ All errors follow RFC 7807 ProblemDetails:
 ### Status Codes
 
 | Code | Meaning |
-|------|---------|
+| ------ | --------- |
 | 200 | Success |
 | 201 | Created (with `Location` header) |
 | 204 | No Content (successful delete/update) |
@@ -587,7 +588,7 @@ All errors follow RFC 7807 ProblemDetails:
 ### Rate Limits
 
 | Group | Limit | Scope |
-|-------|-------|-------|
+| ------- | ------- | ------- |
 | Default | 100/min | Per-user |
 | Auth | 10/min | Per-IP |
 | Password Reset | 5/min | Per-IP |

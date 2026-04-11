@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using Microsoft.EntityFrameworkCore;
 using SharedKernel.Application;
 using SharedKernel.Domain.Enums;
 using Tasks.Domain.Repositories;
@@ -12,17 +13,20 @@ internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskComma
 {
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IOrganizationMembershipIntegrationService _organizationMembershipIntegrationService;
     private readonly ITasksUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public CreateTaskCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
+        IOrganizationMembershipIntegrationService organizationMembershipIntegrationService,
         ITasksUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;
+        _organizationMembershipIntegrationService = organizationMembershipIntegrationService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
     }
@@ -40,6 +44,19 @@ internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskComma
         if (_currentUserService.UserId is not { } currentUserId)
             return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
+        var organizationExists = await _organizationMembershipIntegrationService.OrganizationExistsAsync(
+            request.OrganizationId,
+            cancellationToken);
+        if (!organizationExists)
+            return Result<Guid>.Failure(Error.NotFound(ErrorCodes.OrganizationNotFound, "Organization not found"));
+
+        var isMember = await _organizationMembershipIntegrationService.IsUserMemberOfOrganizationAsync(
+            request.OrganizationId,
+            currentUserId,
+            cancellationToken);
+        if (!isMember)
+            return Result<Guid>.Failure(Error.Forbidden(ErrorCodes.OrganizationNotAuthorized, "User is not a member of this organization"));
+
         var taskResult = TaskAggregate.Create(
             request.OrganizationId,
             request.TeamId,
@@ -54,7 +71,16 @@ internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskComma
             return Result<Guid>.Failure(taskResult.Error);
 
         await _taskRepository.AddAsync(taskResult.Value, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return Result<Guid>.Failure(
+                Error.Conflict(ErrorCodes.TaskTitleAlreadyExists, "A task with this title already exists in the organization"));
+        }
 
         return Result<Guid>.Success(taskResult.Value.Id.Value);
     }
