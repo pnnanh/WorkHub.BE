@@ -7,11 +7,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Infrastructure.Realtime;
 using System.Security.Claims;
+using Notifications.API.Responses;
 
 namespace Notifications.API.Controllers;
 
 [ApiController]
-[Route("api/notifications")]
+[Route("api/v1/notifications/stream")]
 [Authorize]
 public class NotificationStreamController : ControllerBase
 {
@@ -64,12 +65,13 @@ public class NotificationStreamController : ControllerBase
                 userId);
 
             // Send initial connection success message
-            await WriteSSEMessageAsync("connected", new
-            {
-                userId,
-                timestamp = DateTime.UtcNow,
-                message = "Notification stream established"
-            }, ct);
+            await WriteSSEMessageAsync(
+                "connected",
+                new NotificationStreamConnectionDto(
+                    userId,
+                    DateTime.UtcNow,
+                    "Notification stream established"),
+                ct);
 
             // Subscribe to notifications
             _ = _pushService.SubscribeAsync(
@@ -141,11 +143,10 @@ public class NotificationStreamController : ControllerBase
 
             try
             {
-                await WriteSSEMessageAsync("error", new
-                {
-                    message = "Stream error occurred",
-                    timestamp = DateTime.UtcNow
-                }, ct);
+                await WriteSSEMessageAsync(
+                    "error",
+                    new NotificationStreamErrorDto("Stream error occurred", DateTime.UtcNow),
+                    ct);
             }
             catch
             {

@@ -1,22 +1,27 @@
-using BuildingBlocks.Domain;
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class RoomMemberRemovedEventHandler : IDomainEventHandler<RoomMemberRemovedDomainEvent>
+internal sealed class RoomMemberRemovedEventHandler : IdempotentDomainEventHandler<RoomMemberRemovedDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 
-    public RoomMemberRemovedEventHandler(IHubContext<ChatHub> hubContext)
+    public RoomMemberRemovedEventHandler(
+        IHubContext<ChatHub> hubContext,
+        IIdempotencyStore idempotency,
+        ILogger<RoomMemberRemovedEventHandler> logger)
+        : base(idempotency, logger)
     {
         _hubContext = hubContext;
     }
 
-    public async Task Handle(RoomMemberRemovedDomainEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(RoomMemberRemovedDomainEvent notification, CancellationToken cancellationToken)
     {
-        // Broadcast to all clients in the room that a member was removed
         var roomId = notification.ChatRoomId.ToString();
         var userId = notification.UserId.ToString();
 
@@ -29,5 +34,7 @@ internal sealed class RoomMemberRemovedEventHandler : IDomainEventHandler<RoomMe
                 timestamp = DateTime.UtcNow
             },
             cancellationToken);
+
+            return $"ChatRoomId: {notification.ChatRoomId}, UserId: {notification.UserId}";
     }
 }

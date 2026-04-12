@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 using System.Text.Json;
 
 namespace Infrastructure.Caching;
@@ -11,6 +12,7 @@ public sealed class InMemoryCacheService : ICacheService
 {
     private readonly IDistributedCache _cache;
     private readonly ILogger<InMemoryCacheService> _logger;
+    private readonly ConcurrentDictionary<string, byte> _keys = new();
 
     public InMemoryCacheService(
         IDistributedCache cache,
@@ -52,6 +54,7 @@ public sealed class InMemoryCacheService : ICacheService
                 options.AbsoluteExpirationRelativeToNow = expiration.Value;
 
             await _cache.SetStringAsync(key, data, options, cancellationToken);
+            _keys[key] = 0;
         }
         catch (Exception ex)
         {
@@ -64,6 +67,7 @@ public sealed class InMemoryCacheService : ICacheService
         try
         {
             await _cache.RemoveAsync(key, cancellationToken);
+            _keys.TryRemove(key, out _);
         }
         catch (Exception ex)
         {
@@ -87,8 +91,25 @@ public sealed class InMemoryCacheService : ICacheService
 
     public Task RemoveByPrefixAsync(string prefix, CancellationToken cancellationToken = default)
     {
-        _logger.LogWarning("RemoveByPrefixAsync is not supported by in-memory cache. Prefix: {Prefix}", prefix);
-        throw new NotSupportedException("Prefix-based invalidation is not supported by InMemoryCacheService.");
+        var keysToRemove = _keys.Keys
+            .Where(key => key.StartsWith(prefix, StringComparison.Ordinal))
+            .ToList();
+
+        if (keysToRemove.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RemoveKeysAsync(keysToRemove, cancellationToken);
+    }
+
+    private async Task RemoveKeysAsync(IEnumerable<string> keys, CancellationToken cancellationToken)
+    {
+        foreach (var key in keys)
+        {
+            await _cache.RemoveAsync(key, cancellationToken);
+            _keys.TryRemove(key, out _);
+        }
     }
 }
 

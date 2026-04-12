@@ -15,6 +15,8 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     private readonly List<ActionItem> _actionItems = new();
 
     public Guid OrganizerId { get; private set; }
+    public Guid? OrganizationId { get; private set; }
+    public Guid? TeamId { get; private set; }
     public MeetingTitle Title { get; private set; } = null!;
     public string? Description { get; private set; }
     public DateTime StartTime { get; private set; }
@@ -36,6 +38,8 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     private Meeting(
         MeetingId id,
         Guid organizerId,
+        Guid? organizationId,
+        Guid? teamId,
         MeetingTitle title,
         string? description,
         DateTime startTime,
@@ -44,6 +48,8 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         string? meetingUrl) : base(id)
     {
         OrganizerId = organizerId;
+        OrganizationId = organizationId;
+        TeamId = teamId;
         Title = title;
         Description = description;
         StartTime = startTime;
@@ -75,6 +81,8 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         var meeting = new Meeting(
             id,
             parameters.OrganizerId,
+            parameters.OrganizationId,
+            parameters.TeamId,
             titleResult.Value,
             parameters.Description,
             parameters.StartTime,
@@ -374,6 +382,32 @@ public sealed class Meeting : AggregateRoot<MeetingId>
         return Result.Success();
     }
 
+    public Result CancelForSystem(DateTime utcNow, string? cancellationReason = null)
+    {
+        if (utcNow > StartTime)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.MeetingAlreadyStarted, "Cannot cancel a meeting that has already started"));
+
+        if (Status == MeetingStatus.Cancelled)
+            return Result.Success();
+
+        Status = MeetingStatus.Cancelled;
+        if (!string.IsNullOrWhiteSpace(cancellationReason))
+        {
+            if (cancellationReason.Length > 500)
+                return Result.Failure(
+                    Error.Validation(ErrorCodes.MeetingCancellationReasonTooLong, "Cancellation reason cannot exceed 500 characters"));
+
+            CancellationReason = cancellationReason.Trim();
+        }
+
+        var attendeeIds = _attendees.Select(a => a.UserId).ToList();
+
+        RaiseDomainEvent(new MeetingCancelledDomainEvent(Id.Value, attendeeIds));
+
+        return Result.Success();
+    }
+
     public Result RespondToMeeting(Guid userId, AttendeeResponseStatus status, DateTime utcNow)
     {
         // Verify user is an attendee
@@ -422,6 +456,22 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                         if (attendee is null)
                             return Result.Failure(
                                 Error.NotFound(ErrorCodes.MeetingAttendeeNotFound, "Attendee not found"));
+
+                        _attendees.Remove(attendee);
+
+                        RaiseDomainEvent(new AttendeeRemovedDomainEvent(Id.Value, userIdToRemove));
+
+                        return Result.Success();
+                    }
+
+                    public Result RemoveAttendeeForSystem(Guid userIdToRemove)
+                    {
+                        if (Status != MeetingStatus.Scheduled)
+                            return Result.Success();
+
+                        var attendee = _attendees.FirstOrDefault(a => a.UserId == userIdToRemove);
+                        if (attendee is null)
+                            return Result.Success();
 
                         _attendees.Remove(attendee);
 

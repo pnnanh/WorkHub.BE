@@ -8,6 +8,8 @@ public sealed record CreateMeetingParams(
     string Title,
     DateTime StartTime,
     DateTime EndTime,
+    Guid? OrganizationId = null,
+    Guid? TeamId = null,
     string? Description = null,
     string? Location = null,
     string? MeetingUrl = null,

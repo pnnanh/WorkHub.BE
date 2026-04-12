@@ -8,6 +8,22 @@ using WebApi.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var sentryDsn = builder.Configuration["Sentry:Dsn"] ?? builder.Configuration["Sentry__Dsn"];
+if (!string.IsNullOrWhiteSpace(sentryDsn))
+{
+    builder.WebHost.UseSentry(options =>
+    {
+        options.Dsn = sentryDsn;
+        options.Environment = builder.Environment.EnvironmentName;
+        options.Release = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+        options.TracesSampleRate = builder.Configuration.GetValue<double?>("Sentry:TracesSampleRate") ?? 0.1;
+        options.ProfilesSampleRate = builder.Configuration.GetValue<double?>("Sentry:ProfilesSampleRate") ?? 0.05;
+        options.AttachStacktrace = true;
+        options.SendDefaultPii = false;
+        options.MaxBreadcrumbs = 50;
+    });
+}
+
 // ── Logging ───────────────────────────────────────────────────────────────
 builder.Host.UseSerilog((context, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration));

@@ -16,6 +16,7 @@ public sealed class CleanupBackgroundService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<CleanupBackgroundService> _logger;
+    private int _consecutiveFailures;
     
     // Run cleanup at 2 AM UTC
     private static readonly TimeSpan ScheduledTime = new(2, 0, 0);
@@ -48,6 +49,7 @@ public sealed class CleanupBackgroundService : BackgroundService
                 
                 // Run cleanup jobs
                 await RunCleanupJobsAsync(stoppingToken);
+                _consecutiveFailures = 0;
             }
             catch (OperationCanceledException)
             {
@@ -56,10 +58,10 @@ public sealed class CleanupBackgroundService : BackgroundService
             }
             catch (Exception ex)
             {
+                _consecutiveFailures++;
                 _logger.LogError(ex, "Error in cleanup processing");
-                
-                // Wait 1 hour before retrying on error
-                await Task.Delay(TimeSpan.FromHours(1), stoppingToken);
+
+                await Task.Delay(CalculateErrorDelay(), stoppingToken);
             }
         }
 
@@ -103,5 +105,11 @@ public sealed class CleanupBackgroundService : BackgroundService
             _logger.LogError(ex, "Cleanup jobs failed after {Duration}", duration);
             throw;
         }
+    }
+
+    private TimeSpan CalculateErrorDelay()
+    {
+        var delayedSeconds = 60d * Math.Pow(2, _consecutiveFailures - 1);
+        return TimeSpan.FromSeconds(Math.Min(delayedSeconds, 300));
     }
 }

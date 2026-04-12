@@ -51,6 +51,38 @@ public sealed class MeetingRepository : EfRepositoryBase<MeetingAggregate, Meeti
             .ToListAsync(cancellationToken);
     }
 
+    public async System.Threading.Tasks.Task<List<MeetingAggregate>> GetByOrganizationIdAsync(
+        Guid organizationId,
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Meetings
+            .Include("_attendees")
+            .Include("_agendaItems")
+            .Include("_actionItems")
+            .Where(m => m.OrganizationId == organizationId)
+            .Where(m => m.StartTime >= startDate && m.StartTime <= endDate)
+            .OrderBy(m => m.StartTime)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async System.Threading.Tasks.Task<List<MeetingAggregate>> GetByTeamIdAsync(
+        Guid teamId,
+        DateTime startDate,
+        DateTime endDate,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Meetings
+            .Include("_attendees")
+            .Include("_agendaItems")
+            .Include("_actionItems")
+            .Where(m => m.TeamId == teamId)
+            .Where(m => m.StartTime >= startDate && m.StartTime <= endDate)
+            .OrderBy(m => m.StartTime)
+            .ToListAsync(cancellationToken);
+    }
+
     public async System.Threading.Tasks.Task<List<MeetingAggregate>> GetByAttendeeIdAsync(
         Guid attendeeId,
         DateTime startDate,

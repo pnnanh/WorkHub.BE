@@ -8,6 +8,8 @@ public sealed record CreateMeetingCommand(
     string? Description,
     DateTime StartTime,
     DateTime EndTime,
+    Guid? OrganizationId,
+    Guid? TeamId,
     string? Location,
     string? MeetingUrl,
     List<Guid>? AttendeeIds,

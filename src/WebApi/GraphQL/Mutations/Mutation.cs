@@ -275,6 +275,8 @@ public class Mutation
             input.Description,
             input.StartTime,
             input.EndTime,
+            input.OrganizationId,
+            input.TeamId,
             input.Location,
             input.MeetingUrl,
             input.AttendeeIds,
@@ -439,6 +441,8 @@ public class CreateMeetingInput
     public string? Description { get; set; }
     public DateTime StartTime { get; set; }
     public DateTime EndTime { get; set; }
+    public Guid? OrganizationId { get; set; }
+    public Guid? TeamId { get; set; }
     public string? Location { get; set; }
     public string? MeetingUrl { get; set; }
     public List<Guid>? AttendeeIds { get; set; }

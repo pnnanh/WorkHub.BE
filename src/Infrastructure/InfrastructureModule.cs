@@ -20,7 +20,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using RabbitMQ.Client;
 using SharedKernel.Application;
 using SharedKernel.Infrastructure;
 using SharedKernel.Interfaces;
@@ -265,58 +264,7 @@ public static class InfrastructureModule
             return services;
         }
 
-        // Create RabbitMQ connection factory
-        var factory = new ConnectionFactory();
-
-        if (!string.IsNullOrEmpty(options.ConnectionString))
-        {
-            factory.Uri = new Uri(options.ConnectionString);
-        }
-        else
-        {
-            factory.HostName = options.HostName;
-            factory.Port = options.Port;
-            factory.UserName = options.UserName;
-            factory.Password = options.Password;
-            factory.VirtualHost = options.VirtualHost;
-        }
-
-        // Configure automatic recovery
-        factory.AutomaticRecoveryEnabled = true;
-        factory.NetworkRecoveryInterval = TimeSpan.FromSeconds(10);
-        factory.TopologyRecoveryEnabled = true;
-
-        // Register connection as singleton with lazy initialization and retry logic
-        services.AddSingleton<IConnection>(sp =>
-        {
-            var logger = sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<IConnection>>();
-            
-            for (int attempt = 1; attempt <= 3; attempt++)
-            {
-                try
-                {
-                    logger.LogInformation("Attempting to connect to RabbitMQ (attempt {Attempt}/3)...", attempt);
-                    var connection = factory.CreateConnectionAsync().GetAwaiter().GetResult();
-                    logger.LogInformation("Successfully connected to RabbitMQ at {HostName}:{Port}", 
-                        factory.HostName, factory.Port);
-                    return connection;
-                }
-                catch (Exception ex) when (attempt < 3)
-                {
-                    logger.LogWarning(ex, "Failed to connect to RabbitMQ (attempt {Attempt}/3). Retrying in 2 seconds...", attempt);
-                    Thread.Sleep(2000);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Failed to connect to RabbitMQ after 3 attempts. " +
-                        "RabbitMQ messaging will not be available. " +
-                        "Please ensure RabbitMQ is running or disable RabbitMQ in configuration.");
-                    throw new InvalidOperationException(ErrorCodes.MessagingRabbitMqConnectionFailed, ex);
-                }
-            }
-            
-            throw new InvalidOperationException(ErrorCodes.MessagingRabbitMqConnectionFailed);
-        });
+        services.AddSingleton<IRabbitMqConnectionProvider, RabbitMqConnectionProvider>();
 
         // Register message bus
         services.AddSingleton<IMessageBus, RabbitMqMessageBus>();

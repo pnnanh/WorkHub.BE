@@ -1,20 +1,26 @@
-using BuildingBlocks.Domain;
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class MessageDeletedEventHandler : IDomainEventHandler<MessageDeletedDomainEvent>
+internal sealed class MessageDeletedEventHandler : IdempotentDomainEventHandler<MessageDeletedDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 
-    public MessageDeletedEventHandler(IHubContext<ChatHub> hubContext)
+    public MessageDeletedEventHandler(
+        IHubContext<ChatHub> hubContext,
+        IIdempotencyStore idempotency,
+        ILogger<MessageDeletedEventHandler> logger)
+        : base(idempotency, logger)
     {
         _hubContext = hubContext;
     }
 
-    public async Task Handle(MessageDeletedDomainEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(MessageDeletedDomainEvent notification, CancellationToken cancellationToken)
     {
         await _hubContext.Clients.Group(notification.ChatRoomId.ToString()).SendAsync(
             "MessageDeleted",
@@ -25,5 +31,7 @@ internal sealed class MessageDeletedEventHandler : IDomainEventHandler<MessageDe
                 deletedAt = DateTime.UtcNow
             },
             cancellationToken);
+
+            return $"ChatRoomId: {notification.ChatRoomId}, MessageId: {notification.MessageId}";
     }
 }

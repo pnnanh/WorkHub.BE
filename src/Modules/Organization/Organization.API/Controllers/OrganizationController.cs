@@ -5,6 +5,7 @@ using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Authorization;
 using Organization.API.Requests;
 using Organization.Application.Commands.AddMember;
 using Organization.Application.Commands.AcceptInvitation;
@@ -95,6 +96,7 @@ public sealed class OrganizationController : ControllerBase
     }
 
     [HttpPost("{id:guid}/members")]
+    [Authorize(Policy = Permissions.OrganizationManageMembers)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -112,6 +114,7 @@ public sealed class OrganizationController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/members/{userId:guid}")]
+    [Authorize(Policy = Permissions.OrganizationManageMembers)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -127,6 +130,7 @@ public sealed class OrganizationController : ControllerBase
     }
 
     [HttpPut("{id:guid}/members/{userId:guid}/role")]
+    [Authorize(Policy = Permissions.OrganizationManageMembers)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -190,6 +194,7 @@ public sealed class OrganizationController : ControllerBase
     }
 
     [HttpPost("{id:guid}/invite")]
+    [Authorize(Policy = Permissions.OrganizationManageMembers)]
     [ProducesResponseType(typeof(BulkInviteResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -205,6 +210,7 @@ public sealed class OrganizationController : ControllerBase
     }
 
     [HttpPost("{id:guid}/invitations")]
+    [Authorize(Policy = Permissions.OrganizationManageMembers)]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -248,6 +254,7 @@ public sealed class OrganizationController : ControllerBase
             }
 
             [HttpDelete("{id:guid}/invitations/{invitationId:guid}")]
+            [Authorize(Policy = Permissions.OrganizationManageMembers)]
             [ProducesResponseType(StatusCodes.Status204NoContent)]
             [ProducesResponseType(StatusCodes.Status400BadRequest)]
             [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -263,6 +270,7 @@ public sealed class OrganizationController : ControllerBase
             }
 
             [HttpPost("{id:guid}/invitations/{invitationId:guid}/resend")]
+            [Authorize(Policy = Permissions.OrganizationManageMembers)]
             [ProducesResponseType(StatusCodes.Status200OK)]
             [ProducesResponseType(StatusCodes.Status400BadRequest)]
             [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -19,7 +19,7 @@ namespace Infrastructure.Messaging;
 public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
     where TMessage : class
 {
-    private readonly IConnection _connection;
+    private readonly IRabbitMqConnectionProvider _connectionProvider;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<RabbitMqConsumerService<TMessage>> _logger;
     private readonly RabbitMqOptions _options;
@@ -28,12 +28,12 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
     private IChannel? _channel;
 
     public RabbitMqConsumerService(
-        IConnection connection,
+        IRabbitMqConnectionProvider connectionProvider,
         IServiceScopeFactory scopeFactory,
         IOptions<RabbitMqOptions> options,
         ILogger<RabbitMqConsumerService<TMessage>> logger)
     {
-        _connection = connection ?? throw new ArgumentNullException(nameof(connection));
+        _connectionProvider = connectionProvider ?? throw new ArgumentNullException(nameof(connectionProvider));
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -50,7 +50,27 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
 
         try
         {
-            await InitializeChannelAsync(stoppingToken);
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    await InitializeChannelAsync(stoppingToken);
+                    break;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex,
+                        "RabbitMQ consumer initialization failed for {MessageType}. Retrying in 10 seconds...",
+                        typeof(TMessage).Name);
+                    await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
+                }
+            }
+
+            if (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+
             await StartConsumingAsync(stoppingToken);
 
             // Keep running until cancellation
@@ -71,7 +91,8 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
 
     private async Task InitializeChannelAsync(CancellationToken cancellationToken)
     {
-        _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
+        var connection = await _connectionProvider.GetConnectionAsync(cancellationToken);
+        _channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
 
         // Set prefetch count for fair dispatch
         await _channel.BasicQosAsync(
@@ -125,6 +146,15 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
             type: ExchangeType.Topic,
             durable: true,
             autoDelete: false,
+            cancellationToken: cancellationToken);
+
+        // Ensure delayed exchange exists for deferred message delivery.
+        await _channel.ExchangeDeclareAsync(
+            exchange: _options.DelayedExchange,
+            type: "x-delayed-message",
+            durable: true,
+            autoDelete: false,
+            arguments: new Dictionary<string, object?> { ["x-delayed-type"] = ExchangeType.Topic },
             cancellationToken: cancellationToken);
 
         // Bind to events exchange

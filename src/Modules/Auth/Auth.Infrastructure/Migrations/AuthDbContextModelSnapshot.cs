@@ -23,6 +23,45 @@ namespace Auth.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Auth.Domain.Aggregates.LoginAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AttemptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSuccessful")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email", "AttemptedAt")
+                        .HasDatabaseName("IX_LoginAttempts_Email_AttemptedAt");
+
+                    b.HasIndex("Email", "IsSuccessful", "AttemptedAt")
+                        .HasDatabaseName("IX_LoginAttempts_Email_IsSuccessful_AttemptedAt");
+
+                    b.ToTable("LoginAttempts", "auth");
+                });
+
             modelBuilder.Entity("Auth.Domain.Aggregates.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")

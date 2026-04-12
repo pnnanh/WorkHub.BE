@@ -49,11 +49,36 @@ public sealed class CurrentUserService : ICurrentUserService
         }
     }
 
+    public IReadOnlyCollection<string> Roles
+    {
+        get
+        {
+            var httpContext = _httpContextAccessor.HttpContext;
+            if (httpContext?.User?.Identity?.IsAuthenticated != true)
+                return Array.Empty<string>();
+
+            return httpContext.User.Claims
+                .Where(claim => claim.Type == ClaimTypes.Role)
+                .Select(claim => claim.Value)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+    }
+
     public bool IsAuthenticated
     {
         get
         {
             return _httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated ?? false;
         }
+    }
+
+    public bool IsInRole(string role)
+    {
+        if (string.IsNullOrWhiteSpace(role))
+            return false;
+
+        return Roles.Contains(role, StringComparer.OrdinalIgnoreCase);
     }
 }

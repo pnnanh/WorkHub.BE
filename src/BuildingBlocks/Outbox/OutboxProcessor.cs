@@ -76,17 +76,17 @@ public sealed class OutboxProcessor
         // Skip if exceeded max retries (poison message)
         if (message.RetryCount >= _options.MaxRetryAttempts)
         {
+            var error = $"Poison message. Retries exceeded max allowed {_options.MaxRetryAttempts} attempts.";
+
             _logger.LogCritical(
                 "Poison message detected: {MessageId} exceeded {MaxRetries} retry attempts. " +
-                "Manual intervention required. AggregateId: {AggregateId}, EventType: {EventType}",
+                "Moving to dead letter. AggregateId: {AggregateId}, EventType: {EventType}",
                 message.MessageId,
                 _options.MaxRetryAttempts,
                 message.AggregateId,
                 message.EventType);
 
-            message.MarkAsPoisoned(
-                $"Poison message. Retries exceeded max allowed {_options.MaxRetryAttempts} attempts.");
-            await _outboxRepository.UpdateAsync(message, cancellationToken);
+            await _outboxRepository.MoveToDeadLetterAsync(message, error, cancellationToken);
             return;
         }
 

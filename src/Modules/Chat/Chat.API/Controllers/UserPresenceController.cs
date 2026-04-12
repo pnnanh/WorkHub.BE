@@ -1,11 +1,12 @@
 using SharedKernel.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Chat.API.Responses;
 
 namespace Chat.API.Controllers;
 
 [ApiController]
-[Route("api/users/presence")]
+[Route("api/v1/users/presence")]
 [Authorize]
 public class UserPresenceController : ControllerBase
 {
@@ -25,13 +26,11 @@ public class UserPresenceController : ControllerBase
         var isOnline = await _connectionTracker.IsUserOnlineAsync(userId.ToString());
         var connections = await _connectionTracker.GetConnectionsAsync(userId.ToString());
 
-        return Ok(new
-        {
-            UserId = userId,
-            IsOnline = isOnline,
-            ConnectionCount = connections.Count,
-            LastChecked = DateTime.UtcNow
-        });
+        return Ok(new UserPresenceDto(
+            userId,
+            isOnline,
+            connections.Count,
+            DateTime.UtcNow));
     }
 
     /// <summary>
@@ -41,11 +40,9 @@ public class UserPresenceController : ControllerBase
     public async Task<IActionResult> GetBulkPresence([FromBody] List<Guid> userIds)
     {
         var statuses = await _connectionTracker.GetOnlineStatusesAsync(userIds.Select(static id => id.ToString()));
-        var result = userIds.Select(userId => new
-        {
-            UserId = userId,
-            IsOnline = statuses.TryGetValue(userId.ToString(), out var isOnline) && isOnline
-        });
+        var result = userIds.Select(userId => new BulkUserPresenceDto(
+            userId,
+            statuses.TryGetValue(userId.ToString(), out var isOnline) && isOnline));
 
         return Ok(result);
     }
@@ -67,11 +64,9 @@ public class UserPresenceController : ControllerBase
     public async Task<IActionResult> GetOnlineUsers()
     {
         var userIds = await _connectionTracker.GetAllOnlineUserIdsAsync();
-        return Ok(new
-        {
-            Count = userIds.Count,
-            UserIds = userIds,
-            Timestamp = DateTime.UtcNow
-        });
+        return Ok(new OnlineUsersDto(
+            userIds.Count,
+            userIds,
+            DateTime.UtcNow));
     }
 }

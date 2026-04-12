@@ -17,6 +17,11 @@ public interface IOutboxRepository
     Task UpdateAsync(OutboxMessage message, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Move a poison message to dead-letter storage and remove it from the active outbox queue.
+    /// </summary>
+    Task MoveToDeadLetterAsync(OutboxMessage message, string error, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Delete processed messages older than specified days (cleanup retention policy)
     /// </summary>
     Task<int> DeleteProcessedOlderThanAsync(int retentionDays, CancellationToken cancellationToken = default);

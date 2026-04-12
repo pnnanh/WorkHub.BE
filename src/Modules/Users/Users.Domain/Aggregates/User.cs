@@ -198,6 +198,7 @@ public class User : AggregateRoot<UserId>
         UpdatedAt = utcNow;
 
         RaiseDomainEvent(new UserDeactivatedDomainEvent(Id.Value, reason, UpdatedAt.Value));
+        RaiseDomainEvent(new UserDeactivatedIntegrationEvent(Id.Value, reason, UpdatedAt.Value));
 
         return Result.Success();
     }

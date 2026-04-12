@@ -53,6 +53,8 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
             Title: request.Title,
             StartTime: request.StartTime,
             EndTime: request.EndTime,
+            OrganizationId: request.OrganizationId,
+            TeamId: request.TeamId,
             Description: request.Description,
             Location: request.Location,
             MeetingUrl: request.MeetingUrl,

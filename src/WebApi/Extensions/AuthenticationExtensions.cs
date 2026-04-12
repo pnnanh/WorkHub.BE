@@ -15,6 +15,10 @@ public static class AuthenticationExtensions
         var secretKey = jwtSettings["SecretKey"]
             ?? throw new InvalidOperationException(ErrorCodes.ConfigurationJwtSecretKeyMissing);
 
+        if (secretKey.Length < 32)
+            throw new InvalidOperationException(
+                "JWT SecretKey must be at least 32 characters for HS256 security.");
+
         services
             .AddAuthentication(options =>
             {

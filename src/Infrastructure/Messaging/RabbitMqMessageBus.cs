@@ -12,7 +12,7 @@ namespace Infrastructure.Messaging;
 /// </summary>
 public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
 {
-    private readonly IConnection _connection;
+    private readonly IRabbitMqConnectionProvider _connectionProvider;
     private IChannel? _channel;
     private readonly RabbitMqOptions _options;
     private readonly ILogger<RabbitMqMessageBus> _logger;
@@ -22,11 +22,11 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
     private bool _disposed;
 
     public RabbitMqMessageBus(
-        IConnection connection,
+        IRabbitMqConnectionProvider connectionProvider,
         IOptions<RabbitMqOptions> options,
         ILogger<RabbitMqMessageBus> logger)
     {
-        _connection = connection ?? throw new ArgumentNullException(nameof(connection));
+        _connectionProvider = connectionProvider ?? throw new ArgumentNullException(nameof(connectionProvider));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
@@ -48,7 +48,8 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
             if (_initialized && _channel is not null)
                 return _channel;
 
-            _channel = await _connection.CreateChannelAsync(cancellationToken: cancellationToken);
+            var connection = await _connectionProvider.GetConnectionAsync(cancellationToken);
+            _channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
             await InitializeExchangesAsync(_channel, cancellationToken);
             _initialized = true;
 
@@ -207,7 +208,6 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
             {
                 await _channel.CloseAsync();
             }
-            await _connection.CloseAsync();
             _initializeLock.Dispose();
         }
         catch (Exception ex)

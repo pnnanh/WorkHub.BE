@@ -140,6 +140,38 @@ public sealed class Team : AggregateRoot<TeamId>
         _members.Remove(member);
 
         RaiseDomainEvent(new TeamMemberRemovedDomainEvent(Id.Value, userId));
+        RaiseDomainEvent(new TeamMemberRemovedIntegrationEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result RemoveMemberForSystem(Guid userId)
+    {
+        var member = _members.FirstOrDefault(m => m.UserId == userId);
+        if (member is null)
+            return Result.Success();
+
+        if (LeadId == userId)
+        {
+            var replacementLead = _members.FirstOrDefault(m => m.UserId != userId);
+            if (replacementLead is null)
+            {
+                Status = TeamStatus.Archived;
+                LeadId = Guid.Empty;
+                RaiseDomainEvent(new TeamArchivedDomainEvent(Id.Value));
+                RaiseDomainEvent(new TeamArchivedIntegrationEvent(Id.Value));
+            }
+            else
+            {
+                replacementLead.UpdateRole(TeamMemberRole.Lead);
+                LeadId = replacementLead.UserId;
+            }
+        }
+
+        _members.Remove(member);
+
+        RaiseDomainEvent(new TeamMemberRemovedDomainEvent(Id.Value, userId));
+        RaiseDomainEvent(new TeamMemberRemovedIntegrationEvent(Id.Value, userId));
 
         return Result.Success();
     }
@@ -190,7 +222,21 @@ public sealed class Team : AggregateRoot<TeamId>
 
         Status = TeamStatus.Archived;
 
+            RaiseDomainEvent(new TeamArchivedDomainEvent(Id.Value));
+            RaiseDomainEvent(new TeamArchivedIntegrationEvent(Id.Value));
+
+                return Result.Success();
+            }
+
+            public Result ArchiveForSystem()
+            {
+                if (Status == TeamStatus.Archived)
+                    return Result.Success();
+
+                Status = TeamStatus.Archived;
+
                 RaiseDomainEvent(new TeamArchivedDomainEvent(Id.Value));
+                RaiseDomainEvent(new TeamArchivedIntegrationEvent(Id.Value));
 
                 return Result.Success();
             }

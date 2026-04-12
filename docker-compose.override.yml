@@ -1,0 +1,18 @@
+# ============================================
+# WorkHub Backend - Development Overrides
+# Auto-loaded by Docker Compose when running locally.
+# Uses .env.development for variable substitution and
+# injects all dev env vars into each container.
+#
+# Usage:
+#   docker compose --env-file .env.development up
+# ============================================
+
+services:
+  webapi:
+    env_file:
+      - .env.development
+
+  outbox-worker:
+    env_file:
+      - .env.development

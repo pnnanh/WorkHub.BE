@@ -54,6 +54,8 @@ internal sealed class GetMeetingDetailsQueryHandler
         var dto = new MeetingDetailsDto(
             meeting.Id.Value,
             meeting.OrganizerId,
+            meeting.OrganizationId,
+            meeting.TeamId,
             meeting.Title.Value,
             meeting.Description,
             meeting.StartTime,

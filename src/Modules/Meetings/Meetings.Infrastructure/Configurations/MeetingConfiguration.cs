@@ -29,6 +29,10 @@ public sealed class MeetingConfiguration : IEntityTypeConfiguration<MeetingAggre
         builder.Property(m => m.OrganizerId)
             .IsRequired();
 
+        builder.Property(m => m.OrganizationId);
+
+        builder.Property(m => m.TeamId);
+
         builder.OwnsOne(m => m.Title, titleBuilder =>
         {
             titleBuilder.Property(t => t.Value)
@@ -96,6 +100,8 @@ public sealed class MeetingConfiguration : IEntityTypeConfiguration<MeetingAggre
 
         // Indexes
         builder.HasIndex(m => m.OrganizerId);
+        builder.HasIndex(m => m.OrganizationId);
+        builder.HasIndex(m => m.TeamId);
         builder.HasIndex(m => m.StartTime);
         builder.HasIndex(m => m.Status);
 

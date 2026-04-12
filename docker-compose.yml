@@ -12,7 +12,7 @@ services:
     container_name: workhub-sqlserver
     environment:
       - ACCEPT_EULA=Y
-      - SA_PASSWORD=WorkHub@2025!
+      - SA_PASSWORD=${SQL_SA_PASSWORD}
       - MSSQL_PID=Developer
       - MSSQL_MEMORY_LIMIT_MB=1024
     ports:
@@ -38,7 +38,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: workhub-redis
-    command: redis-server --appendonly yes --requirepass WorkHub@2025! --maxmemory 256mb --maxmemory-policy allkeys-lru --notify-keyspace-events Ex
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD} --maxmemory 256mb --maxmemory-policy allkeys-lru --notify-keyspace-events Ex
     ports:
       - "6379:6379"
     volumes:
@@ -50,7 +50,7 @@ services:
         limits:
           memory: 300M
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "WorkHub@2025!", "ping"]
+      test: ["CMD", "redis-cli", "-a", "$${REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -63,7 +63,7 @@ services:
     container_name: workhub-rabbitmq
     environment:
       - RABBITMQ_DEFAULT_USER=workhub
-      - RABBITMQ_DEFAULT_PASS=WorkHub@2025!
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS}
       - RABBITMQ_DEFAULT_VHOST=/
     ports:
       - "5672:5672"   # AMQP port
@@ -98,19 +98,17 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - DisableHttpsRedirection=true
-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=WorkHub;User Id=sa;Password=WorkHub@2025!;TrustServerCertificate=True;MultipleActiveResultSets=true
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=WorkHub;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true
       - ASPNETCORE_URLS=http://+:5000
       - DOTNET_GCHeapHardLimit=268435456
       - Email__Provider=Smtp
       - Email__SmtpHost=smtp.gmail.com
       - Email__SmtpPort=587
       - Email__SmtpEnableSsl=true
-      - Email__SmtpUsername=workhub.demo.2026@gmail.com
-      - Email__SmtpPassword=qcrpquqhqbgxkfjv
-      - Email__FromEmail=workhub.demo.2026@gmail.com
+      - Email__SmtpUsername=${EMAIL_SMTP_USERNAME}
+      - Email__SmtpPassword=${EMAIL_SMTP_PASSWORD}
+      - Email__FromEmail=${EMAIL_FROM_EMAIL}
       - Email__FromName=WorkHub
-    env_file:
-      - .env.development
     networks:
       - workhub-network
     deploy:
@@ -143,26 +141,25 @@ services:
     container_name: workhub-outbox-worker
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8080
       - DOTNET_GCHeapHardLimit=201326592
       - Email__Provider=Smtp
-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=WorkHub;User Id=sa;Password=WorkHub@2025!;TrustServerCertificate=True;MultipleActiveResultSets=true
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=WorkHub;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true
       - Email__SmtpHost=smtp.gmail.com
       - Email__SmtpPort=587
       - Email__SmtpEnableSsl=true
-      - Email__SmtpUsername=workhub.demo.2026@gmail.com
-      - Email__SmtpPassword=qcrpquqhqbgxkfjv
-      - Email__FromEmail=workhub.demo.2026@gmail.com
+      - Email__SmtpUsername=${EMAIL_SMTP_USERNAME}
+      - Email__SmtpPassword=${EMAIL_SMTP_PASSWORD}
+      - Email__FromEmail=${EMAIL_FROM_EMAIL}
       - Email__FromName=WorkHub
       - RabbitMQ__Enabled=true
       - RabbitMQ__HostName=rabbitmq
       - RabbitMQ__Port=5672
       - RabbitMQ__UserName=workhub
-      - RabbitMQ__Password=WorkHub@2025!
+      - RabbitMQ__Password=${RABBITMQ_DEFAULT_PASS}
       - RabbitMQ__VirtualHost=/
       - Application__FrontendUrl=http://localhost:3000
       - Application__VerifyEmailPath=/verify-email
-    env_file:
-      - .env.development
     networks:
       - workhub-network
     deploy:
@@ -176,6 +173,12 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
 # ============================================

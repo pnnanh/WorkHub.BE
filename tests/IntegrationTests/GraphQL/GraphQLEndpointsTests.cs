@@ -426,7 +426,7 @@ public class GraphQLEndpointsTests
             GetMeetingDetailsQuery q when q.MeetingId == meetingId
                 => Result<MeetingDetailsDto>.Success(
                     new MeetingDetailsDto(
-                        meetingId, organizerId, "Sprint Review", null,
+                        meetingId, organizerId, null, null, "Sprint Review", null,
                         DateTime.UtcNow.AddHours(1), DateTime.UtcNow.AddHours(2),
                         null, null,
                         SharedKernel.Domain.Enums.MeetingStatus.Scheduled,

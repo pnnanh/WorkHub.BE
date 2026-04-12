@@ -1,23 +1,27 @@
-using BuildingBlocks.Domain;
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class MessageEditedEventHandler : IDomainEventHandler<MessageEditedDomainEvent>
+internal sealed class MessageEditedEventHandler : IdempotentDomainEventHandler<MessageEditedDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 
-    public MessageEditedEventHandler(IHubContext<ChatHub> hubContext)
+    public MessageEditedEventHandler(
+        IHubContext<ChatHub> hubContext,
+        IIdempotencyStore idempotency,
+        ILogger<MessageEditedEventHandler> logger)
+        : base(idempotency, logger)
     {
         _hubContext = hubContext;
     }
 
-    public async Task Handle(MessageEditedDomainEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(MessageEditedDomainEvent notification, CancellationToken cancellationToken)
     {
-        // We need to get the ChatRoomId from the message to broadcast to the correct group.
-        // The MessageEditedDomainEvent includes MessageId and ChatRoomId.
         await _hubContext.Clients.Group(notification.ChatRoomId.ToString()).SendAsync(
             "MessageEdited",
             new
@@ -28,5 +32,7 @@ internal sealed class MessageEditedEventHandler : IDomainEventHandler<MessageEdi
                 editedAt = DateTime.UtcNow
             },
             cancellationToken);
+
+            return $"ChatRoomId: {notification.ChatRoomId}, MessageId: {notification.MessageId}";
     }
 }

@@ -26,7 +26,7 @@ public sealed class OutboxRepository : IOutboxRepository
         return await _dbContext.Set<OutboxMessage>()
             .FromSqlInterpolated($@"
                 SELECT TOP ({batchSize}) *
-                FROM outbox.OutboxMessages WITH (UPDLOCK, READPAST, ROWLOCK)
+                FROM buildingblocks.OutboxMessages WITH (UPDLOCK, READPAST, ROWLOCK)
                 WHERE ProcessedOnUtc IS NULL
                 ORDER BY CreatedOnUtc, AggregateId")
             .ToListAsync(cancellationToken);
@@ -38,6 +38,16 @@ public sealed class OutboxRepository : IOutboxRepository
     public async Task UpdateAsync(OutboxMessage message, CancellationToken cancellationToken = default)
     {
         _dbContext.Set<OutboxMessage>().Update(message);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task MoveToDeadLetterAsync(OutboxMessage message, string error, CancellationToken cancellationToken = default)
+    {
+        var deadLetter = OutboxDeadLetter.FromOutboxMessage(message, error);
+
+        _dbContext.Set<OutboxDeadLetter>().Add(deadLetter);
+        _dbContext.Set<OutboxMessage>().Remove(message);
+
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 

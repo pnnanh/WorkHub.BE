@@ -45,10 +45,13 @@
     <ProjectReference Include="..\..\src\Modules\Teams\Teams.Infrastructure\Teams.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Calendar\Calendar.Application\Calendar.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Calendar\Calendar.Domain\Calendar.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Calendar\Calendar.Infrastructure\Calendar.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Meetings\Meetings.Application\Meetings.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Meetings\Meetings.Domain\Meetings.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Chat\Chat.Application\Chat.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Chat\Chat.Domain\Chat.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Chat\Chat.Infrastructure\Chat.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Chat\Chat.API\Chat.API.csproj" />
     <ProjectReference Include="..\..\src\Modules\Notifications\Notifications.Application\Notifications.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Notifications\Notifications.Domain\Notifications.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\FileStorage\FileStorage.Application\FileStorage.Application.csproj" />
