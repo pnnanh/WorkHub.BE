@@ -1,20 +1,26 @@
-using BuildingBlocks.Domain;
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class MessageUnpinnedEventHandler : IDomainEventHandler<MessageUnpinnedDomainEvent>
+internal sealed class MessageUnpinnedEventHandler : IdempotentDomainEventHandler<MessageUnpinnedDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 
-    public MessageUnpinnedEventHandler(IHubContext<ChatHub> hubContext)
+    public MessageUnpinnedEventHandler(
+        IHubContext<ChatHub> hubContext,
+        IIdempotencyStore idempotency,
+        ILogger<MessageUnpinnedEventHandler> logger)
+        : base(idempotency, logger)
     {
         _hubContext = hubContext;
     }
 
-    public async Task Handle(MessageUnpinnedDomainEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(MessageUnpinnedDomainEvent notification, CancellationToken cancellationToken)
     {
         await _hubContext.Clients.Group(notification.ChatRoomId.ToString()).SendAsync(
             "MessageUnpinned",
@@ -25,5 +31,7 @@ internal sealed class MessageUnpinnedEventHandler : IDomainEventHandler<MessageU
                 unpinnedAt = DateTime.UtcNow
             },
             cancellationToken);
+
+            return $"ChatRoomId: {notification.ChatRoomId}, MessageId: {notification.MessageId}";
     }
 }

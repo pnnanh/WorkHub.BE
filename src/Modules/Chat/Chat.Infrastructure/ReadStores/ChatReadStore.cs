@@ -131,7 +131,8 @@ public sealed class ChatReadStore : IChatReadStore
                 query = query.Where(m => m.SentAt < beforeMessage);
         }
 
-        return await query
+        var messages = await query
+            .AsNoTracking()
             .OrderByDescending(m => m.SentAt)
             .Take(pageSize)
             .Select(m => new MessageDto(
@@ -142,10 +143,13 @@ public sealed class ChatReadStore : IChatReadStore
                 m.SentAt,
                 m.EditedAt,
                 m.IsDeleted,
-                m.Reactions.Select(r => new MessageReactionDto(r.UserId, r.Reaction)).ToList(),
+                new List<MessageReactionDto>(),
                 m.ParentMessageId,
                 m.ReplyCount))
             .ToListAsync(cancellationToken);
+
+        await FillReactionsAsync(messages, cancellationToken);
+        return messages;
     }
 
     public async Task<(List<SearchMessageDto> Messages, int TotalCount)> SearchMessagesAsync(
@@ -236,7 +240,8 @@ public sealed class ChatReadStore : IChatReadStore
                 query = query.Where(m => m.SentAt < beforeMessage);
         }
 
-        return await query
+        var messages = await query
+            .AsNoTracking()
             .OrderByDescending(m => m.SentAt)
             .Take(pageSize)
             .Select(m => new MessageDto(
@@ -247,17 +252,20 @@ public sealed class ChatReadStore : IChatReadStore
                 m.SentAt,
                 m.EditedAt,
                 m.IsDeleted,
-                m.Reactions.Select(r => new MessageReactionDto(r.UserId, r.Reaction)).ToList(),
+                new List<MessageReactionDto>(),
                 m.ParentMessageId,
                 m.ReplyCount))
             .ToListAsync(cancellationToken);
+
+        await FillReactionsAsync(messages, cancellationToken);
+        return messages;
     }
 
     public async Task<List<MessageDto>> GetPinnedMessagesAsync(
         Guid roomId,
         CancellationToken cancellationToken = default)
     {
-        return await _context.Messages
+        var messages = await _context.Messages
             .AsNoTracking()
             .Where(m => m.ChatRoomId == roomId && m.IsPinned && !m.IsDeleted)
             .OrderByDescending(m => m.PinnedAt)
@@ -269,9 +277,47 @@ public sealed class ChatReadStore : IChatReadStore
                 m.SentAt,
                 m.EditedAt,
                 m.IsDeleted,
-                m.Reactions.Select(r => new MessageReactionDto(r.UserId, r.Reaction)).ToList(),
+                new List<MessageReactionDto>(),
                 m.ParentMessageId,
                 m.ReplyCount))
             .ToListAsync(cancellationToken);
+
+        await FillReactionsAsync(messages, cancellationToken);
+        return messages;
+    }
+
+    private async Task FillReactionsAsync(List<MessageDto> messages, CancellationToken cancellationToken)
+    {
+        if (messages.Count == 0)
+            return;
+
+        var messageIds = messages.Select(message => message.Id).ToList();
+
+        var reactions = await _context.MessageReactions
+            .AsNoTracking()
+            .Where(reaction => messageIds.Contains(Microsoft.EntityFrameworkCore.EF.Property<Guid>(reaction, "MessageId_FK")))
+            .Select(reaction => new
+            {
+                MessageId = Microsoft.EntityFrameworkCore.EF.Property<Guid>(reaction, "MessageId_FK"),
+                reaction.UserId,
+                reaction.Reaction
+            })
+            .ToListAsync(cancellationToken);
+
+        var reactionMap = reactions
+            .GroupBy(reaction => reaction.MessageId)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .Select(reaction => new MessageReactionDto(reaction.UserId, reaction.Reaction))
+                    .ToList());
+
+        for (var i = 0; i < messages.Count; i++)
+        {
+            if (reactionMap.TryGetValue(messages[i].Id, out var messageReactions))
+            {
+                messages[i] = messages[i] with { Reactions = messageReactions };
+            }
+        }
     }
 }

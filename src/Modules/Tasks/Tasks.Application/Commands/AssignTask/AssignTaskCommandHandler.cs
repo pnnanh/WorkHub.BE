@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using SharedKernel.Domain.Enums;
 using SharedKernel.Interfaces;
 using Tasks.Domain.Aggregates;
 using Tasks.Domain.Repositories;
@@ -10,15 +11,21 @@ internal sealed class AssignTaskCommandHandler : ICommandHandler<AssignTaskComma
 {
     private readonly ITaskRepository _taskRepository;
     private readonly ICurrentUserService _currentUserService;
+    private readonly IOrganizationMembershipIntegrationService _organizationMembershipIntegrationService;
+    private readonly IUserIdentityIntegrationService _userIdentityIntegrationService;
     private readonly ITasksUnitOfWork _unitOfWork;
 
     public AssignTaskCommandHandler(
         ITaskRepository taskRepository,
         ICurrentUserService currentUserService,
+        IOrganizationMembershipIntegrationService organizationMembershipIntegrationService,
+        IUserIdentityIntegrationService userIdentityIntegrationService,
         ITasksUnitOfWork unitOfWork)
     {
         _taskRepository = taskRepository;
         _currentUserService = currentUserService;
+        _organizationMembershipIntegrationService = organizationMembershipIntegrationService;
+        _userIdentityIntegrationService = userIdentityIntegrationService;
         _unitOfWork = unitOfWork;
     }
 
@@ -32,7 +39,32 @@ internal sealed class AssignTaskCommandHandler : ICommandHandler<AssignTaskComma
             return Result.Failure(Error.NotFound(ErrorCodes.TaskNotFound, "Task not found"));
 
         if (_currentUserService.UserId is not { } currentUserId)
-        return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+
+        var isMember = await _organizationMembershipIntegrationService.IsUserMemberOfOrganizationAsync(
+            task.OrganizationId,
+            request.AssigneeId,
+            cancellationToken);
+
+        if (!isMember)
+        {
+            return Result.Failure(
+                Error.Validation(
+                    ErrorCodes.TaskAssigneeNotInTeam,
+                    "Assignee must be an active member of the task organization"));
+        }
+
+        var assignee = await _userIdentityIntegrationService.GetByIdAsync(
+            request.AssigneeId,
+            cancellationToken);
+
+        if (assignee is null || assignee.Status != UserStatus.Active)
+        {
+            return Result.Failure(
+                Error.Validation(
+                    ErrorCodes.TaskAssigneeNotInTeam,
+                    "Assignee must be an active member of the task organization"));
+        }
 
         var assignResult = task.Assign(request.AssigneeId, currentUserId);
         if (assignResult.IsFailure)

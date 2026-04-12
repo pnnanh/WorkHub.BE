@@ -5,6 +5,7 @@ using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Authorization;
 using Teams.Application.Commands.AddTeamMember;
 using Teams.Application.Commands.ArchiveTeam;
 using Teams.Application.Commands.CreateTeam;
@@ -33,6 +34,7 @@ public sealed class TeamsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Permissions.TeamManageMembers)]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateTeam(
@@ -58,6 +60,7 @@ public sealed class TeamsController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = Permissions.TeamManageMembers)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -89,6 +92,7 @@ public sealed class TeamsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/members")]
+    [Authorize(Policy = Permissions.TeamManageMembers)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -106,6 +110,7 @@ public sealed class TeamsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/members/{userId:guid}")]
+    [Authorize(Policy = Permissions.TeamManageMembers)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -121,6 +126,7 @@ public sealed class TeamsController : ControllerBase
     }
 
     [HttpPut("{id:guid}/lead")]
+    [Authorize(Policy = Permissions.TeamManageMembers)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -153,6 +159,7 @@ public sealed class TeamsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Permissions.TeamManageMembers)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -195,6 +202,7 @@ public sealed class TeamsController : ControllerBase
         }
 
         [HttpPut("{id:guid}/unarchive")]
+        [Authorize(Policy = Permissions.TeamManageMembers)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

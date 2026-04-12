@@ -18,6 +18,7 @@ public sealed class ReminderBackgroundService : BackgroundService
     private static readonly TimeSpan TaskReminderInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan MeetingReminderInterval = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(30); // How often to wake up
+    private int _consecutiveFailures;
 
     public ReminderBackgroundService(
         IServiceScopeFactory scopeFactory,
@@ -56,16 +57,19 @@ public sealed class ReminderBackgroundService : BackgroundService
                     await ProcessMeetingRemindersAsync(stoppingToken);
                     lastMeetingCheck = now;
                 }
+
+                _consecutiveFailures = 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                _consecutiveFailures++;
                 _logger.LogError(ex, "Error in reminder processing cycle");
             }
 
             // Sleep for check interval
             try
             {
-                await Task.Delay(CheckInterval, stoppingToken);
+                await Task.Delay(CalculateDelay(), stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -102,5 +106,16 @@ public sealed class ReminderBackgroundService : BackgroundService
         {
             _logger.LogError(ex, "Failed to process meeting reminders");
         }
+    }
+
+    private TimeSpan CalculateDelay()
+    {
+        if (_consecutiveFailures <= 0)
+        {
+            return CheckInterval;
+        }
+
+        var delayedSeconds = CheckInterval.TotalSeconds * Math.Pow(2, _consecutiveFailures - 1);
+        return TimeSpan.FromSeconds(Math.Min(delayedSeconds, 300));
     }
 }

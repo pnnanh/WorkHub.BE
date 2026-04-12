@@ -29,6 +29,8 @@ internal sealed class GetMeetingsByIdsQueryHandler
         var dtos = meetings.Select(meeting => new MeetingDetailsDto(
             meeting.Id.Value,
             meeting.OrganizerId,
+            meeting.OrganizationId,
+            meeting.TeamId,
             meeting.Title.Value,
             meeting.Description,
             meeting.StartTime,

@@ -16,6 +16,7 @@ using FileStorage.Application.Queries.ListFiles;
 using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using FileStorage.API.Responses;
 
 namespace FileStorage.API.Controllers;
 
@@ -51,7 +52,7 @@ public sealed class FilesController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(value => Ok(new { fileId = value }));
+        return result.ToActionResult(value => Ok(new FileUploadResponse(value)));
     }
 
     [HttpGet("{id:guid}/download")]

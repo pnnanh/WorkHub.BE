@@ -16,6 +16,7 @@ public sealed class OutboxBackgroundService : BackgroundService
     private readonly ILogger<OutboxBackgroundService> _logger;
     private readonly OutboxOptions _options;
     private DateTime _lastCleanupTime = DateTime.UtcNow;
+    private int _consecutiveFailures;
 
     public OutboxBackgroundService(
         IServiceScopeFactory scopeFactory,
@@ -51,16 +52,17 @@ public sealed class OutboxBackgroundService : BackgroundService
                     await processor.CleanupAsync(stoppingToken);
                     _lastCleanupTime = DateTime.UtcNow;
                 }
+
+                _consecutiveFailures = 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                _consecutiveFailures++;
                 _logger.LogError(ex, "Error in outbox processing cycle");
             }
 
-            // Wait before next processing cycle
-            await Task.Delay(
-                TimeSpan.FromSeconds(_options.ProcessingIntervalSeconds),
-                stoppingToken);
+            var delay = CalculateDelay();
+            await Task.Delay(delay, stoppingToken);
         }
 
         _logger.LogInformation("Outbox Background Service stopped at {Time}", DateTime.UtcNow);
@@ -70,5 +72,16 @@ public sealed class OutboxBackgroundService : BackgroundService
     {
         // Run cleanup once per hour
         return (DateTime.UtcNow - _lastCleanupTime).TotalHours >= 1;
+    }
+
+    private TimeSpan CalculateDelay()
+    {
+        if (_consecutiveFailures <= 0)
+        {
+            return TimeSpan.FromSeconds(_options.ProcessingIntervalSeconds);
+        }
+
+        var delayedSeconds = _options.ProcessingIntervalSeconds * Math.Pow(2, _consecutiveFailures - 1);
+        return TimeSpan.FromSeconds(Math.Min(delayedSeconds, 300));
     }
 }

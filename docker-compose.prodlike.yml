@@ -1,4 +1,22 @@
+# ============================================
+# WorkHub Backend - Production-like Overrides
+# Stacks on top of docker-compose.yml.
+# Adds nginx reverse proxy and injects production env vars.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prodlike.yml \
+#     --env-file .env.production up -d
+# ============================================
+
 services:
+  webapi:
+    env_file:
+      - .env.production
+
+  outbox-worker:
+    env_file:
+      - .env.production
+
   reverse-proxy:
     image: nginx:1.27-alpine
     container_name: workhub-reverse-proxy

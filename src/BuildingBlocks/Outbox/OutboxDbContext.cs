@@ -8,6 +8,7 @@ namespace BuildingBlocks.Outbox;
 public sealed class OutboxDbContext : DbContext
 {
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<OutboxDeadLetter> OutboxDeadLetters => Set<OutboxDeadLetter>();
     public DbSet<ScheduledJob> ScheduledJobs => Set<ScheduledJob>();
 
     public OutboxDbContext(DbContextOptions<OutboxDbContext> options) : base(options)
@@ -18,6 +19,7 @@ public sealed class OutboxDbContext : DbContext
     {
         modelBuilder.HasDefaultSchema("buildingblocks");
         ConfigureOutboxMessage(modelBuilder);
+        ConfigureOutboxDeadLetter(modelBuilder);
         ConfigureScheduledJob(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
@@ -50,6 +52,36 @@ public sealed class OutboxDbContext : DbContext
 
         outboxEntity.HasIndex(x => new { x.ProcessedOnUtc, x.CreatedOnUtc });
         outboxEntity.HasIndex(x => new { x.AggregateId, x.CreatedOnUtc });
+    }
+
+    private static void ConfigureOutboxDeadLetter(ModelBuilder modelBuilder)
+    {
+        var deadLetterEntity = modelBuilder.Entity<OutboxDeadLetter>();
+
+        deadLetterEntity.ToTable("OutboxMessages_DeadLetter", "buildingblocks");
+        deadLetterEntity.HasKey(x => x.Id);
+        deadLetterEntity.Property(x => x.Id).ValueGeneratedOnAdd();
+
+        deadLetterEntity.HasIndex(x => x.OriginalMessageId).IsUnique();
+        deadLetterEntity.Property(x => x.OriginalMessageId).IsRequired();
+
+        deadLetterEntity.Property(x => x.AggregateType).HasMaxLength(300).IsRequired();
+        deadLetterEntity.Property(x => x.AggregateId).IsRequired();
+
+        deadLetterEntity.Property(x => x.EventType).HasMaxLength(500).IsRequired();
+        deadLetterEntity.Property(x => x.EventData).IsRequired();
+
+        deadLetterEntity.Property(x => x.CorrelationId);
+        deadLetterEntity.Property(x => x.CausationId);
+
+        deadLetterEntity.Property(x => x.CreatedOnUtc).IsRequired();
+        deadLetterEntity.Property(x => x.FailedOnUtc).IsRequired();
+
+        deadLetterEntity.Property(x => x.Error).IsRequired();
+        deadLetterEntity.Property(x => x.RetryCount).IsRequired();
+
+        deadLetterEntity.HasIndex(x => x.FailedOnUtc);
+        deadLetterEntity.HasIndex(x => new { x.AggregateId, x.FailedOnUtc });
     }
 
     private static void ConfigureScheduledJob(ModelBuilder modelBuilder)

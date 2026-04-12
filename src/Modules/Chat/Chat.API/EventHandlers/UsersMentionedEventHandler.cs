@@ -1,22 +1,27 @@
-using BuildingBlocks.Domain;
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class UsersMentionedEventHandler : IDomainEventHandler<UsersMentionedDomainEvent>
+internal sealed class UsersMentionedEventHandler : IdempotentDomainEventHandler<UsersMentionedDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 
-    public UsersMentionedEventHandler(IHubContext<ChatHub> hubContext)
+    public UsersMentionedEventHandler(
+        IHubContext<ChatHub> hubContext,
+        IIdempotencyStore idempotency,
+        ILogger<UsersMentionedEventHandler> logger)
+        : base(idempotency, logger)
     {
         _hubContext = hubContext;
     }
 
-    public async Task Handle(UsersMentionedDomainEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(UsersMentionedDomainEvent notification, CancellationToken cancellationToken)
     {
-        // Notify each mentioned user individually
         foreach (var mentionedUserId in notification.MentionedUserIds)
         {
             await _hubContext.Clients.User(mentionedUserId.ToString()).SendAsync(
@@ -30,5 +35,7 @@ internal sealed class UsersMentionedEventHandler : IDomainEventHandler<UsersMent
                 },
                 cancellationToken);
         }
+
+            return $"ChatRoomId: {notification.ChatRoomId}, MessageId: {notification.MessageId}, MentionedUsers: {notification.MentionedUserIds.Count}";
     }
 }

@@ -14,6 +14,7 @@ using Notifications.Application.Queries.GetNotifications;
 using Notifications.Application.Queries.GetUnreadCount;
 using SharedKernel.Domain.Enums;
 using SharedKernel.Interfaces;
+using Notifications.API.Responses;
 
 namespace Notifications.API.Controllers;
 
@@ -130,7 +131,7 @@ public sealed class NotificationsController : ControllerBase
         var command = new ClearOldNotificationsCommand();
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(value => Ok(new { deletedCount = value }));
+        return result.ToActionResult(value => Ok(new NotificationDeleteCountResponse(value)));
     }
 
     [HttpGet("settings")]

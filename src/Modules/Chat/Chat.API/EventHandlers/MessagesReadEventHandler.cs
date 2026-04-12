@@ -1,22 +1,27 @@
-using BuildingBlocks.Domain;
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class MessagesReadEventHandler : IDomainEventHandler<MessagesReadDomainEvent>
+internal sealed class MessagesReadEventHandler : IdempotentDomainEventHandler<MessagesReadDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 
-    public MessagesReadEventHandler(IHubContext<ChatHub> hubContext)
+    public MessagesReadEventHandler(
+        IHubContext<ChatHub> hubContext,
+        IIdempotencyStore idempotency,
+        ILogger<MessagesReadEventHandler> logger)
+        : base(idempotency, logger)
     {
         _hubContext = hubContext;
     }
 
-    public async Task Handle(MessagesReadDomainEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(MessagesReadDomainEvent notification, CancellationToken cancellationToken)
     {
-        // Broadcast to all clients in the room that messages were read
         var roomId = notification.ChatRoomId.ToString();
         var userId = notification.UserId.ToString();
         var lastReadMessageId = notification.LastReadMessageId.ToString();
@@ -31,5 +36,7 @@ internal sealed class MessagesReadEventHandler : IDomainEventHandler<MessagesRea
                 timestamp = DateTime.UtcNow
             },
             cancellationToken);
+
+            return $"ChatRoomId: {notification.ChatRoomId}, UserId: {notification.UserId}, LastReadMessageId: {notification.LastReadMessageId}";
     }
 }

@@ -156,6 +156,40 @@ public sealed class Organization : AggregateRoot<OrganizationId>
         _members.Remove(member);
 
         RaiseDomainEvent(new MemberRemovedDomainEvent(Id.Value, userId));
+        RaiseDomainEvent(new MemberRemovedFromOrganizationIntegrationEvent(Id.Value, userId));
+
+        return Result.Success();
+    }
+
+    public Result RemoveMemberForSystem(Guid userId)
+    {
+        var member = _members.FirstOrDefault(m => m.UserId == userId);
+        if (member is null)
+            return Result.Success();
+
+        if (member.Role == OrganizationMemberRole.Owner && _members.Count(m => m.Role == OrganizationMemberRole.Owner) == 1)
+        {
+            var replacementOwner = _members
+                .Where(m => m.UserId != userId)
+                .OrderBy(m => m.Role == OrganizationMemberRole.Admin ? 0 : 1)
+                .FirstOrDefault();
+
+            if (replacementOwner is null)
+            {
+                Status = OrganizationStatus.Archived;
+                RaiseDomainEvent(new OrganizationArchivedDomainEvent(Id.Value));
+                RaiseDomainEvent(new OrganizationArchivedIntegrationEvent(Id.Value));
+            }
+            else
+            {
+                replacementOwner.UpdateRole(OrganizationMemberRole.Owner);
+            }
+        }
+
+        _members.Remove(member);
+
+        RaiseDomainEvent(new MemberRemovedDomainEvent(Id.Value, userId));
+        RaiseDomainEvent(new MemberRemovedFromOrganizationIntegrationEvent(Id.Value, userId));
 
         return Result.Success();
     }
@@ -206,6 +240,7 @@ public sealed class Organization : AggregateRoot<OrganizationId>
         Status = OrganizationStatus.Archived;
 
         RaiseDomainEvent(new OrganizationArchivedDomainEvent(Id.Value));
+        RaiseDomainEvent(new OrganizationArchivedIntegrationEvent(Id.Value));
 
         return Result.Success();
     }

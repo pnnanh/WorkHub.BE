@@ -5,6 +5,7 @@ using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Authorization;
 using Users.API.Requests;
 using Users.Application.Commands.ActivateUser;
 using Users.Application.Commands.DeactivateUser;
@@ -51,6 +52,7 @@ public class UsersController : ControllerBase
     /// </summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetUserProfile(Guid id, CancellationToken cancellationToken)
     {
@@ -66,6 +68,7 @@ public class UsersController : ControllerBase
     [HttpPut("{id:guid}/profile")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateProfile(
         Guid id,
@@ -84,6 +87,7 @@ public class UsersController : ControllerBase
     /// Deactivate user
     /// </summary>
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Permissions.UserManage)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -104,6 +108,7 @@ public class UsersController : ControllerBase
     /// Activate user (Admin only)
     /// </summary>
     [HttpPut("{id:guid}/activate")]
+    [Authorize(Policy = Permissions.UserManage)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -119,6 +124,7 @@ public class UsersController : ControllerBase
     /// Suspend user (Admin only)
     /// </summary>
     [HttpPut("{id:guid}/suspend")]
+    [Authorize(Policy = Permissions.UserManage)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -81,6 +81,65 @@ namespace BuildingBlocks.Outbox.Migrations
                     b.ToTable("OutboxMessages", "buildingblocks");
                 });
 
+            modelBuilder.Entity("BuildingBlocks.Outbox.OutboxDeadLetter", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AggregateId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AggregateType")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid?>("CausationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CorrelationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedOnUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Error")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EventData")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("FailedOnUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("OriginalMessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OriginalMessageId")
+                        .IsUnique();
+
+                    b.HasIndex("FailedOnUtc");
+
+                    b.HasIndex("AggregateId", "FailedOnUtc");
+
+                    b.ToTable("OutboxMessages_DeadLetter", "buildingblocks");
+                });
+
             modelBuilder.Entity("BuildingBlocks.ScheduledJobs.ScheduledJob", b =>
                 {
                     b.Property<Guid>("Id")

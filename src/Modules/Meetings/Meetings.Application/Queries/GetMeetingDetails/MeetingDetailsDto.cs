@@ -27,6 +27,8 @@ public sealed record ActionItemDto(
 public sealed record MeetingDetailsDto(
     Guid Id,
     Guid OrganizerId,
+    Guid? OrganizationId,
+    Guid? TeamId,
     string Title,
     string? Description,
     DateTime StartTime,

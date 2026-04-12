@@ -1,20 +1,26 @@
-using BuildingBlocks.Domain;
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class MessagePinnedEventHandler : IDomainEventHandler<MessagePinnedDomainEvent>
+internal sealed class MessagePinnedEventHandler : IdempotentDomainEventHandler<MessagePinnedDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 
-    public MessagePinnedEventHandler(IHubContext<ChatHub> hubContext)
+    public MessagePinnedEventHandler(
+        IHubContext<ChatHub> hubContext,
+        IIdempotencyStore idempotency,
+        ILogger<MessagePinnedEventHandler> logger)
+        : base(idempotency, logger)
     {
         _hubContext = hubContext;
     }
 
-    public async Task Handle(MessagePinnedDomainEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(MessagePinnedDomainEvent notification, CancellationToken cancellationToken)
     {
         await _hubContext.Clients.Group(notification.ChatRoomId.ToString()).SendAsync(
             "MessagePinned",
@@ -26,5 +32,7 @@ internal sealed class MessagePinnedEventHandler : IDomainEventHandler<MessagePin
                 pinnedAt = DateTime.UtcNow
             },
             cancellationToken);
+
+            return $"ChatRoomId: {notification.ChatRoomId}, MessageId: {notification.MessageId}";
     }
 }

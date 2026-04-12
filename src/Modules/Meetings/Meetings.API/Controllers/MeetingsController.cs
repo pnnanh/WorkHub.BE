@@ -49,6 +49,8 @@ public sealed class MeetingsController : ControllerBase
             request.Description,
             request.StartTime,
             request.EndTime,
+            request.OrganizationId,
+            request.TeamId,
             request.Location,
             request.MeetingUrl,
             request.AttendeeIds,

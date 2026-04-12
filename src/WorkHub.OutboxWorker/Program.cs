@@ -8,16 +8,12 @@ using Infrastructure.Configuration;
 using Infrastructure.Email;
 using Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Serilog;
 using System.Reflection;
 using WorkHub.OutboxWorker.BackgroundServices;
 using WorkHub.OutboxWorker.Handlers;
 using WorkHub.OutboxWorker.Services;
 
-// Configure Serilog
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
     .WriteTo.Console()
@@ -28,23 +24,32 @@ try
 {
     Log.Information("Starting WorkHub Outbox Worker Service");
 
-    // Eagerly load all assemblies present in the application directory so that
-    // Type.GetType() can resolve domain event types stored in the Outbox by their
-    // full namespace-qualified names (e.g. "Users.Domain.Events.UserRegisteredDomainEvent").
-    // .NET only loads assemblies on first use, so domain assemblies referenced only
-    // transitively may not be in AppDomain when the OutboxProcessor runs.
     foreach (var file in Directory.GetFiles(AppContext.BaseDirectory, "*.dll"))
     {
         try { Assembly.LoadFrom(file); }
-        catch { /* Skip native / already-loaded / incompatible assemblies */ }
+        catch { }
     }
 
-    var builder = Host.CreateApplicationBuilder(args);
+    var builder = WebApplication.CreateBuilder(args);
 
-    // Logging
-    builder.Services.AddSerilog();
+    builder.Host.UseSerilog();
 
-    // DbContext: dedicated OutboxDbContext (module-agnostic)
+    // ── Sentry APM (wired only when DSN is present) ───────────────────────
+    var sentryDsn = builder.Configuration["Sentry:Dsn"] ?? builder.Configuration["Sentry__Dsn"];
+    if (!string.IsNullOrWhiteSpace(sentryDsn))
+    {
+        builder.WebHost.UseSentry(options =>
+        {
+            options.Dsn = sentryDsn;
+            options.Environment = builder.Environment.EnvironmentName;
+            options.Release = typeof(Program).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+            options.TracesSampleRate = builder.Configuration.GetValue<double?>("Sentry:TracesSampleRate") ?? 0.1;
+            options.AttachStacktrace = true;
+            options.SendDefaultPii = false;
+            options.MaxBreadcrumbs = 50;
+        });
+    }
+
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? throw new InvalidOperationException(ErrorCodes.ConfigurationDefaultConnectionMissing);
 
@@ -57,11 +62,8 @@ try
                 errorNumbersToAdd: null));
     });
 
-    // Provide generic DbContext for repository
     builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<OutboxDbContext>());
 
-    // Register handler abstractions from both the worker assembly and the shared Infrastructure
-    // assembly (which contains domain event handlers such as email senders).
     var workerAssemblies = new[]
     {
         Assembly.GetExecutingAssembly(),
@@ -69,32 +71,24 @@ try
     };
 
     builder.Services.RegisterCustomMediatorAbstractionsFromAssemblies(workerAssemblies);
-
-    // ApplicationSettings is required by infrastructure domain event handlers (e.g. email verification handler).
     builder.Services.Configure<ApplicationSettings>(builder.Configuration.GetSection(ApplicationSettings.SectionName));
 
-    // Outbox infrastructure
     builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
     builder.Services.AddScoped<OutboxProcessor>();
     builder.Services.Configure<OutboxOptions>(builder.Configuration.GetSection(OutboxOptions.SectionName));
 
-    // Scheduled Jobs infrastructure (similar pattern to Outbox)
     builder.Services.Configure<ScheduledJobOptions>(builder.Configuration.GetSection(ScheduledJobOptions.SectionName));
     builder.Services.AddScoped<IScheduledJobRepository, ScheduledJobRepository>();
     builder.Services.AddScoped<ScheduledJobProcessor>();
-    
-    // Scheduled Job Handlers
+
     builder.Services.AddScoped<IScheduledJobHandler, TaskReminderHandler>();
     builder.Services.AddScoped<IScheduledJobHandler, MeetingReminderHandler>();
 
-    // Background job services (legacy - can be migrated to scheduled jobs)
     builder.Services.AddScoped<IReminderService, ReminderService>();
     builder.Services.AddScoped<ICleanupService, CleanupService>();
 
-    // Shared caching and email services
     builder.Services.AddWorkerInfrastructureServices(builder.Configuration);
 
-    // RabbitMQ messaging infrastructure and consumers
     var rabbitMqOptions = builder.Configuration.GetSection("RabbitMQ").Get<Infrastructure.Messaging.RabbitMqOptions>();
     if (rabbitMqOptions?.Enabled == true)
     {
@@ -107,14 +101,17 @@ try
         Log.Warning("RabbitMQ is disabled - message consumers will not be started");
     }
 
-    // Hosted services (Background Services)
     builder.Services.AddHostedService<OutboxBackgroundService>();
     builder.Services.AddHostedService<ScheduledJobBackgroundService>();
     builder.Services.AddHostedService<ReminderBackgroundService>();
     builder.Services.AddHostedService<CleanupBackgroundService>();
 
-    var host = builder.Build();
-    await host.RunAsync();
+    builder.Services.AddHealthChecks();
+
+    var app = builder.Build();
+    app.MapHealthChecks("/health");
+
+    await app.RunAsync();
 }
 catch (Exception ex)
 {
@@ -127,4 +124,3 @@ finally
 }
 
 return 0;
-

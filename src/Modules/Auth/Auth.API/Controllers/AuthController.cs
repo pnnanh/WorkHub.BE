@@ -14,6 +14,7 @@ using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Auth.API.Responses;
 
 namespace Auth.API.Controllers;
 
@@ -38,7 +39,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(userId => Ok(new { userId }));
+        return result.ToActionResult(userId => Ok(new AuthUserIdResponse(userId)));
     }
 
     /// <summary>
@@ -66,7 +67,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(Ok(new { message = "Email verified successfully" }));
+        return result.ToActionResult(Ok(new AuthMessageResponse("Email verified successfully")));
     }
 
     /// <summary>
@@ -79,7 +80,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(Ok(new { message = "If the account exists and is pending, verification email has been sent" }));
+        return result.ToActionResult(Ok(new AuthMessageResponse("If the account exists and is pending, verification email has been sent")));
     }
 
     /// <summary>
@@ -124,7 +125,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(Ok(new { message = "Password changed successfully" }));
+        return result.ToActionResult(Ok(new AuthMessageResponse("Password changed successfully")));
     }
 
     /// <summary>
@@ -140,7 +141,7 @@ public class AuthController : ControllerBase
         var accessToken = ExtractBearerToken();
         var result = await _sender.Send(command with { AccessToken = accessToken }, cancellationToken);
 
-        return result.ToActionResult(Ok(new { message = "Logged out successfully" }));
+        return result.ToActionResult(Ok(new AuthMessageResponse("Logged out successfully")));
     }
 
     /// <summary>
@@ -153,7 +154,7 @@ public class AuthController : ControllerBase
         await _sender.Send(command, cancellationToken);
 
         // Always return success for security (don't reveal if email exists)
-        return Ok(new { message = "If the email exists, a password reset link has been sent" });
+        return Ok(new AuthMessageResponse("If the email exists, a password reset link has been sent"));
     }
 
     /// <summary>
@@ -166,7 +167,7 @@ public class AuthController : ControllerBase
     {
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(Ok(new { message = "Password reset successfully" }));
+        return result.ToActionResult(Ok(new AuthMessageResponse("Password reset successfully")));
     }
 
     private string? ExtractBearerToken()

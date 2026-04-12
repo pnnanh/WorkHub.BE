@@ -19,9 +19,13 @@ public sealed class MeetingReadStore : IMeetingReadStore
 
     public async Task<SearchMeetingsResponse> SearchMeetingsAsync(SearchMeetingsQuery query, CancellationToken cancellationToken)
     {
-        // Note: Meeting entity doesn't have OrganizationId or TeamId
-        // Filtering would require joining with other entities or using organizer context
         var dbQuery = _context.Meetings.AsQueryable();
+
+        if (query.OrganizationId != Guid.Empty)
+            dbQuery = dbQuery.Where(m => m.OrganizationId == query.OrganizationId);
+
+        if (query.TeamId.HasValue)
+            dbQuery = dbQuery.Where(m => m.TeamId == query.TeamId.Value);
 
         // Filter by status if provided
         if (query.Status.HasValue)
@@ -48,7 +52,7 @@ public sealed class MeetingReadStore : IMeetingReadStore
                 m.StartTime,
                 m.EndTime,
                 m.Status,
-                query.OrganizationId, // Pass through from query since entity doesn't have it
+                m.OrganizationId ?? Guid.Empty,
                 m.Attendees.Count,
                 m.CreatedAt
             ));
@@ -75,8 +79,8 @@ public sealed class MeetingReadStore : IMeetingReadStore
         var now = DateTime.UtcNow;
         var endDate = now.AddDays(daysAhead);
 
-        // Note: Meeting entity doesn't have OrganizationId
         var query = _context.Meetings
+            .Where(m => m.OrganizationId == organizationId)
             .Where(m => m.StartTime >= now && m.StartTime <= endDate)
             .Where(m => m.Status == MeetingStatusEnum.Scheduled);
 

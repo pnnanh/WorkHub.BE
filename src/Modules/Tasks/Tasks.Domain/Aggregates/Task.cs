@@ -216,6 +216,22 @@ public sealed class Task : AggregateRoot<TaskId>
         return Result.Success();
     }
 
+    public Result CancelForSystem()
+    {
+        if (Status == TaskStatusEnum.Cancelled)
+            return Result.Success();
+
+        if (Status == TaskStatusEnum.Done)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskAlreadyCompleted, "Cannot cancel completed task"));
+
+        Status = TaskStatusEnum.Cancelled;
+
+        RaiseDomainEvent(new TaskCancelledDomainEvent(Id.Value, Guid.Empty));
+
+        return Result.Success();
+    }
+
     public Result UpdateComment(Guid commentId, Guid requestingUserId, string newContent, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(newContent))

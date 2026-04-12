@@ -8,6 +8,7 @@ namespace Auth.Infrastructure.EF;
 
 public class AuthDbContext : DbContext, IAuthUnitOfWork
 {
+    public DbSet<LoginAttempt> LoginAttempts => Set<LoginAttempt>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public AuthDbContext(DbContextOptions<AuthDbContext> options) : base(options)

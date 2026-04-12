@@ -15,6 +15,7 @@ public sealed class ScheduledJobBackgroundService : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ScheduledJobBackgroundService> _logger;
     private readonly ScheduledJobOptions _options;
+    private int _consecutiveFailures;
 
     public ScheduledJobBackgroundService(
         IServiceScopeFactory scopeFactory,
@@ -38,15 +39,16 @@ public sealed class ScheduledJobBackgroundService : BackgroundService
             try
             {
                 await ProcessJobsAsync(stoppingToken);
+                _consecutiveFailures = 0;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                _consecutiveFailures++;
                 _logger.LogError(ex, "Error in scheduled job processing cycle");
             }
 
-            await Task.Delay(
-                TimeSpan.FromSeconds(_options.ProcessingIntervalSeconds),
-                stoppingToken);
+            var delay = CalculateDelay();
+            await Task.Delay(delay, stoppingToken);
         }
 
         _logger.LogInformation("Scheduled job processor stopped");
@@ -63,5 +65,16 @@ public sealed class ScheduledJobBackgroundService : BackgroundService
         {
             _logger.LogDebug("Processed {Count} scheduled jobs in this cycle", processedCount);
         }
+    }
+
+    private TimeSpan CalculateDelay()
+    {
+        if (_consecutiveFailures <= 0)
+        {
+            return TimeSpan.FromSeconds(_options.ProcessingIntervalSeconds);
+        }
+
+        var delayedSeconds = _options.ProcessingIntervalSeconds * Math.Pow(2, _consecutiveFailures - 1);
+        return TimeSpan.FromSeconds(Math.Min(delayedSeconds, 300));
     }
 }

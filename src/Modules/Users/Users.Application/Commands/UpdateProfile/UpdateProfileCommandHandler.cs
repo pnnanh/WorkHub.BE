@@ -1,6 +1,8 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
 using SharedKernel.Application;
+using SharedKernel.Authorization;
+using SharedKernel.Interfaces;
 using SharedKernel.Domain.ValueObjects;
 using Users.Domain.Aggregates;
 using Users.Domain.Repositories;
@@ -12,19 +14,34 @@ internal sealed class UpdateProfileCommandHandler : ICommandHandler<UpdateProfil
     private readonly IUserRepository _userRepository;
     private readonly IUsersUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly ICurrentUserService _currentUserService;
 
     public UpdateProfileCommandHandler(
         IUserRepository userRepository,
         IUsersUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        ICurrentUserService currentUserService)
     {
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _currentUserService = currentUserService;
     }
 
     public async Task<Result> Handle(UpdateProfileCommand request, CancellationToken cancellationToken)
     {
+        if (_currentUserService.UserId is not { } currentUserId)
+        {
+            return Result.Failure(
+                Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+        }
+
+        if (currentUserId != request.UserId && !_currentUserService.IsInRole(Roles.Admin))
+        {
+            return Result.Failure(
+                Error.Forbidden(ErrorCodes.UserNotFound, "User profile not found"));
+        }
+
         var user = await _userRepository.GetByIdAsync(new UserId(request.UserId), cancellationToken);
         if (user is null)
         {

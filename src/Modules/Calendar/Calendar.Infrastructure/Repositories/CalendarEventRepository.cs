@@ -27,13 +27,18 @@ public sealed class CalendarEventRepository : EfRepositoryBase<CalendarEventAggr
         DateTime endDate,
         CancellationToken cancellationToken = default)
     {
-        var attendeeEventIds = _context.EventAttendees
+        var attendeeEventIds = await _context.EventAttendees
+            .AsNoTracking()
             .Where(a => a.UserId == userId)
-            .Select(a => Microsoft.EntityFrameworkCore.EF.Property<Guid>(a, "CalendarEventId_FK"));
+            .Select(a => Microsoft.EntityFrameworkCore.EF.Property<Guid>(a, "CalendarEventId_FK"))
+            .ToListAsync(cancellationToken);
 
         return await _context.CalendarEvents
+            .AsNoTracking()
             .Include("_attendees")
-            .Where(e => e.CreatorId == userId || attendeeEventIds.Contains(Microsoft.EntityFrameworkCore.EF.Property<Guid>(e, "Id_Guid")))
+            .Where(e =>
+                e.CreatorId == userId ||
+                attendeeEventIds.Contains(Microsoft.EntityFrameworkCore.EF.Property<Guid>(e, "Id_Guid")))
             .Where(e => Microsoft.EntityFrameworkCore.EF.Property<DateTime>(e.TimeRange, "StartTime") < endDate &&
                         Microsoft.EntityFrameworkCore.EF.Property<DateTime>(e.TimeRange, "EndTime") > startDate)
             .ToListAsync(cancellationToken);

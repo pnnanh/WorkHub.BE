@@ -20,6 +20,7 @@ public static class AuthModule
         services.AddModuleDbContext<AuthDbContext, IAuthUnitOfWork>(configuration, "auth");
 
         // Repositories
+        services.AddScoped<ILoginAttemptRepository, LoginAttemptRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
         // Services

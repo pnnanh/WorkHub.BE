@@ -1,22 +1,27 @@
-using BuildingBlocks.Domain;
+using BuildingBlocks.Idempotency;
+using BuildingBlocks.IntegrationEvents;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Chat.API.Hubs;
 using Chat.Domain.Events;
 
 namespace Chat.API.EventHandlers;
 
-internal sealed class RoomMemberAddedEventHandler : IDomainEventHandler<RoomMemberAddedDomainEvent>
+internal sealed class RoomMemberAddedEventHandler : IdempotentDomainEventHandler<RoomMemberAddedDomainEvent>
 {
     private readonly IHubContext<ChatHub> _hubContext;
 
-    public RoomMemberAddedEventHandler(IHubContext<ChatHub> hubContext)
+    public RoomMemberAddedEventHandler(
+        IHubContext<ChatHub> hubContext,
+        IIdempotencyStore idempotency,
+        ILogger<RoomMemberAddedEventHandler> logger)
+        : base(idempotency, logger)
     {
         _hubContext = hubContext;
     }
 
-    public async Task Handle(RoomMemberAddedDomainEvent notification, CancellationToken cancellationToken)
+    protected override async Task<string> HandleCoreAsync(RoomMemberAddedDomainEvent notification, CancellationToken cancellationToken)
     {
-        // Broadcast to all clients in the room that a member was added
         var roomId = notification.ChatRoomId.ToString();
         var userId = notification.UserId.ToString();
 
@@ -29,5 +34,7 @@ internal sealed class RoomMemberAddedEventHandler : IDomainEventHandler<RoomMemb
                 timestamp = DateTime.UtcNow
             },
             cancellationToken);
+
+            return $"ChatRoomId: {notification.ChatRoomId}, UserId: {notification.UserId}";
     }
 }

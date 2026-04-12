@@ -10,6 +10,7 @@ using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Domain.Enums;
+using AuditLog.API.Responses;
 
 namespace AuditLog.API.Controllers;
 
@@ -44,7 +45,7 @@ public sealed class AuditLogController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(value => Ok(new { auditLogId = value }));
+        return result.ToActionResult(value => Ok(new AuditLogCreatedResponse(value)));
     }
 
     [HttpGet("entities/{type}/{id:guid}")]
