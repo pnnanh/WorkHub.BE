@@ -401,7 +401,7 @@ Total endpoints: 20.
 - At least 1 attendee required.
 - Can start Â± 5 minutes from scheduled time.
 - Only organizer can start/end meeting.
-- Auto-creates Calendar event on creation.
+- Cross-module conflict checks run against Calendar and Meetings schedules.
 - Attendees can only be modified before meeting starts.
 
 ### Domain Events (Meetings)

@@ -205,7 +205,9 @@ public static class ErrorCodes
     public const string CqrsHandlerInvalidReturnType = "Cqrs.HandlerInvalidReturnType";
     public const string CqrsValidationFailureFactoryMissing = "Cqrs.ValidationFailureFactoryMissing";
     public const string TaskAlreadyCompleted = "Task.AlreadyCompleted";
+    public const string TaskAssigneeNotInOrganization = "Task.AssigneeNotInOrganization";
     public const string TaskAssigneeNotInTeam = "Task.AssigneeNotInTeam";
+    public const string TaskAssigneeInactive = "Task.AssigneeInactive";
     public const string TaskCancelled = "Task.Cancelled";
     public const string TaskCannotUnassign = "Task.CannotUnassign";
     public const string TaskChecklistEmpty = "Task.Checklist.Empty";

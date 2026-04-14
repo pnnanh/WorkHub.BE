@@ -142,7 +142,8 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://+:8080
-      - DOTNET_GCHeapHardLimit=201326592
+      - DOTNET_GCHeapHardLimit=536870912
+      - DOTNET_GCHeapHardLimitPercent=90
       - Email__Provider=Smtp
       - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=WorkHub;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true
       - Email__SmtpHost=smtp.gmail.com
@@ -165,6 +166,8 @@ services:
     deploy:
       resources:
         limits:
+          memory: 1G
+        reservations:
           memory: 512M
     depends_on:
       sqlserver:

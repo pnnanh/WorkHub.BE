@@ -111,14 +111,33 @@ public static class TaskErrors
                 ["toStatus"] = to
             });
 
+    public static Error AssigneeNotInOrganization(Guid assigneeId, Guid organizationId) =>
+        Error.Conflict(
+            ErrorCodes.TaskAssigneeNotInOrganization,
+            "Assignee is not a member of the task's organization",
+            new Dictionary<string, object>
+            {
+                ["assigneeId"] = assigneeId,
+                ["organizationId"] = organizationId
+            });
+
     public static Error AssigneeNotInTeam(Guid assigneeId, Guid teamId) =>
-        Error.Validation(
+        Error.Conflict(
             ErrorCodes.TaskAssigneeNotInTeam,
-            "Assignee is not a member of the team",
+            "Assignee is not a member of the task's team",
             new Dictionary<string, object>
             {
                 ["assigneeId"] = assigneeId,
                 ["teamId"] = teamId
+            });
+
+    public static Error AssigneeInactive(Guid assigneeId) =>
+        Error.Conflict(
+            ErrorCodes.TaskAssigneeInactive,
+            "Assignee must be an active user",
+            new Dictionary<string, object>
+            {
+                ["assigneeId"] = assigneeId
             });
 }
 

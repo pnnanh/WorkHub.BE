@@ -63,7 +63,7 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         return new AuthPasswordResetRequestResult(result.UserExists, result.TokenGenerated, result.UserId);
     }
 
-    public async Task<Result> ResetPasswordAsync(
+    public async Task<Result<Guid>> ResetPasswordAsync(
         string resetToken,
         string newPassword,
         CancellationToken cancellationToken = default)

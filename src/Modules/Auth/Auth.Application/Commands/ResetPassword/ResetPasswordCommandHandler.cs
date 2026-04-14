@@ -2,6 +2,7 @@ using Auth.Application.Services;
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
 using Microsoft.Extensions.Logging;
+using SharedKernel.Application;
 
 namespace Auth.Application.Commands.ResetPassword;
 
@@ -9,13 +10,16 @@ internal sealed class ResetPasswordCommandHandler : ICommandHandler<ResetPasswor
 {
     private readonly IAuthUserLookupService _authUserLookupService;
     private readonly ILogger<ResetPasswordCommandHandler> _logger;
+    private readonly ITokenRevocationService _tokenRevocationService;
 
     public ResetPasswordCommandHandler(
         IAuthUserLookupService authUserLookupService,
-        ILogger<ResetPasswordCommandHandler> logger)
+        ILogger<ResetPasswordCommandHandler> logger,
+        ITokenRevocationService tokenRevocationService)
     {
         _authUserLookupService = authUserLookupService;
         _logger = logger;
+        _tokenRevocationService = tokenRevocationService;
     }
 
     public async Task<Result> Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
@@ -31,7 +35,9 @@ internal sealed class ResetPasswordCommandHandler : ICommandHandler<ResetPasswor
             return resetResult;
         }
 
-        _logger.LogInformation("Password successfully reset");
+        await _tokenRevocationService.RevokeAllUserSessionsAsync(resetResult.Value, cancellationToken);
+
+        _logger.LogInformation("Password successfully reset for user {UserId}", resetResult.Value);
 
         return Result.Success();
     }

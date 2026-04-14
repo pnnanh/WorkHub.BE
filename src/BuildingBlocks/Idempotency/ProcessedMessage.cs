@@ -6,6 +6,8 @@ namespace BuildingBlocks.Idempotency;
 /// </summary>
 public sealed class ProcessedMessage
 {
+    private const string DefaultHandlerType = "__default__";
+
     /// <summary>
     /// Composite key: MessageId + HandlerType
     /// </summary>
@@ -20,7 +22,7 @@ public sealed class ProcessedMessage
     /// Handler type that processed this message (e.g., "TaskCreatedNotificationHandler")
     /// Allows same message to be processed by different handlers
     /// </summary>
-    public string? HandlerType { get; private set; }
+    public string HandlerType { get; private set; } = null!;
 
     /// <summary>
     /// When the message was processed
@@ -48,7 +50,7 @@ public sealed class ProcessedMessage
         {
             Id = Guid.NewGuid(),
             MessageId = messageId,
-            HandlerType = handlerType,
+            HandlerType = NormalizeHandlerType(handlerType),
             ProcessedAt = DateTime.UtcNow,
             Metadata = metadata,
             Error = null
@@ -64,10 +66,17 @@ public sealed class ProcessedMessage
         {
             Id = Guid.NewGuid(),
             MessageId = messageId,
-            HandlerType = handlerType,
+            HandlerType = NormalizeHandlerType(handlerType),
             ProcessedAt = DateTime.UtcNow,
             Metadata = null,
             Error = error
         };
+    }
+
+    private static string NormalizeHandlerType(string? handlerType)
+    {
+        return string.IsNullOrWhiteSpace(handlerType)
+            ? DefaultHandlerType
+            : handlerType.Trim();
     }
 }

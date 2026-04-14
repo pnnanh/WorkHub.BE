@@ -14,17 +14,23 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
     private readonly ICurrentUserService _currentUserService;
     private readonly ICalendarUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IMeetingScheduleIntegrationService _meetingScheduleIntegrationService;
+    private readonly IUserScheduleLockService _userScheduleLockService;
 
     public CreateEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
         ICurrentUserService currentUserService,
         ICalendarUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        IMeetingScheduleIntegrationService meetingScheduleIntegrationService,
+        IUserScheduleLockService userScheduleLockService)
     {
         _calendarEventRepository = calendarEventRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _meetingScheduleIntegrationService = meetingScheduleIntegrationService;
+        _userScheduleLockService = userScheduleLockService;
     }
 
     public async Task<Result<Guid>> Handle(CreateEventCommand request, CancellationToken cancellationToken)
@@ -37,6 +43,17 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
         if (timeRange.IsFailure)
             return Result<Guid>.Failure(timeRange.Error);
 
+        await using var scheduleLock = await _userScheduleLockService.TryAcquireAsync(
+            currentUserId,
+            TimeSpan.FromSeconds(10),
+            cancellationToken);
+
+        if (scheduleLock is null)
+        {
+            return Result<Guid>.Failure(
+                Error.Conflict(ErrorCodes.GeneralConflict, "A scheduling operation is already in progress for this user"));
+        }
+
         var hasOverlap = await _calendarEventRepository.HasOverlapAsync(
             currentUserId,
             timeRange.Value,
@@ -47,6 +64,57 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
         {
             return Result<Guid>.Failure(
                 Error.Validation(ErrorCodes.CalendarEventOverlap, "Event overlaps with an existing event"));
+        }
+
+        var hasMeetingOverlap = await _meetingScheduleIntegrationService.HasOverlapAsync(
+            currentUserId,
+            request.StartTime,
+            request.EndTime,
+            null,
+            cancellationToken);
+
+        if (hasMeetingOverlap)
+        {
+            return Result<Guid>.Failure(
+                Error.Validation(ErrorCodes.CalendarEventOverlap, "Event overlaps with an existing meeting"));
+        }
+
+        if (request.AttendeeIds is { Count: > 0 })
+        {
+            foreach (var attendeeId in request.AttendeeIds.Distinct())
+            {
+                if (attendeeId == currentUserId)
+                    continue;
+
+                var attendeeCalendarOverlap = await _calendarEventRepository.HasOverlapAsync(
+                    attendeeId,
+                    timeRange.Value,
+                    null,
+                    cancellationToken);
+
+                if (attendeeCalendarOverlap)
+                {
+                    return Result<Guid>.Failure(
+                        Error.Validation(
+                            ErrorCodes.CalendarEventOverlap,
+                            $"Event overlaps with an existing calendar event for attendee {attendeeId}"));
+                }
+
+                var attendeeMeetingOverlap = await _meetingScheduleIntegrationService.HasOverlapAsync(
+                    attendeeId,
+                    request.StartTime,
+                    request.EndTime,
+                    null,
+                    cancellationToken);
+
+                if (attendeeMeetingOverlap)
+                {
+                    return Result<Guid>.Failure(
+                        Error.Validation(
+                            ErrorCodes.CalendarEventOverlap,
+                            $"Event overlaps with an existing meeting for attendee {attendeeId}"));
+                }
+            }
         }
 
         var parameters = new CreateCalendarEventParams(

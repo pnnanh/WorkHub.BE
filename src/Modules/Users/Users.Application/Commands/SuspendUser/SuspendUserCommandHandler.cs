@@ -14,17 +14,20 @@ internal sealed class SuspendUserCommandHandler : ICommandHandler<SuspendUserCom
     private readonly ICurrentUserService _currentUserService;
     private readonly IUsersUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly ITokenRevocationService _tokenRevocationService;
 
     public SuspendUserCommandHandler(
         IUserRepository userRepository,
         ICurrentUserService currentUserService,
         IUsersUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        ITokenRevocationService tokenRevocationService)
     {
         _userRepository = userRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _tokenRevocationService = tokenRevocationService;
     }
 
     public async Task<Result> Handle(SuspendUserCommand request, CancellationToken cancellationToken)
@@ -48,6 +51,7 @@ internal sealed class SuspendUserCommandHandler : ICommandHandler<SuspendUserCom
 
         await _userRepository.UpdateAsync(user, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _tokenRevocationService.RevokeAllUserSessionsAsync(request.UserId, cancellationToken);
 
         return Result.Success();
     }

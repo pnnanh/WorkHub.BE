@@ -83,6 +83,7 @@ try
 
     builder.Services.AddScoped<IScheduledJobHandler, TaskReminderHandler>();
     builder.Services.AddScoped<IScheduledJobHandler, MeetingReminderHandler>();
+    builder.Services.AddScoped<IScheduledJobHandler, TaskReminderPushNotificationHandler>();
 
     builder.Services.AddScoped<IReminderService, ReminderService>();
     builder.Services.AddScoped<ICleanupService, CleanupService>();

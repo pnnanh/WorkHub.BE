@@ -6,4 +6,6 @@ namespace SharedKernel.Application;
 public interface ITokenRevocationService
 {
     Task RevokeAsync(string token, CancellationToken cancellationToken = default);
+
+    Task RevokeAllUserSessionsAsync(Guid userId, CancellationToken cancellationToken = default);
 }

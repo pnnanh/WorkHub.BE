@@ -14,17 +14,20 @@ internal sealed class DeactivateUserCommandHandler : ICommandHandler<DeactivateU
     private readonly ICurrentUserService _currentUserService;
     private readonly IUsersUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly ITokenRevocationService _tokenRevocationService;
 
     public DeactivateUserCommandHandler(
         IUserRepository userRepository,
         ICurrentUserService currentUserService,
         IUsersUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        ITokenRevocationService tokenRevocationService)
     {
         _userRepository = userRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _tokenRevocationService = tokenRevocationService;
     }
 
     public async Task<Result> Handle(DeactivateUserCommand request, CancellationToken cancellationToken)
@@ -54,6 +57,7 @@ internal sealed class DeactivateUserCommandHandler : ICommandHandler<DeactivateU
 
         await _userRepository.UpdateAsync(user, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _tokenRevocationService.RevokeAllUserSessionsAsync(request.UserId, cancellationToken);
 
         return Result.Success();
     }

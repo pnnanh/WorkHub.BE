@@ -137,7 +137,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) + [Conventional C
 - Meetings module (20 endpoints)
   - Full meeting lifecycle: Scheduled → InProgress → Completed/Cancelled
   - Agenda items, minutes, action items
-  - Auto-creates Calendar event on meeting creation
+  - Cross-module schedule conflict checks with Calendar
 - Meeting reminders via `ScheduledJobBackgroundService`
 
 ---

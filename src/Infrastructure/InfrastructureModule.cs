@@ -37,6 +37,9 @@ public static class InfrastructureModule
         // Add CurrentUserService
         services.AddScoped<ICurrentUserService, CurrentUserService>();
 
+        // Prevent concurrent schedule mutations (calendar/meeting) per user
+        services.AddSingleton<IUserScheduleLockService, UserScheduleLockService>();
+
         // Provide a single source of current UTC time across modules.
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 

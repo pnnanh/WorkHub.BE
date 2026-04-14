@@ -28,10 +28,10 @@ public class OutboxInterceptorTests
         await using var moduleContext = new TestModuleDbContext(moduleOptions);
         moduleContext.Aggregates.Add(TestAggregate.CreateWithEvent());
 
-        await moduleContext.SaveChangesAsync();
+        await moduleContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await using var verifyOutboxContext = new OutboxDbContext(outboxOptions);
-        var outboxMessages = await verifyOutboxContext.OutboxMessages.ToListAsync();
+        var outboxMessages = await verifyOutboxContext.OutboxMessages.ToListAsync(TestContext.Current.CancellationToken);
 
         outboxMessages.Should().HaveCount(1);
         outboxMessages[0].EventType.Should().Contain(nameof(TestDomainEvent));

@@ -52,7 +52,7 @@ public interface IUserIdentityIntegrationService
         string email,
         CancellationToken cancellationToken = default);
 
-    Task<Result> ResetPasswordAsync(
+    Task<Result<Guid>> ResetPasswordAsync(
         string resetToken,
         string newPassword,
         CancellationToken cancellationToken = default);

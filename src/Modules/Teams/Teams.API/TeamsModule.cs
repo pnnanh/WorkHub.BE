@@ -31,6 +31,7 @@ public static class TeamsModule
         // Services
         services.AddScoped<ITeamMembershipLookupService, TeamMembershipLookupService>();
         services.AddScoped<ITeamStatisticsIntegrationService, TeamStatisticsIntegrationService>();
+        services.AddScoped<ITeamMembershipIntegrationService, TeamMembershipIntegrationService>();
 
         // CQRS handlers + FluentValidation
         services.AddModuleCqrs<TeamsApplicationMarker>();
