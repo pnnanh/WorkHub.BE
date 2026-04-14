@@ -15,25 +15,47 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
     private readonly IUserIdentityIntegrationService _userIdentityIntegrationService;
     private readonly IMeetingsUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly ICalendarScheduleIntegrationService _calendarScheduleIntegrationService;
+    private readonly IMeetingScheduleIntegrationService _meetingScheduleIntegrationService;
+    private readonly IUserScheduleLockService _userScheduleLockService;
 
     public CreateMeetingCommandHandler(
         IMeetingRepository meetingRepository,
         ICurrentUserService currentUserService,
         IUserIdentityIntegrationService userIdentityIntegrationService,
         IMeetingsUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        ICalendarScheduleIntegrationService calendarScheduleIntegrationService,
+        IMeetingScheduleIntegrationService meetingScheduleIntegrationService,
+        IUserScheduleLockService userScheduleLockService)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;
         _userIdentityIntegrationService = userIdentityIntegrationService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _calendarScheduleIntegrationService = calendarScheduleIntegrationService;
+        _meetingScheduleIntegrationService = meetingScheduleIntegrationService;
+        _userScheduleLockService = userScheduleLockService;
     }
 
     public async Task<Result<Guid>> Handle(CreateMeetingCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
             return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+
+        await using var scheduleLock = await _userScheduleLockService.TryAcquireAsync(
+            currentUserId,
+            TimeSpan.FromSeconds(10),
+            cancellationToken);
+
+        if (scheduleLock is null)
+        {
+            return Result<Guid>.Failure(
+                Error.Conflict(ErrorCodes.GeneralConflict, "A scheduling operation is already in progress for this user"));
+        }
+
+        var participantIds = new HashSet<Guid> { currentUserId };
 
         if (request.AttendeeIds is { Count: > 0 })
         {
@@ -45,6 +67,49 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
                 var exists = await _userIdentityIntegrationService.ExistsAsync(attendeeId, cancellationToken);
                 if (!exists)
                     return Result<Guid>.Failure(Error.NotFound(ErrorCodes.UserNotFound, $"Attendee {attendeeId} not found"));
+
+                participantIds.Add(attendeeId);
+            }
+        }
+
+        foreach (var participantId in participantIds)
+        {
+            var hasMeetingOverlap = await _meetingScheduleIntegrationService.HasOverlapAsync(
+                participantId,
+                request.StartTime,
+                request.EndTime,
+                null,
+                cancellationToken);
+
+            if (hasMeetingOverlap)
+            {
+                var participantLabel = participantId == currentUserId
+                    ? "organizer"
+                    : $"attendee {participantId}";
+
+                return Result<Guid>.Failure(
+                    Error.Validation(
+                        ErrorCodes.CalendarEventOverlap,
+                        $"Meeting overlaps with an existing meeting for {participantLabel}"));
+            }
+
+            var hasCalendarOverlap = await _calendarScheduleIntegrationService.HasOverlapAsync(
+                participantId,
+                request.StartTime,
+                request.EndTime,
+                null,
+                cancellationToken);
+
+            if (hasCalendarOverlap)
+            {
+                var participantLabel = participantId == currentUserId
+                    ? "organizer"
+                    : $"attendee {participantId}";
+
+                return Result<Guid>.Failure(
+                    Error.Validation(
+                        ErrorCodes.CalendarEventOverlap,
+                        $"Meeting overlaps with an existing calendar event for {participantLabel}"));
             }
         }
 

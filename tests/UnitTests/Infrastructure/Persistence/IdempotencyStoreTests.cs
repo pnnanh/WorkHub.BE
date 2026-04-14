@@ -14,9 +14,9 @@ public class IdempotencyStoreTests
         var store = new IdempotencyStore(dbContext);
         var messageId = Guid.NewGuid();
 
-        await store.MarkAsProcessedAsync(messageId, "TestHandler", "meta");
+        await store.MarkAsProcessedAsync(messageId, "TestHandler", "meta", TestContext.Current.CancellationToken);
 
-        var exists = await store.HasProcessedAsync(messageId, "TestHandler");
+        var exists = await store.HasProcessedAsync(messageId, "TestHandler", TestContext.Current.CancellationToken);
         exists.Should().BeTrue();
     }
 
@@ -27,13 +27,13 @@ public class IdempotencyStoreTests
         var store = new IdempotencyStore(dbContext);
         var messageId = Guid.NewGuid();
 
-        await store.MarkAsFailedAsync(messageId, "FailedHandler", "boom");
+        await store.MarkAsFailedAsync(messageId, "FailedHandler", "boom", TestContext.Current.CancellationToken);
 
-        var exists = await store.HasProcessedAsync(messageId, "FailedHandler");
+        var exists = await store.HasProcessedAsync(messageId, "FailedHandler", TestContext.Current.CancellationToken);
         exists.Should().BeTrue();
 
         var saved = await dbContext.Set<ProcessedMessage>()
-            .SingleAsync(x => x.MessageId == messageId);
+            .SingleAsync(x => x.MessageId == messageId, TestContext.Current.CancellationToken);
 
         saved.Error.Should().Be("boom");
     }
@@ -45,10 +45,10 @@ public class IdempotencyStoreTests
         var store = new IdempotencyStore(dbContext);
         var messageId = Guid.NewGuid();
 
-        await store.MarkAsProcessedAsync(messageId, "HandlerA", null);
+        await store.MarkAsProcessedAsync(messageId, "HandlerA", null, TestContext.Current.CancellationToken);
 
-        var forHandlerA = await store.HasProcessedAsync(messageId, "HandlerA");
-        var forHandlerB = await store.HasProcessedAsync(messageId, "HandlerB");
+        var forHandlerA = await store.HasProcessedAsync(messageId, "HandlerA", TestContext.Current.CancellationToken);
+        var forHandlerB = await store.HasProcessedAsync(messageId, "HandlerB", TestContext.Current.CancellationToken);
 
         forHandlerA.Should().BeTrue();
         forHandlerB.Should().BeFalse();

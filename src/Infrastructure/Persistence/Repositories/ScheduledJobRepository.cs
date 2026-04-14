@@ -46,7 +46,19 @@ public sealed class ScheduledJobRepository : IScheduledJobRepository
 
     public async Task UpdateAsync(ScheduledJob job, CancellationToken cancellationToken = default)
     {
-        _dbContext.ScheduledJobs.Update(job);
+        var trackedEntry = _dbContext.ChangeTracker
+            .Entries<ScheduledJob>()
+            .FirstOrDefault(entry => entry.Entity.Id == job.Id);
+
+        if (trackedEntry is not null)
+        {
+            trackedEntry.CurrentValues.SetValues(job);
+        }
+        else
+        {
+            _dbContext.ScheduledJobs.Update(job);
+        }
+
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 

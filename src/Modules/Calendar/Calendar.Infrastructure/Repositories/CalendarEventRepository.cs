@@ -73,8 +73,15 @@ public sealed class CalendarEventRepository : EfRepositoryBase<CalendarEventAggr
         Guid? excludeEventId = null,
         CancellationToken cancellationToken = default)
     {
+        var attendeeEventIds = _context.EventAttendees
+            .AsNoTracking()
+            .Where(a => a.UserId == userId)
+            .Select(a => Microsoft.EntityFrameworkCore.EF.Property<Guid>(a, "CalendarEventId_FK"));
+
         var query = _context.CalendarEvents
-            .Where(e => e.CreatorId == userId)
+            .Where(e =>
+                e.CreatorId == userId ||
+                attendeeEventIds.Contains(Microsoft.EntityFrameworkCore.EF.Property<Guid>(e, "Id_Guid")))
             .Where(e => Microsoft.EntityFrameworkCore.EF.Property<DateTime>(e.TimeRange, "StartTime") < timeRange.EndTime &&
                         Microsoft.EntityFrameworkCore.EF.Property<DateTime>(e.TimeRange, "EndTime") > timeRange.StartTime);
 

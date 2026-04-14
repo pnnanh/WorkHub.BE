@@ -130,7 +130,7 @@ public sealed class UserIdentityIntegrationService : IUserIdentityIntegrationSer
         return new PasswordResetRequestResult(true, true, user.Id.Value);
     }
 
-    public async Task<Result> ResetPasswordAsync(
+    public async Task<Result<Guid>> ResetPasswordAsync(
         string resetToken,
         string newPassword,
         CancellationToken cancellationToken = default)
@@ -138,18 +138,18 @@ public sealed class UserIdentityIntegrationService : IUserIdentityIntegrationSer
         var user = await _userRepository.GetByResetTokenAsync(resetToken, cancellationToken);
         if (user is null)
         {
-            return Result.Failure(
+            return Result<Guid>.Failure(
                 Error.NotFound(ErrorCodes.AuthInvalidToken, "Invalid or expired reset token"));
         }
 
         var resetResult = user.ResetPassword(resetToken, newPassword, _dateTimeProvider.UtcNow);
         if (resetResult.IsFailure)
-            return resetResult;
+            return Result<Guid>.Failure(resetResult.Error);
 
         await _userRepository.UpdateAsync(user, cancellationToken);
         await _usersUnitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success();
+        return Result<Guid>.Success(user.Id.Value);
     }
 
     public async Task<Result> VerifyEmailAsync(

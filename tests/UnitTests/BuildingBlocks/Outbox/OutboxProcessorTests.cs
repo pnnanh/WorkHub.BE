@@ -32,7 +32,7 @@ public class OutboxProcessorTests
 
         var sut = new OutboxProcessor(repository, publisher, options, logger);
 
-        await sut.ProcessAsync();
+        await sut.ProcessAsync(TestContext.Current.CancellationToken);
 
         await publisher.Received(1).Publish(Arg.Any<IDomainEvent>(), Arg.Any<CancellationToken>());
         await repository.Received(1).UpdateAsync(
@@ -65,7 +65,7 @@ public class OutboxProcessorTests
 
         var sut = new OutboxProcessor(repository, publisher, options, logger);
 
-        await sut.ProcessAsync();
+        await sut.ProcessAsync(TestContext.Current.CancellationToken);
 
         await repository.Received(1).MoveToDeadLetterAsync(
             message,
@@ -87,7 +87,7 @@ public class OutboxProcessorTests
 
         var sut = new OutboxProcessor(repository, publisher, options, logger);
 
-        await sut.CleanupAsync();
+        await sut.CleanupAsync(TestContext.Current.CancellationToken);
 
         await repository.Received(1).DeleteProcessedOlderThanAsync(30, Arg.Any<CancellationToken>());
     }

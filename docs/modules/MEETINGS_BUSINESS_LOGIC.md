@@ -30,7 +30,7 @@
 2. Can start plus/minus 5 minutes from scheduled time
 3. Only organizer can start/end meeting
 4. Minutes can be added during or after meeting
-5. Syncs with Calendar module
+5. Validates conflicts against Calendar and Meetings schedules before create/reschedule/add-attendee
 
 ---
 
@@ -41,7 +41,7 @@
 **Endpoint:** `POST /api/v1/meetings`
 
 - Title, Description?, StartTime, EndTime, Location?, MeetingUrl?, AttendeeIds[], RequiredAttendees
-- Auto-creates Calendar event
+- Validates organizer/attendee conflicts against Calendar and Meetings schedules
 - Event: `MeetingCreatedDomainEvent`
 
 ### 2. Add Attendee

@@ -1,4 +1,5 @@
 using BuildingBlocks.Outbox;
+using BuildingBlocks.Idempotency;
 using BuildingBlocks.ScheduledJobs;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +10,7 @@ public sealed class OutboxDbContext : DbContext
 {
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<OutboxDeadLetter> OutboxDeadLetters => Set<OutboxDeadLetter>();
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
     public DbSet<ScheduledJob> ScheduledJobs => Set<ScheduledJob>();
 
     public OutboxDbContext(DbContextOptions<OutboxDbContext> options) : base(options)
@@ -20,6 +22,7 @@ public sealed class OutboxDbContext : DbContext
         modelBuilder.HasDefaultSchema("buildingblocks");
         ConfigureOutboxMessage(modelBuilder);
         ConfigureOutboxDeadLetter(modelBuilder);
+        ConfigureProcessedMessage(modelBuilder);
         ConfigureScheduledJob(modelBuilder);
         base.OnModelCreating(modelBuilder);
     }
@@ -108,5 +111,23 @@ public sealed class OutboxDbContext : DbContext
 
         jobEntity.HasIndex(x => new { x.Status, x.ScheduledAt, x.Priority });
         jobEntity.HasIndex(x => new { x.EntityType, x.EntityId });
+    }
+
+    private static void ConfigureProcessedMessage(ModelBuilder modelBuilder)
+    {
+        var processedMessageEntity = modelBuilder.Entity<ProcessedMessage>();
+
+        processedMessageEntity.ToTable("ProcessedMessages", "buildingblocks");
+        processedMessageEntity.HasKey(x => x.Id);
+        processedMessageEntity.Property(x => x.Id).ValueGeneratedNever();
+
+        processedMessageEntity.Property(x => x.MessageId).IsRequired();
+        processedMessageEntity.Property(x => x.HandlerType).HasMaxLength(500).IsRequired();
+        processedMessageEntity.Property(x => x.ProcessedAt).IsRequired();
+        processedMessageEntity.Property(x => x.Metadata).HasMaxLength(2000);
+        processedMessageEntity.Property(x => x.Error);
+
+        processedMessageEntity.HasIndex(x => new { x.MessageId, x.HandlerType }).IsUnique();
+        processedMessageEntity.HasIndex(x => x.ProcessedAt);
     }
 }

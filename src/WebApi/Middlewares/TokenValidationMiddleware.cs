@@ -3,6 +3,8 @@ using BuildingBlocks.Results;
 using Infrastructure.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Domain.Enums;
+using SharedKernel.Interfaces;
 using DomainError = BuildingBlocks.Results.Error;
 using DomainErrorCodes = BuildingBlocks.Results.ErrorCodes;
 
@@ -21,7 +23,10 @@ public sealed class TokenValidationMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, ITokenBlacklistService tokenBlacklist)
+    public async Task InvokeAsync(
+        HttpContext context,
+        ITokenBlacklistService tokenBlacklist,
+        IUserIdentityIntegrationService userIdentityIntegrationService)
     {
         // Skip if not authenticated
         if (!context.User.Identity?.IsAuthenticated ?? true)
@@ -64,6 +69,17 @@ public sealed class TokenValidationMiddleware
                 var error = DomainError.Unauthorized(
                     DomainErrorCodes.AuthSessionInvalidated,
                     "Your session has been invalidated. Please login again.");
+
+                await WriteProblemAsync(context, error);
+                return;
+            }
+
+            var user = await userIdentityIntegrationService.GetByIdAsync(userId, context.RequestAborted);
+            if (user is null || user.Status != UserStatus.Active)
+            {
+                var error = DomainError.Unauthorized(
+                    DomainErrorCodes.AuthSessionInvalidated,
+                    "Your account session is no longer valid. Please login again.");
 
                 await WriteProblemAsync(context, error);
                 return;

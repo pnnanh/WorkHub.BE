@@ -105,6 +105,11 @@ public sealed class TokenBlacklistService : ITokenBlacklistService, ITokenRevoca
         return BlacklistTokenAsync(token, DateTime.UtcNow.AddHours(24), cancellationToken);
     }
 
+    public Task RevokeAllUserSessionsAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return BlacklistUserTokensAsync(userId, cancellationToken);
+    }
+
     private static string HashToken(string token)
     {
         using var sha256 = System.Security.Cryptography.SHA256.Create();

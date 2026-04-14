@@ -5,8 +5,10 @@ using Calendar.Domain.Repositories;
 using Calendar.Infrastructure.EF;
 using Calendar.Infrastructure.ReadStores;
 using Calendar.Infrastructure.Repositories;
+using Calendar.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SharedKernel.Interfaces;
 
 namespace Calendar.API;
 
@@ -24,6 +26,9 @@ public static class CalendarModule
 
         // Read Stores
         services.AddScoped<ICalendarUserReadStore, CalendarUserReadStore>();
+
+        // Cross-module integration services
+        services.AddScoped<ICalendarScheduleIntegrationService, CalendarScheduleIntegrationService>();
 
         // CQRS handlers + FluentValidation
         services.AddModuleCqrs<CalendarApplicationMarker>();

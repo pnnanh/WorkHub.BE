@@ -12,15 +12,21 @@ internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCom
     private readonly ICalendarEventRepository _calendarEventRepository;
     private readonly ICalendarUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IMeetingScheduleIntegrationService _meetingScheduleIntegrationService;
+    private readonly IUserScheduleLockService _userScheduleLockService;
 
     public UpdateEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
         ICalendarUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        IMeetingScheduleIntegrationService meetingScheduleIntegrationService,
+        IUserScheduleLockService userScheduleLockService)
     {
         _calendarEventRepository = calendarEventRepository;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _meetingScheduleIntegrationService = meetingScheduleIntegrationService;
+        _userScheduleLockService = userScheduleLockService;
     }
 
     public async Task<Result> Handle(UpdateEventCommand request, CancellationToken cancellationToken)
@@ -31,6 +37,17 @@ internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCom
 
         if (calendarEvent is null)
             return Result.Failure(Error.NotFound(ErrorCodes.CalendarEventNotFound, "Calendar event not found"));
+
+        await using var scheduleLock = await _userScheduleLockService.TryAcquireAsync(
+            calendarEvent.CreatorId,
+            TimeSpan.FromSeconds(10),
+            cancellationToken);
+
+        if (scheduleLock is null)
+        {
+            return Result.Failure(
+                Error.Conflict(ErrorCodes.GeneralConflict, "A scheduling operation is already in progress for this user"));
+        }
 
         // Check for overlaps with updated time
         var timeRange = Calendar.Domain.ValueObjects.DateTimeRange.Create(request.StartTime, request.EndTime, _dateTimeProvider.UtcNow);
@@ -47,6 +64,55 @@ internal sealed class UpdateEventCommandHandler : ICommandHandler<UpdateEventCom
         {
             return Result.Failure(
                 Error.Validation(ErrorCodes.CalendarEventOverlap, "Updated event overlaps with an existing event"));
+        }
+
+        var hasMeetingOverlap = await _meetingScheduleIntegrationService.HasOverlapAsync(
+            calendarEvent.CreatorId,
+            request.StartTime,
+            request.EndTime,
+            null,
+            cancellationToken);
+
+        if (hasMeetingOverlap)
+        {
+            return Result.Failure(
+                Error.Validation(ErrorCodes.CalendarEventOverlap, "Updated event overlaps with an existing meeting"));
+        }
+
+        var attendeeIds = calendarEvent.Attendees
+            .Select(attendee => attendee.UserId)
+            .Distinct();
+
+        foreach (var attendeeId in attendeeIds)
+        {
+            var attendeeCalendarOverlap = await _calendarEventRepository.HasOverlapAsync(
+                attendeeId,
+                timeRange.Value,
+                request.EventId,
+                cancellationToken);
+
+            if (attendeeCalendarOverlap)
+            {
+                return Result.Failure(
+                    Error.Validation(
+                        ErrorCodes.CalendarEventOverlap,
+                        $"Updated event overlaps with an existing calendar event for attendee {attendeeId}"));
+            }
+
+            var attendeeMeetingOverlap = await _meetingScheduleIntegrationService.HasOverlapAsync(
+                attendeeId,
+                request.StartTime,
+                request.EndTime,
+                null,
+                cancellationToken);
+
+            if (attendeeMeetingOverlap)
+            {
+                return Result.Failure(
+                    Error.Validation(
+                        ErrorCodes.CalendarEventOverlap,
+                        $"Updated event overlaps with an existing meeting for attendee {attendeeId}"));
+            }
         }
 
         var updateResult = calendarEvent.Update(
