@@ -157,6 +157,7 @@ app.UseMiddleware<MetricsMiddleware>();
 app.UseMiddleware<RateLimitingMiddleware>();
 app.UseAuthentication();
 app.UseMiddleware<TokenValidationMiddleware>();
+app.UseMiddleware<OrganizationContextMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
@@ -172,5 +173,7 @@ app.MapWorkHubHealthChecks();
 
 app.MapChatHub();
 app.MapNotificationHub();
+
+app.ValidateStartupConfiguration();
 
 await app.RunAsync();

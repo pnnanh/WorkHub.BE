@@ -3,8 +3,10 @@ using Calendar.Application.Queries.GetAvailability;
 using Calendar.Domain.Aggregates;
 using Calendar.Domain.Repositories;
 using Calendar.Domain.ValueObjects;
+using NSubstitute;
 using SharedKernel.Application;
 using SharedKernel.Domain.Enums;
+using SharedKernel.Interfaces;
 
 namespace UnitTests.Calendar;
 
@@ -66,7 +68,7 @@ public class CalendarQueryHandlersTests
             }
         };
 
-        var handler = new GetAvailabilityQueryHandler(repository);
+        var handler = new GetAvailabilityQueryHandler(repository, MockCurrentUser(userId));
 
         var result = await handler.Handle(new GetAvailabilityQuery(userId, day, day.AddHours(23)), CancellationToken.None);
 
@@ -121,7 +123,7 @@ public class CalendarQueryHandlersTests
             }
         };
 
-        var handler = new GetAvailabilityQueryHandler(repository);
+        var handler = new GetAvailabilityQueryHandler(repository, MockCurrentUser(userId));
 
         var result = await handler.Handle(new GetAvailabilityQuery(userId, friday, monday), CancellationToken.None);
 
@@ -146,7 +148,7 @@ public class CalendarQueryHandlersTests
             }
         };
 
-        var handler = new GetAvailabilityQueryHandler(repository);
+        var handler = new GetAvailabilityQueryHandler(repository, MockCurrentUser(userId));
 
         var result = await handler.Handle(new GetAvailabilityQuery(userId, day, day.AddHours(23)), CancellationToken.None);
 
@@ -171,7 +173,7 @@ public class CalendarQueryHandlersTests
             }
         };
 
-        var handler = new GetAvailabilityQueryHandler(repository);
+        var handler = new GetAvailabilityQueryHandler(repository, MockCurrentUser(userId));
 
         var result = await handler.Handle(new GetAvailabilityQuery(userId, day, day.AddHours(23)), CancellationToken.None);
 
@@ -227,6 +229,9 @@ public class CalendarQueryHandlersTests
         public Task UpdateAsync(CalendarEvent calendarEvent, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
 
+        public Task DeleteAsync(CalendarEvent calendarEvent, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
         public Task<bool> HasOverlapAsync(Guid userId, DateTimeRange timeRange, Guid? excludeEventId = null, CancellationToken cancellationToken = default)
             => Task.FromResult(false);
     }
@@ -241,5 +246,13 @@ public class CalendarQueryHandlersTests
         public DateTime UtcNow { get; }
         public DateTime Now => UtcNow.ToLocalTime();
         public DateOnly Today => DateOnly.FromDateTime(UtcNow);
+    }
+
+    private static ICurrentUserService MockCurrentUser(Guid userId)
+    {
+        var mock = Substitute.For<ICurrentUserService>();
+        mock.UserId.Returns(userId);
+        mock.IsAuthenticated.Returns(true);
+        return mock;
     }
 }

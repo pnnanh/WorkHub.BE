@@ -27,7 +27,7 @@ public class TasksReadStoreHistoryTests
         var commentUserId = Guid.NewGuid();
         var baseTime = new DateTime(2026, 4, 10, 8, 0, 0, DateTimeKind.Utc);
 
-        await using (var seedContext = new TasksDbContext(options))
+        await using (var seedContext = new TasksDbContext(options, Substitute.For<IOrganizationContext>()))
         {
             await seedContext.Database.EnsureCreatedAsync(cancellationToken);
 
@@ -46,7 +46,7 @@ INSERT INTO TaskComments (Id, UserId, Content, CreatedAt, EditedAt, IsEdited, De
         VALUES ({Guid.NewGuid()}, {commentUserId}, {"Edited note"}, {baseTime.AddMinutes(10)}, {baseTime.AddMinutes(20)}, {true}, {baseTime.AddMinutes(30)}, {taskId}, {false}, {baseTime.AddMinutes(30)});", cancellationToken);
         }
 
-        await using (var queryContext = new TasksDbContext(options))
+        await using (var queryContext = new TasksDbContext(options, Substitute.For<IOrganizationContext>()))
         {
             var userIdentityIntegrationService = Substitute.For<IUserIdentityIntegrationService>();
             var readStore = new TasksReadStore(queryContext, userIdentityIntegrationService);
@@ -84,7 +84,7 @@ INSERT INTO TaskComments (Id, UserId, Content, CreatedAt, EditedAt, IsEdited, De
             .UseSqlite(connection)
             .Options;
 
-        await using var context = new TasksDbContext(options);
+        await using var context = new TasksDbContext(options, Substitute.For<IOrganizationContext>());
         await context.Database.EnsureCreatedAsync(cancellationToken);
         var userIdentityIntegrationService = Substitute.For<IUserIdentityIntegrationService>();
         var readStore = new TasksReadStore(context, userIdentityIntegrationService);

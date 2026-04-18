@@ -34,7 +34,8 @@ public class UserSessionRevocationCommandHandlerTests
             currentUser,
             unitOfWork,
             dateTimeProvider,
-            tokenRevocationService);
+            tokenRevocationService,
+            Substitute.For<ISessionTerminator>());
 
         var result = await handler.Handle(new DeactivateUserCommand(userId, "Security hardening"), CancellationToken.None);
 
@@ -62,7 +63,8 @@ public class UserSessionRevocationCommandHandlerTests
             currentUser,
             unitOfWork,
             dateTimeProvider,
-            tokenRevocationService);
+            tokenRevocationService,
+            Substitute.For<ISessionTerminator>());
 
         var result = await handler.Handle(new DeactivateUserCommand(userId, "Security hardening"), CancellationToken.None);
 

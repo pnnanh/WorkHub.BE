@@ -1,6 +1,8 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Persistence;
 using BuildingBlocks.Results;
+using BuildingBlocks.Validation;
 using Tasks.Domain.Entities;
 using Tasks.Domain.Events;
 using Tasks.Domain.ValueObjects;
@@ -9,7 +11,7 @@ using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 
 namespace Tasks.Domain.Aggregates;
 
-public sealed class Task : AggregateRoot<TaskId>
+public sealed class Task : AggregateRoot<TaskId>, IOrganizationScoped, ISoftDeletable
 {
     private readonly List<TaskComment> _comments = new();
     private readonly List<ChecklistItem> _checklistItems = new();
@@ -71,8 +73,10 @@ public sealed class Task : AggregateRoot<TaskId>
             return Result<Task>.Failure(
                 Error.Validation(ErrorCodes.TaskDueDatePast, "Due date cannot be in the past"));
 
+        var sanitizedDescription = description is not null ? TextSanitizer.SanitizePlainText(description) : null;
+
         var id = TaskId.New();
-        var task = new Task(id, organizationId, teamId, titleResult.Value, description, priority, creatorId, dueDate);
+        var task = new Task(id, organizationId, teamId, titleResult.Value, sanitizedDescription, priority, creatorId, dueDate);
 
         task.RaiseDomainEvent(new TaskCreatedDomainEvent(
             id.Value,
@@ -106,7 +110,7 @@ public sealed class Task : AggregateRoot<TaskId>
                 Error.Validation(ErrorCodes.TaskDueDatePast, "Due date cannot be in the past for incomplete tasks"));
 
         Title = titleResult.Value;
-        Description = description;
+        Description = description is not null ? TextSanitizer.SanitizePlainText(description) : null;
         Priority = priority;
         DueDate = dueDate;
 
@@ -187,6 +191,8 @@ public sealed class Task : AggregateRoot<TaskId>
             return Result.Failure(
                 Error.Validation(ErrorCodes.TaskCommentEmpty, "Comment content is required"));
 
+        content = TextSanitizer.SanitizePlainText(content);
+
         if (content.Length > 2000)
             return Result.Failure(
                 Error.Validation(ErrorCodes.TaskCommentTooLong, "Comment cannot exceed 2000 characters"));
@@ -237,6 +243,8 @@ public sealed class Task : AggregateRoot<TaskId>
         if (string.IsNullOrWhiteSpace(newContent))
             return Result.Failure(
                 Error.Validation(ErrorCodes.TaskCommentEmpty, "Comment content is required"));
+
+        newContent = TextSanitizer.SanitizePlainText(newContent);
 
         if (newContent.Length > 2000)
             return Result.Failure(
@@ -481,9 +489,24 @@ public sealed class Task : AggregateRoot<TaskId>
             TaskStatusEnum.ToDo => next is TaskStatusEnum.InProgress or TaskStatusEnum.Cancelled,
             TaskStatusEnum.InProgress => next is TaskStatusEnum.InReview or TaskStatusEnum.ToDo or TaskStatusEnum.Cancelled,
             TaskStatusEnum.InReview => next is TaskStatusEnum.Done or TaskStatusEnum.InProgress or TaskStatusEnum.Cancelled,
-            TaskStatusEnum.Done => false,
+            TaskStatusEnum.Done => next is TaskStatusEnum.ToDo,
             TaskStatusEnum.Cancelled => false,
             _ => false
         };
+    }
+
+    public Result Reopen(Guid requestingUserId, DateTime utcNow)
+    {
+        if (Status != TaskStatusEnum.Done)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskInvalidStatusTransition, "Only completed tasks can be reopened"));
+
+        var oldStatus = Status;
+        Status = TaskStatusEnum.ToDo;
+        CompletedAt = null;
+
+        RaiseDomainEvent(new TaskStatusChangedDomainEvent(Id.Value, oldStatus, Status, requestingUserId));
+
+        return Result.Success();
     }
 }

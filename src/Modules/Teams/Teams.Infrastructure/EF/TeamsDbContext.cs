@@ -9,11 +9,20 @@ namespace Teams.Infrastructure.EF;
 
 public sealed class TeamsDbContext : DbContext, ITeamsUnitOfWork
 {
+    private readonly IOrganizationContext _organizationContext;
+
     public DbSet<TeamAggregate> Teams => Set<TeamAggregate>();
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
 
-    public TeamsDbContext(DbContextOptions<TeamsDbContext> options) : base(options)
+    public Guid? CurrentOrganizationId => _organizationContext.OrganizationId;
+
+    public bool HasOrganizationContext => _organizationContext.HasOrganizationContext;
+
+    public TeamsDbContext(
+        DbContextOptions<TeamsDbContext> options,
+        IOrganizationContext organizationContext) : base(options)
     {
+        _organizationContext = organizationContext;
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -21,6 +30,7 @@ public sealed class TeamsDbContext : DbContext, ITeamsUnitOfWork
         modelBuilder.HasDefaultSchema("teams");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TeamsDbContext).Assembly);
         modelBuilder.ApplyRowVersionToAggregateRoots();
+        modelBuilder.ApplyOrganizationQueryFilters(this);
         base.OnModelCreating(modelBuilder);
     }
 }

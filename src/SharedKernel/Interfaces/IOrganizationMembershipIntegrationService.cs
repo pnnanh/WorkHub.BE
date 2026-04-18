@@ -24,4 +24,8 @@ public interface IOrganizationMembershipIntegrationService
         Guid organizationId,
         CancellationToken cancellationToken = default);
 
+    Task<List<Guid>> GetMemberUserIdsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default);
+
 }

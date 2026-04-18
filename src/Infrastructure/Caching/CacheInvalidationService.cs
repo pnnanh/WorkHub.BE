@@ -75,10 +75,8 @@ public sealed class CacheInvalidationService : ICacheInvalidationService
             "task:overdue:"
         };
 
-        foreach (var pattern in patterns)
-        {
-            await _cacheService.RemoveByPrefixAsync(pattern, cancellationToken);
-        }
+        await Task.WhenAll(patterns.Select(pattern =>
+            _cacheService.RemoveByPrefixAsync(pattern, cancellationToken)));
     }
 
     public async Task InvalidateByPatternAsync(string pattern, CancellationToken cancellationToken = default)
@@ -90,19 +88,19 @@ public sealed class CacheInvalidationService : ICacheInvalidationService
 
     private async Task InvalidateKeysAsync(string[] keys, CancellationToken cancellationToken)
     {
-        foreach (var key in keys)
+        await Task.WhenAll(keys.Select(key =>
         {
             if (key.Contains('*'))
             {
                 // Wildcard pattern - remove by prefix
                 var prefix = key.Replace("*", "");
-                await _cacheService.RemoveByPrefixAsync(prefix, cancellationToken);
+                return _cacheService.RemoveByPrefixAsync(prefix, cancellationToken);
             }
             else
             {
                 // Exact key - remove directly
-                await _cacheService.RemoveAsync(key, cancellationToken);
+                return _cacheService.RemoveAsync(key, cancellationToken);
             }
-        }
+        }));
     }
 }

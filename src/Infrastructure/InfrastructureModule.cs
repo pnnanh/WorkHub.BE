@@ -9,6 +9,7 @@ using Infrastructure.Configuration;
 using Infrastructure.Email;
 using Infrastructure.Messaging;
 using Infrastructure.Observability;
+using Infrastructure.Outbox.Admin.Operations;
 using Infrastructure.Persistence;
 using Infrastructure.Persistence.Repositories;
 using Infrastructure.RateLimiting;
@@ -36,6 +37,8 @@ public static class InfrastructureModule
 
         // Add CurrentUserService
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<IOrganizationContext, OrganizationContext>();
+        services.AddScoped<ISystemGuardContext, SystemGuardContext>();
 
         // Prevent concurrent schedule mutations (calendar/meeting) per user
         services.AddSingleton<IUserScheduleLockService, UserScheduleLockService>();
@@ -49,6 +52,8 @@ public static class InfrastructureModule
         // Register Outbox infrastructure
         services.AddScoped<IOutboxRepository, OutboxRepository>();
         services.AddScoped<OutboxProcessor>();
+        services.AddSingleton<IDeadLetterRetryOperationTracker, InMemoryDeadLetterRetryOperationTracker>();
+        services.AddSingleton<DeadLetterRetryOperationProcessor>();
 
         RegisterMediatorMigrationServices(services, configuration);
 
@@ -78,9 +83,9 @@ public static class InfrastructureModule
             services.AddSingleton<ICacheService, InMemoryCacheService>();
             services.AddSingleton<ITaggedCacheService, InMemoryTaggedCacheService>();
             services.AddSingleton<ICacheInvalidationPublisher, NoOpCacheInvalidationPublisher>();
-            
-            // Note: Real-time services require Redis, no in-memory fallback
-            // If Redis is not available, real-time features will not work
+
+            // Fallback tracker allows DI graph to remain valid without Redis.
+            services.AddSingleton<IConnectionTracker, Realtime.NoOpConnectionTracker>();
         }
 
         services.AddSingleton<ICacheInvalidationService, CacheInvalidationService>();
@@ -111,9 +116,17 @@ public static class InfrastructureModule
         services.AddSingleton<SharedKernel.Application.ITokenRevocationService>(sp =>
             (TokenBlacklistService)sp.GetRequiredService<ITokenBlacklistService>());
 
+        // Register entity access checker for file access control
+        services.AddScoped<IEntityAccessChecker, CompositeEntityAccessChecker>();
+
         // Register observability services
         services.AddSingleton<WorkHubInstrumentation>();
         services.AddSingleton<IMetricsService, MetricsService>();
+
+        // Register runtime feature flags
+        services.AddSingleton<IFeatureFlagService, FeatureFlagService>();
+        services.AddSingleton<IPermissionCacheInvalidationService, PermissionCacheInvalidationService>();
+        services.AddSingleton<IMembershipCache, MembershipCache>();
 
         return services;
     }

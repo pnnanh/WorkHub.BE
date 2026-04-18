@@ -67,6 +67,14 @@ public sealed class CalendarEventRepository : EfRepositoryBase<CalendarEventAggr
         CancellationToken cancellationToken = default)
         => UpdateEntityAsync(calendarEvent);
 
+    public System.Threading.Tasks.Task DeleteAsync(
+        CalendarEventAggregate calendarEvent,
+        CancellationToken cancellationToken = default)
+    {
+        _context.CalendarEvents.Remove(calendarEvent);
+        return System.Threading.Tasks.Task.CompletedTask;
+    }
+
     public async System.Threading.Tasks.Task<bool> HasOverlapAsync(
         Guid userId,
         DateTimeRange timeRange,

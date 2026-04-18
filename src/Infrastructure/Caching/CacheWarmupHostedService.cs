@@ -78,4 +78,10 @@ public sealed class CacheWarmupHostedService : BackgroundService
             _logger.LogDebug(ex, "Cache warmup verification failed");
         }
     }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Cache warmup service stopping");
+        await base.StopAsync(cancellationToken);
+    }
 }

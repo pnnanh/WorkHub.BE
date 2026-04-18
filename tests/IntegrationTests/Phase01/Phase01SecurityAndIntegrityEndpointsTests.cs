@@ -2,8 +2,11 @@ using BuildingBlocks.Domain;
 using BuildingBlocks.Results;
 using FluentAssertions;
 using IntegrationTests.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Reflection;
 using System.Net;
+using SharedKernel.Interfaces;
 using Tasks.Application.Commands.AssignTask;
 using Users.Application.Commands.UpdateProfile;
 using Users.Application.Queries.GetUserProfile;
@@ -23,9 +26,10 @@ public class Phase01SecurityAndIntegrityEndpointsTests
             GetUserProfileQuery query when query.UserId == targetUserId
                 => Result<UserProfileDto>.Failure(Error.Forbidden("Auth.Forbidden", "Forbidden")),
             _ => throw new InvalidOperationException("Unexpected request")
-        });
+        }, configureServices: ConfigureOrgMembershipForTests);
 
         using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Organization-Id", Guid.NewGuid().ToString());
         var response = await client.GetAsyncCt($"/api/v1/users/{targetUserId}");
         var body = await response.Content.ReadAsStringAsyncCt();
 
@@ -43,9 +47,10 @@ public class Phase01SecurityAndIntegrityEndpointsTests
             UpdateProfileCommand command when command.UserId == targetUserId
                 => Result.Failure(Error.Forbidden("Auth.Forbidden", "Forbidden")),
             _ => throw new InvalidOperationException("Unexpected request")
-        });
+        }, configureServices: ConfigureOrgMembershipForTests);
 
         using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Organization-Id", Guid.NewGuid().ToString());
         var response = await client.PutAsJsonAsyncCt($"/api/v1/users/{targetUserId}/profile", new
         {
             userId = targetUserId,
@@ -93,9 +98,10 @@ public class Phase01SecurityAndIntegrityEndpointsTests
             AssignTaskCommand command when command.TaskId == taskId
                 => Result.Failure(Error.Validation("Task.AssigneeNotInTeam", "Assignee must be an active member of the task organization")),
             _ => throw new InvalidOperationException("Unexpected request")
-        });
+        }, configureServices: ConfigureOrgMembershipForTests);
 
         using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Organization-Id", Guid.NewGuid().ToString());
         var response = await client.PutAsJsonAsyncCt($"/api/v1/tasks/{taskId}/assign", new
         {
             assigneeId = Guid.NewGuid()
@@ -147,5 +153,32 @@ public class Phase01SecurityAndIntegrityEndpointsTests
 
         meetingType.GetProperty("OrganizationId").Should().NotBeNull();
         meetingType.GetProperty("TeamId").Should().NotBeNull();
+    }
+
+    private static void ConfigureOrgMembershipForTests(IServiceCollection services)
+    {
+        services.RemoveAll<IOrganizationMembershipIntegrationService>();
+        services.AddSingleton<IOrganizationMembershipIntegrationService>(new AllowAllOrganizationMembershipService());
+    }
+
+    private sealed class AllowAllOrganizationMembershipService : IOrganizationMembershipIntegrationService
+    {
+        public Task<bool> OrganizationExistsAsync(Guid organizationId, CancellationToken cancellationToken = default)
+            => Task.FromResult(true);
+
+        public Task<bool> IsUserMemberOfOrganizationAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken = default)
+            => Task.FromResult(true);
+
+        public Task<bool> IsUserOrgAdminOrOwnerAsync(Guid organizationId, Guid userId, CancellationToken cancellationToken = default)
+            => Task.FromResult(true);
+
+        public Task<List<Guid>> GetOrganizationIdsForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<Guid> { Guid.NewGuid() });
+
+        public Task<List<Guid>> GetAdminAndOwnerUserIdsAsync(Guid organizationId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<Guid> { Guid.NewGuid() });
+
+        public Task<List<Guid>> GetMemberUserIdsAsync(Guid organizationId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<Guid> { Guid.NewGuid() });
     }
 }

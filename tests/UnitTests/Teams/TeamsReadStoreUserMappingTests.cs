@@ -24,7 +24,7 @@ public class TeamsReadStoreUserMappingTests
             .UseSqlite(connection)
             .Options;
 
-        await using (var seedContext = new TeamsDbContext(options))
+        await using (var seedContext = new TeamsDbContext(options, Substitute.For<IOrganizationContext>()))
         {
             await seedContext.Database.EnsureCreatedAsync(cancellationToken);
 
@@ -51,7 +51,7 @@ INSERT INTO TeamMembers (Id, UserId, Role, JoinedAt, TeamId_FK, IsDeleted, Delet
                 "Ng",
                 UserStatus.Active));
 
-        await using (var queryContext = new TeamsDbContext(options))
+        await using (var queryContext = new TeamsDbContext(options, Substitute.For<IOrganizationContext>()))
         {
             var readStore = new TeamsReadStore(queryContext, users);
 
@@ -78,7 +78,7 @@ INSERT INTO TeamMembers (Id, UserId, Role, JoinedAt, TeamId_FK, IsDeleted, Delet
 
         Guid teamId;
 
-        await using (var seedContext = new TeamsDbContext(options))
+        await using (var seedContext = new TeamsDbContext(options, Substitute.For<IOrganizationContext>()))
         {
             await seedContext.Database.EnsureCreatedAsync(cancellationToken);
 
@@ -117,7 +117,7 @@ INSERT INTO TeamMembers (Id, UserId, Role, JoinedAt, TeamId_FK, IsDeleted, Delet
                 "Tran",
                 UserStatus.Active));
 
-        await using (var queryContext = new TeamsDbContext(options))
+        await using (var queryContext = new TeamsDbContext(options, Substitute.For<IOrganizationContext>()))
         {
             var readStore = new TeamsReadStore(queryContext, users);
 

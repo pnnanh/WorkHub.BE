@@ -1,6 +1,9 @@
 using StackExchange.Redis;
 using Microsoft.AspNetCore.SignalR;
 using WebApi.Realtime;
+using WebApi.Hubs.Filters;
+using WebApi.Hubs.Services;
+using SharedKernel.Interfaces;
 
 namespace WebApi.Extensions;
 
@@ -11,8 +14,13 @@ public static class CachingExtensions
         IConfiguration configuration,
         ILoggingBuilder logging)
     {
-        services.AddSingleton<IHubFilter, HubRateLimitingFilter>();
 
+        // Register hub filters (executed on every hub method call)
+        services.AddSingleton<IHubFilter, HubRateLimitingFilter>();
+        services.AddSingleton<IHubFilter, SignalRTokenValidationFilter>();
+
+        // Register session terminator for WebSocket disconnection on token revocation
+        services.AddScoped<ISessionTerminator, SignalRSessionTerminator>();
         var redisConnection = configuration.GetConnectionString("Redis");
 
         if (!string.IsNullOrEmpty(redisConnection))

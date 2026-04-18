@@ -1,6 +1,7 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.IntegrationEvents;
 using BuildingBlocks.Results;
+using BuildingBlocks.Validation;
 using SharedKernel.Domain.ValueObjects;
 using SharedKernel.Domain.Enums;
 using Users.Domain.Events;
@@ -115,7 +116,7 @@ public class User : AggregateRoot<UserId>
         LastName = lastName.Trim();
         Phone = phone;
         Avatar = avatar;
-        Bio = bio;
+        Bio = bio is not null ? TextSanitizer.SanitizePlainText(bio) : null;
         UpdatedAt = utcNow;
 
         RaiseDomainEvent(new UserProfileUpdatedDomainEvent(Id.Value, FirstName, LastName, Phone?.Value, UpdatedAt.Value));

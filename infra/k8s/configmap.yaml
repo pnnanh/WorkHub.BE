@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: workhub-config
+  namespace: workhub
+  labels:
+    app.kubernetes.io/part-of: workhub
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  ASPNETCORE_URLS: "http://+:5000"
+  DisableHttpsRedirection: "true"
+  Email__Provider: "Smtp"
+  Email__SmtpHost: "smtp.gmail.com"
+  Email__SmtpPort: "587"
+  Email__SmtpEnableSsl: "true"
+  Email__FromName: "WorkHub"
+  RabbitMQ__Enabled: "true"
+  RabbitMQ__Port: "5672"
+  RabbitMQ__VirtualHost: "/"
+  Application__FrontendUrl: "https://workhub.example.com"
+  Application__VerifyEmailPath: "/verify-email"

@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging;
 using SharedKernel.Interfaces;
 using System.Security.Claims;
 using Chat.Application.Commands.SendMessage;
+using Chat.Domain.Aggregates;
+using Chat.Domain.Repositories;
 using System.Collections.Concurrent;
 
 namespace Chat.API.Hubs;
@@ -18,15 +20,18 @@ public sealed class ChatHub : Hub
 
     private readonly IConnectionTracker _connectionTracker;
     private readonly IRequestSender _sender;
+    private readonly IChatRoomRepository _chatRoomRepository;
     private readonly ILogger<ChatHub> _logger;
 
     public ChatHub(
         IConnectionTracker connectionTracker,
         IRequestSender sender,
+        IChatRoomRepository chatRoomRepository,
         ILogger<ChatHub> logger)
     {
         _connectionTracker = connectionTracker;
         _sender = sender;
+        _chatRoomRepository = chatRoomRepository;
         _logger = logger;
     }
 
@@ -109,11 +114,28 @@ public sealed class ChatHub : Hub
     {
         try
         {
+            var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId == null || !Guid.TryParse(userId, out var userGuid))
+                throw new HubException("User not authenticated");
+
+            if (!Guid.TryParse(roomId, out var roomGuid))
+                throw new HubException("Invalid room ID");
+
+            var room = await _chatRoomRepository.GetByIdAsync(
+                ChatRoomId.From(roomGuid));
+
+            if (room is null || !room.IsMember(userGuid))
+                throw new HubException("You are not a member of this chat room");
+
             await Groups.AddToGroupAsync(Context.ConnectionId, roomId);
             
             _logger.LogInformation(
                 "Connection {ConnectionId} joined room {RoomId}",
                 Context.ConnectionId, roomId);
+        }
+        catch (HubException)
+        {
+            throw;
         }
         catch (Exception ex)
         {

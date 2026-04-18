@@ -1,6 +1,7 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.IntegrationEvents;
 using BuildingBlocks.Results;
+using BuildingBlocks.Validation;
 using Calendar.Domain.Entities;
 using Calendar.Domain.Events;
 using Calendar.Domain.ValueObjects;
@@ -52,15 +53,22 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         if (timeRangeResult.IsFailure)
             return Result<CalendarEvent>.Failure(timeRangeResult.Error);
 
+        var sanitizedDescription = parameters.Description is not null
+            ? TextSanitizer.SanitizePlainText(parameters.Description)
+            : null;
+        var sanitizedLocation = parameters.Location is not null
+            ? TextSanitizer.SanitizePlainText(parameters.Location)
+            : null;
+
         var id = CalendarEventId.New();
         var calendarEvent = new CalendarEvent(
             id,
             parameters.CreatorId,
             titleResult.Value,
-            parameters.Description,
+            sanitizedDescription,
             timeRangeResult.Value,
             parameters.EventType,
-            parameters.Location,
+            sanitizedLocation,
             parameters.IsAllDay);
 
         // Add attendees if provided
@@ -119,9 +127,9 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
             return Result.Failure(timeRangeResult.Error);
 
         Title = titleResult.Value;
-        Description = description;
+        Description = description is not null ? TextSanitizer.SanitizePlainText(description) : null;
         TimeRange = timeRangeResult.Value;
-        Location = location;
+        Location = location is not null ? TextSanitizer.SanitizePlainText(location) : null;
         IsAllDay = isAllDay;
 
         RaiseDomainEvent(new CalendarEventUpdatedDomainEvent(

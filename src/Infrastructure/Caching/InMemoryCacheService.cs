@@ -111,5 +111,39 @@ public sealed class InMemoryCacheService : ICacheService
             _keys.TryRemove(key, out _);
         }
     }
+
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> KeyLocks = new();
+
+    public async Task<T?> GetOrSetAsync<T>(
+        string key,
+        Func<CancellationToken, Task<T>> factory,
+        TimeSpan? expiration = null,
+        CancellationToken cancellationToken = default)
+    {
+        var cached = await GetAsync<T>(key, cancellationToken);
+        if (cached is not null)
+            return cached;
+
+        var keyLock = KeyLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await keyLock.WaitAsync(cancellationToken);
+        try
+        {
+            cached = await GetAsync<T>(key, cancellationToken);
+            if (cached is not null)
+                return cached;
+
+            var value = await factory(cancellationToken);
+            if (value is not null)
+            {
+                await SetAsync(key, value, expiration, cancellationToken);
+            }
+
+            return value;
+        }
+        finally
+        {
+            keyLock.Release();
+        }
+    }
 }
 

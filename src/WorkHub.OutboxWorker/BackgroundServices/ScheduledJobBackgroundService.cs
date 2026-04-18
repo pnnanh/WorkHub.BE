@@ -77,4 +77,22 @@ public sealed class ScheduledJobBackgroundService : BackgroundService
         var delayedSeconds = _options.ProcessingIntervalSeconds * Math.Pow(2, _consecutiveFailures - 1);
         return TimeSpan.FromSeconds(Math.Min(delayedSeconds, 300));
     }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Scheduled Job Background Service shutting down gracefully...");
+
+        try
+        {
+            // Process any due jobs before shutdown
+            await ProcessJobsAsync(cancellationToken);
+            _logger.LogInformation("Final scheduled job batch processed successfully");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to process final scheduled jobs during shutdown");
+        }
+
+        await base.StopAsync(cancellationToken);
+    }
 }

@@ -94,6 +94,7 @@ public sealed class CleanupBackgroundService : BackgroundService
             await cleanupService.CleanupSoftDeletedFilesAsync(cancellationToken);
             await cleanupService.CleanupExpiredTokensAsync(cancellationToken);
             await cleanupService.CleanupProcessedOutboxMessagesAsync(cancellationToken);
+            await cleanupService.CleanupOldAuditLogsAsync(cancellationToken);
 
             var duration = DateTime.UtcNow - startTime;
             _logger.LogInformation("=== Cleanup jobs completed at {Time} UTC (took {Duration}) ===", 
@@ -111,5 +112,11 @@ public sealed class CleanupBackgroundService : BackgroundService
     {
         var delayedSeconds = 60d * Math.Pow(2, _consecutiveFailures - 1);
         return TimeSpan.FromSeconds(Math.Min(delayedSeconds, 300));
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Cleanup Background Service shutting down gracefully...");
+        await base.StopAsync(cancellationToken);
     }
 }

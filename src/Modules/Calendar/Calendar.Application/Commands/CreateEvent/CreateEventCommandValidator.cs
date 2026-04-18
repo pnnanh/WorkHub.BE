@@ -25,5 +25,10 @@ public sealed class CreateEventCommandValidator : AbstractValidator<CreateEventC
         RuleFor(x => x.Location)
             .MaximumLength(500).WithMessage("Location cannot exceed 500 characters")
             .When(x => !string.IsNullOrWhiteSpace(x.Location));
+
+        RuleFor(x => x.AttendeeIds)
+            .Must(ids => ids == null || ids.Count <= 100)
+            .WithMessage("Cannot have more than 100 attendees per event")
+            .When(x => x.AttendeeIds != null);
     }
 }

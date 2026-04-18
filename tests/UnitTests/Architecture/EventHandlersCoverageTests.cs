@@ -25,7 +25,7 @@ public class EventHandlersCoverageTests
         }
     }
 
-    [Fact(DisplayName = "PHASE5: Notifications module exposes 16 event handlers and all are idempotent")]
+    [Fact(DisplayName = "PHASE5: Notifications module exposes 18 event handlers and all are idempotent")]
     public void NotificationEventHandlers_ShouldMatchExpectedCount_AndUseIdempotentBase()
     {
         var assembly = Assembly.Load("Notifications.Application");
@@ -36,7 +36,7 @@ public class EventHandlersCoverageTests
             .Where(type => type.Name.EndsWith("Handler", StringComparison.Ordinal))
             .ToList();
 
-        handlers.Should().HaveCount(16);
+        handlers.Should().HaveCount(18);
 
         foreach (var handler in handlers)
         {

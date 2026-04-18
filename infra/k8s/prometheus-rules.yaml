@@ -1,0 +1,150 @@
+groups:
+  - name: workhub.rules
+    rules:
+      # ─── Availability ────────────────────────────────────────────────
+      - alert: WorkHubWebApiDown
+        expr: up{job="workhub-webapi"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "WorkHub WebAPI is down"
+          description: "WorkHub WebAPI has been unreachable for more than 2 minutes."
+
+      - alert: WorkHubOutboxWorkerDown
+        expr: up{job="workhub-outbox-worker"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "WorkHub Outbox Worker is down"
+          description: "Outbox Worker has been unreachable for more than 2 minutes."
+
+      # ─── Error Rate ──────────────────────────────────────────────────
+      - alert: HighServerErrorRate
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            /
+            sum(rate(http_server_request_duration_seconds_count[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 5xx error rate (>5%)"
+          description: "Server error rate is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+      - alert: CriticalServerErrorRate
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            /
+            sum(rate(http_server_request_duration_seconds_count[5m]))
+          ) > 0.20
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical 5xx error rate (>20%)"
+          description: "Server error rate is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+      # ─── Latency ─────────────────────────────────────────────────────
+      - alert: HighRequestLatency
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_server_request_duration_seconds_bucket[5m])) by (le))
+          > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High API latency (p95 > 2s)"
+          description: "95th percentile request latency is {{ $value }}s over the last 5 minutes."
+
+      # ─── Outbox Processing ───────────────────────────────────────────
+      - alert: OutboxMessageBacklog
+        expr: |
+          workhub_outbox_unprocessed_messages > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox message backlog growing"
+          description: "{{ $value }} unprocessed outbox messages queued for more than 10 minutes."
+
+      - alert: OutboxDeadLetterDetected
+        expr: |
+          workhub_outbox_dead_letter_total > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox dead-letter messages detected"
+          description: "{{ $value }} dead-letter outbox messages are pending manual action."
+
+      - alert: OutboxDeadLetterCritical
+        expr: |
+          workhub_outbox_dead_letter_total > 10
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Outbox dead-letter queue critical"
+          description: "{{ $value }} dead-letter outbox messages exceed critical threshold."
+
+      # ─── Resource Usage ──────────────────────────────────────────────
+      - alert: HighMemoryUsage
+        expr: |
+          container_memory_working_set_bytes{container=~"webapi|outbox-worker"}
+          /
+          container_spec_memory_limit_bytes{container=~"webapi|outbox-worker"}
+          > 0.90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage (>90%)"
+          description: "Container {{ $labels.container }} memory usage is {{ $value | humanizePercentage }}."
+
+      - alert: HighCpuUsage
+        expr: |
+          rate(container_cpu_usage_seconds_total{container=~"webapi|outbox-worker"}[5m]) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage (>80%)"
+          description: "Container {{ $labels.container }} CPU usage is high."
+
+      # ─── Database ────────────────────────────────────────────────────
+      - alert: DatabaseConnectionPoolExhausted
+        expr: |
+          workhub_db_connection_pool_active
+          /
+          workhub_db_connection_pool_max
+          > 0.90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connection pool nearly exhausted (>90%)"
+          description: "Active connections are {{ $value | humanizePercentage }} of pool maximum."
+
+      # ─── Health Checks ──────────────────────────────────────────────
+      - alert: HealthCheckDegraded
+        expr: workhub_health_status == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Health check in degraded state"
+          description: "WorkHub health check has been degraded for more than 5 minutes."
+
+      - alert: HealthCheckUnhealthy
+        expr: workhub_health_status == 2
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Health check unhealthy"
+          description: "WorkHub health check has been unhealthy for more than 2 minutes."

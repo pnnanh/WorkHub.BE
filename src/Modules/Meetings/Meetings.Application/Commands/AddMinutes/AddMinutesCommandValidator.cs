@@ -14,6 +14,10 @@ public sealed class AddMinutesCommandValidator : AbstractValidator<AddMinutesCom
             .NotEmpty().WithMessage("Minutes content is required")
             .MaximumLength(10000).WithMessage("Minutes content cannot exceed 10,000 characters");
 
+        RuleFor(x => x.ActionItems)
+            .Must(items => items == null || items.Count <= 50)
+            .WithMessage("Cannot have more than 50 action items");
+
         RuleForEach(x => x.ActionItems)
             .ChildRules(actionItem =>
             {

@@ -99,4 +99,22 @@ public sealed class CacheInvalidationSubscriber : BackgroundService
 
         await Task.Delay(Timeout.Infinite, stoppingToken);
     }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Cache invalidation subscriber stopping");
+
+        try
+        {
+            var subscriber = _redis.GetSubscriber();
+            await subscriber.UnsubscribeAllAsync();
+            _logger.LogInformation("Unsubscribed from all cache invalidation channels");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error unsubscribing from cache invalidation channels during shutdown");
+        }
+
+        await base.StopAsync(cancellationToken);
+    }
 }

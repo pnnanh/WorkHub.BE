@@ -1,6 +1,7 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.IntegrationEvents;
 using BuildingBlocks.Results;
+using BuildingBlocks.Validation;
 using Meetings.Domain.Entities;
 using Meetings.Domain.Events;
 using Meetings.Domain.ValueObjects;
@@ -77,6 +78,10 @@ public sealed class Meeting : AggregateRoot<MeetingId>
             return Result<Meeting>.Failure(
                 Error.Validation(ErrorCodes.MeetingAttendeesRequired, "At least one attendee is required"));
 
+        var sanitizedDescription = parameters.Description is not null
+            ? TextSanitizer.SanitizePlainText(parameters.Description)
+            : null;
+
         var id = MeetingId.New();
         var meeting = new Meeting(
             id,
@@ -84,7 +89,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
             parameters.OrganizationId,
             parameters.TeamId,
             titleResult.Value,
-            parameters.Description,
+            sanitizedDescription,
             parameters.StartTime,
             parameters.EndTime,
             parameters.Location,
@@ -146,7 +151,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
                 Error.Validation(ErrorCodes.MeetingInvalidTimeRange, "End time must be after start time"));
 
         Title = titleResult.Value;
-        Description = description;
+        Description = description is not null ? TextSanitizer.SanitizePlainText(description) : null;
         StartTime = startTime;
         EndTime = endTime;
         Location = location;

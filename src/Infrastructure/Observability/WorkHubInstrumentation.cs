@@ -34,6 +34,10 @@ public sealed class WorkHubInstrumentation : IDisposable
     // ── Background jobs ───────────────────────────────────────────────────────────
     public readonly Histogram<double> BackgroundJobDurationMs;
 
+    // ── Outbox ─────────────────────────────────────────────────────────────────────
+    public readonly ObservableGauge<long> OutboxUnprocessedGauge;
+    public readonly ObservableGauge<long> OutboxDeadLetterGauge;
+
     public WorkHubInstrumentation()
     {
         _meter = new Meter(MeterName, "1.0.0");
@@ -72,6 +76,28 @@ public sealed class WorkHubInstrumentation : IDisposable
             "workhub.backgroundjob.duration",
             unit: "ms",
             description: "Background job execution duration");
+
+        OutboxUnprocessedGauge = _meter.CreateObservableGauge(
+            "workhub_outbox_unprocessed_messages",
+            ObserveOutboxUnprocessed,
+            unit: "{messages}",
+            description: "Current number of unprocessed outbox messages");
+
+        OutboxDeadLetterGauge = _meter.CreateObservableGauge(
+            "workhub_outbox_dead_letter_total",
+            ObserveOutboxDeadLetters,
+            unit: "{messages}",
+            description: "Current number of dead-letter outbox messages");
+    }
+
+    private static IEnumerable<Measurement<long>> ObserveOutboxUnprocessed()
+    {
+        yield return new Measurement<long>(OutboxTelemetryState.UnprocessedCount);
+    }
+
+    private static IEnumerable<Measurement<long>> ObserveOutboxDeadLetters()
+    {
+        yield return new Measurement<long>(OutboxTelemetryState.DeadLetterCount);
     }
 
     public void Dispose() => _meter.Dispose();

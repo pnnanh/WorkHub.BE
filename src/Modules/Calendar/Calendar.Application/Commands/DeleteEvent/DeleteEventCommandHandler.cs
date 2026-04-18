@@ -39,9 +39,7 @@ internal sealed class DeleteEventCommandHandler : ICommandHandler<DeleteEventCom
             return Result.Failure(
                 Error.Forbidden(ErrorCodes.CalendarEventNotCreator, "Only the event creator can delete the event"));
 
-        // Soft delete via UpdatedAt (or implement IsDeleted if needed)
-        // Domain event will be raised in future Delete method on aggregate
-        await _calendarEventRepository.UpdateAsync(calendarEvent, cancellationToken);
+        await _calendarEventRepository.DeleteAsync(calendarEvent, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

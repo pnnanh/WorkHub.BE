@@ -8,6 +8,13 @@ namespace SharedKernel.Caching;
 public static class CacheKeys
 {
     // ========================================
+    // AUTH MODULE
+    // ========================================
+
+    /// <summary>User effective permissions. TTL: RealTime (2 min) unless overridden by query.</summary>
+    public static string AuthPermissions(Guid userId) => $"auth:permissions:{userId}";
+
+    // ========================================
     // USER MODULE
     // ========================================
     

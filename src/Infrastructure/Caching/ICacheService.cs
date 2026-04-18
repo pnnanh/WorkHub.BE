@@ -18,4 +18,14 @@ public interface ICacheService
     Task<bool> ExistsAsync(string key, CancellationToken cancellationToken = default);
 
     Task RemoveByPrefixAsync(string prefix, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a value from cache, or creates it using the factory if not found.
+    /// Uses locking to prevent cache stampede (thundering herd) on popular keys.
+    /// </summary>
+    Task<T?> GetOrSetAsync<T>(
+        string key,
+        Func<CancellationToken, Task<T>> factory,
+        TimeSpan? expiration = null,
+        CancellationToken cancellationToken = default);
 }

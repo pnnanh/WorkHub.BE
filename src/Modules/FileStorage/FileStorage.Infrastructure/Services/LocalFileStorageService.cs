@@ -2,6 +2,9 @@ using BuildingBlocks.Results;
 using FileStorage.Domain.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace FileStorage.Infrastructure.Services;
 
@@ -9,11 +12,13 @@ public sealed class LocalFileStorageService : IFileStorageService
 {
     private readonly string _uploadPath;
     private readonly ILogger<LocalFileStorageService> _logger;
+    private readonly string _urlSigningKey;
 
     public LocalFileStorageService(IConfiguration configuration, ILogger<LocalFileStorageService> logger)
     {
         _uploadPath = configuration["FileStorage:LocalPath"] ?? "uploads";
         _logger = logger;
+            _urlSigningKey = configuration["FileStorage:UrlSigningKey"] ?? "defaultkey";
         
         // Ensure upload directory exists
         if (!Directory.Exists(_uploadPath))
@@ -123,9 +128,33 @@ public sealed class LocalFileStorageService : IFileStorageService
             DateTime expiresAt,
             CancellationToken cancellationToken = default)
         {
-            // For local file storage, we generate a simple URL pointing to the download endpoint
-            // In production with cloud storage (S3/Azure Blob), this would generate a pre-signed URL
-            var downloadUrl = $"/api/v1/files/{storagePath}/download?expires={expiresAt:O}";
-            return System.Threading.Tasks.Task.FromResult(Result<string>.Success(downloadUrl));
+            try
+            {
+                // Create HMAC signature to validate URL hasn't been tampered
+                var payload = $"{storagePath}|{expiresAt:O}";
+                var signature = ComputeHmacSha256(payload, _urlSigningKey);
+                var encodedSig = WebEncoders.Base64UrlEncode(Convert.FromBase64String(signature));
+
+                // Build signed download URL
+                var expiresStr = expiresAt.ToString("O");
+                var downloadUrl = $"/api/v1/files/{storagePath}/download" +
+                    $"?expires={WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(expiresStr))}" +
+                    $"&sig={encodedSig}";
+
+                return System.Threading.Tasks.Task.FromResult(Result<string>.Success(downloadUrl));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to generate temporary URL for {StoragePath}", storagePath);
+                return System.Threading.Tasks.Task.FromResult(
+                    Result<string>.Failure(Error.Internal(ErrorCodes.FileStorageUrlGenerationFailed, "Failed to generate URL")));
+            }
+        }
+
+        private static string ComputeHmacSha256(string data, string key)
+        {
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(key));
+            var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(data));
+            return Convert.ToBase64String(hash);
         }
     }

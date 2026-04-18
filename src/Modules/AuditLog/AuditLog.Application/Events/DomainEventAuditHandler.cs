@@ -1,5 +1,6 @@
 using AuditLog.Domain.Aggregates;
 using AuditLog.Domain.Repositories;
+using BuildingBlocks;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Idempotency;
 using BuildingBlocks.IntegrationEvents;
@@ -40,11 +41,7 @@ public class GenericDomainEventAuditHandler<TEvent> : IdempotentDomainEventHandl
 
         var (entityType, entityId, userId, userEmail) = ExtractEventMetadata(notification);
 
-        var eventData = JsonSerializer.Serialize(notification, new JsonSerializerOptions
-        {
-            WriteIndented = false,
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        });
+        var eventData = SensitiveFieldRedactor.SerializeWithRedaction(notification);
 
         var auditLogResult = AuditLogEntry.Create(
             userId: userId,

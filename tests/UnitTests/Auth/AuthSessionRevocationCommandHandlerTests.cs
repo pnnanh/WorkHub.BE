@@ -6,6 +6,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SharedKernel.Application;
+using SharedKernel.Interfaces;
 
 namespace UnitTests.Auth;
 
@@ -21,7 +22,7 @@ public class AuthSessionRevocationCommandHandlerTests
         authUserLookupService.ChangePasswordAsync(userId, "OldStrongPass1", "NewStrongPass1", Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        var handler = new ChangePasswordCommandHandler(authUserLookupService, tokenRevocationService);
+        var handler = new ChangePasswordCommandHandler(authUserLookupService, tokenRevocationService, Substitute.For<ISessionTerminator>());
 
         var result = await handler.Handle(
             new ChangePasswordCommand(userId, "OldStrongPass1", "NewStrongPass1"),
@@ -41,7 +42,7 @@ public class AuthSessionRevocationCommandHandlerTests
         authUserLookupService.ChangePasswordAsync(userId, "wrong", "NewStrongPass1", Arg.Any<CancellationToken>())
             .Returns(Result.Failure(Error.Validation("Auth.InvalidPassword", "Old password is invalid")));
 
-        var handler = new ChangePasswordCommandHandler(authUserLookupService, tokenRevocationService);
+        var handler = new ChangePasswordCommandHandler(authUserLookupService, tokenRevocationService, Substitute.For<ISessionTerminator>());
 
         var result = await handler.Handle(
             new ChangePasswordCommand(userId, "wrong", "NewStrongPass1"),
