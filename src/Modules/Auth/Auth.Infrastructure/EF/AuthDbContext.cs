@@ -22,4 +22,17 @@ public class AuthDbContext : DbContext, IAuthUnitOfWork
         modelBuilder.ApplyRowVersionToAggregateRoots();
         base.OnModelCreating(modelBuilder);
     }
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            throw new ConcurrencyException(
+                "A concurrency conflict occurred while saving auth changes.", ex);
+        }
+    }
 }

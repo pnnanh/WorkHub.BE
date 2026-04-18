@@ -13,10 +13,14 @@ namespace Teams.Infrastructure.Services;
 public sealed class TeamMembershipIntegrationService : ITeamMembershipIntegrationService
 {
     private readonly ITeamRepository _teamRepository;
+    private readonly IMembershipCache _membershipCache;
 
-    public TeamMembershipIntegrationService(ITeamRepository teamRepository)
+    public TeamMembershipIntegrationService(
+        ITeamRepository teamRepository,
+        IMembershipCache membershipCache)
     {
         _teamRepository = teamRepository;
+        _membershipCache = membershipCache;
     }
 
     /// <summary>
@@ -27,23 +31,30 @@ public sealed class TeamMembershipIntegrationService : ITeamMembershipIntegratio
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var team = await _teamRepository.GetByIdAsync(
-                TeamId.From(teamId),
-                cancellationToken);
+        return await _membershipCache.GetOrSetIsUserMemberOfTeamAsync(
+            teamId,
+            userId,
+            async ct =>
+            {
+                try
+                {
+                    var team = await _teamRepository.GetByIdAsync(
+                        TeamId.From(teamId),
+                        ct);
 
-            if (team is null)
-                return false;
+                    if (team is null)
+                        return false;
 
-            // Aggregate handles member collection; check membership directly
-            return team.Members.Any(m => m.UserId == userId);
-        }
-        catch
-        {
-            // If any error occurs (team not found, repo error, etc.), return false
-            return false;
-        }
+                    // Aggregate handles member collection; check membership directly
+                    return team.Members.Any(m => m.UserId == userId);
+                }
+                catch
+                {
+                    // If any error occurs (team not found, repo error, etc.), return false
+                    return false;
+                }
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -54,23 +65,30 @@ public sealed class TeamMembershipIntegrationService : ITeamMembershipIntegratio
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var team = await _teamRepository.GetByIdAsync(
-                TeamId.From(teamId),
-                cancellationToken);
+        return await _membershipCache.GetOrSetIsUserTeamLeadAsync(
+            teamId,
+            userId,
+            async ct =>
+            {
+                try
+                {
+                    var team = await _teamRepository.GetByIdAsync(
+                        TeamId.From(teamId),
+                        ct);
 
-            if (team is null)
-                return false;
+                    if (team is null)
+                        return false;
 
-            // Check if user is a team member with Lead role
-            var member = team.Members.FirstOrDefault(m => m.UserId == userId);
-            return member is not null && member.Role == TeamMemberRole.Lead;
-        }
-        catch
-        {
-            return false;
-        }
+                    // Check if user is a team member with Lead role
+                    var member = team.Members.FirstOrDefault(m => m.UserId == userId);
+                    return member is not null && member.Role == TeamMemberRole.Lead;
+                }
+                catch
+                {
+                    return false;
+                }
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -81,22 +99,62 @@ public sealed class TeamMembershipIntegrationService : ITeamMembershipIntegratio
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            // Get all teams for the user
-            var teams = await _teamRepository.GetByUserIdAsync(userId, cancellationToken);
+        return await _membershipCache.GetOrSetUserTeamsInOrganizationAsync(
+            organizationId,
+            userId,
+            async ct =>
+            {
+                try
+                {
+                    // Get all teams for the user
+                    var teams = await _teamRepository.GetByUserIdAsync(userId, ct);
 
-            // Filter to only teams in the specified organization
-            var teamsInOrg = teams
-                .Where(t => t.OrganizationId == organizationId)
-                .Select(t => t.Id.Value)
-                .ToList();
+                    // Filter to only teams in the specified organization
+                    var teamsInOrg = teams
+                        .Where(t => t.OrganizationId == organizationId)
+                        .Select(t => t.Id.Value)
+                        .ToList();
 
-            return teamsInOrg;
-        }
-        catch
-        {
-            return new List<Guid>();
-        }
+                    return teamsInOrg;
+                }
+                catch
+                {
+                    return new List<Guid>();
+                }
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets all user IDs that are currently members of a team.
+    /// </summary>
+    public async Task<List<Guid>> GetTeamMemberUserIdsAsync(
+        Guid teamId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _membershipCache.GetOrSetTeamMemberUserIdsAsync(
+            teamId,
+            async ct =>
+            {
+                try
+                {
+                    var team = await _teamRepository.GetByIdAsync(
+                        TeamId.From(teamId),
+                        ct);
+
+                    if (team is null)
+                        return new List<Guid>();
+
+                    return team.Members
+                        .Select(m => m.UserId)
+                        .Distinct()
+                        .ToList();
+                }
+                catch
+                {
+                    return new List<Guid>();
+                }
+            },
+            cancellationToken);
     }
 }

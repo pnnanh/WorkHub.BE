@@ -27,7 +27,10 @@ public class TasksReadStoreCommentUserMappingTests
         var userId = Guid.NewGuid();
         var utcNow = DateTime.UtcNow;
 
-        await using (var seedContext = new TasksDbContext(options))
+        var orgContext = Substitute.For<IOrganizationContext>();
+        orgContext.HasOrganizationContext.Returns(false);
+
+        await using (var seedContext = new TasksDbContext(options, orgContext))
         {
             await seedContext.Database.EnsureCreatedAsync(cancellationToken);
 
@@ -41,7 +44,7 @@ INSERT INTO TaskComments (Id, UserId, Content, CreatedAt, EditedAt, IsEdited, De
 VALUES ({Guid.NewGuid()}, {userId}, {"first"}, {utcNow}, {null}, {false}, {null}, {taskId}, {false}, {utcNow});", cancellationToken);
         }
 
-        await using (var queryContext = new TasksDbContext(options))
+        await using (var queryContext = new TasksDbContext(options, orgContext))
         {
             var userIdentityIntegrationService = Substitute.For<IUserIdentityIntegrationService>();
             userIdentityIntegrationService.GetByIdAsync(userId, Arg.Any<CancellationToken>())
@@ -77,7 +80,10 @@ VALUES ({Guid.NewGuid()}, {userId}, {"first"}, {utcNow}, {null}, {false}, {null}
         var userId = Guid.NewGuid();
         var utcNow = DateTime.UtcNow;
 
-        await using (var seedContext = new TasksDbContext(options))
+        var orgContext2 = Substitute.For<IOrganizationContext>();
+        orgContext2.HasOrganizationContext.Returns(false);
+
+        await using (var seedContext = new TasksDbContext(options, orgContext2))
         {
             await seedContext.Database.EnsureCreatedAsync(cancellationToken);
 
@@ -91,7 +97,7 @@ INSERT INTO TaskComments (Id, UserId, Content, CreatedAt, EditedAt, IsEdited, De
 VALUES ({Guid.NewGuid()}, {userId}, {"first"}, {utcNow}, {null}, {false}, {null}, {taskId}, {false}, {utcNow});", cancellationToken);
         }
 
-        await using (var queryContext = new TasksDbContext(options))
+        await using (var queryContext = new TasksDbContext(options, orgContext2))
         {
             var userIdentityIntegrationService = Substitute.For<IUserIdentityIntegrationService>();
             userIdentityIntegrationService.GetByIdAsync(userId, Arg.Any<CancellationToken>())

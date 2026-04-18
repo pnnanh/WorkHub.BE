@@ -118,4 +118,10 @@ public sealed class ReminderBackgroundService : BackgroundService
         var delayedSeconds = CheckInterval.TotalSeconds * Math.Pow(2, _consecutiveFailures - 1);
         return TimeSpan.FromSeconds(Math.Min(delayedSeconds, 300));
     }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Reminder Background Service shutting down gracefully...");
+        await base.StopAsync(cancellationToken);
+    }
 }

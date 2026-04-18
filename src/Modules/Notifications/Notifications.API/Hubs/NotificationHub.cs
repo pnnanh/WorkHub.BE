@@ -22,11 +22,23 @@ public sealed class NotificationHub : Hub
 
     public async System.Threading.Tasks.Task JoinUserGroup(string userId)
     {
+        if (_currentUserService.UserId is not { } currentUserId)
+            throw new HubException("User not authenticated");
+
+        if (!Guid.TryParse(userId, out var requestedUserId) || requestedUserId != currentUserId)
+            throw new HubException("You can only join your own notification group");
+
         await Groups.AddToGroupAsync(Context.ConnectionId, $"user-{userId}");
     }
 
     public async System.Threading.Tasks.Task LeaveUserGroup(string userId)
     {
+        if (_currentUserService.UserId is not { } currentUserId)
+            throw new HubException("User not authenticated");
+
+        if (!Guid.TryParse(userId, out var requestedUserId) || requestedUserId != currentUserId)
+            throw new HubException("You can only leave your own notification group");
+
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"user-{userId}");
     }
 

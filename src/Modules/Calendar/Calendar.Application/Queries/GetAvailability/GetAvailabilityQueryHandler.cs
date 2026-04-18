@@ -2,6 +2,7 @@ using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
 using Calendar.Domain.Repositories;
 using Calendar.Domain.ValueObjects;
+using SharedKernel.Interfaces;
 
 namespace Calendar.Application.Queries.GetAvailability;
 
@@ -20,16 +21,28 @@ internal sealed class GetAvailabilityQueryHandler : IQueryHandler<GetAvailabilit
     private const int MinSlotMinutes = 15;
 
     private readonly ICalendarEventRepository _repository;
+    private readonly ICurrentUserService _currentUserService;
 
-    public GetAvailabilityQueryHandler(ICalendarEventRepository repository)
+    public GetAvailabilityQueryHandler(
+        ICalendarEventRepository repository,
+        ICurrentUserService currentUserService)
     {
         _repository = repository;
+        _currentUserService = currentUserService;
     }
 
     public async Task<Result<List<AvailabilitySlotDto>>> Handle(
         GetAvailabilityQuery request,
         CancellationToken cancellationToken)
     {
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<List<AvailabilitySlotDto>>.Failure(
+                Error.Unauthorized(ErrorCodes.AuthUnauthorized, "User must be authenticated"));
+
+        if (request.UserId != currentUserId)
+            return Result<List<AvailabilitySlotDto>>.Failure(
+                Error.Forbidden(ErrorCodes.AuthForbidden, "You can only view your own availability"));
+
         if (request.EndDate <= request.StartDate)
             return Result<List<AvailabilitySlotDto>>.Failure(
                 Error.Validation(ErrorCodes.DateTimeRangeInvalidRange, "End date must be after start date"));

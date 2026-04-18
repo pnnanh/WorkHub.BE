@@ -41,4 +41,11 @@ public interface ITeamMembershipIntegrationService
         Guid organizationId,
         Guid userId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets all user IDs that are currently members of a team.
+    /// </summary>
+    Task<List<Guid>> GetTeamMemberUserIdsAsync(
+        Guid teamId,
+        CancellationToken cancellationToken = default);
 }

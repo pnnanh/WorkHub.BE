@@ -1,4 +1,5 @@
 using BuildingBlocks.Outbox;
+using Infrastructure.Observability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -12,6 +13,8 @@ public sealed class OutboxHealthCheck : IHealthCheck
 {
     private readonly IDbContextFactory<OutboxDbContext> _dbContextFactory;
     private const int UnprocessedMessageThreshold = 100;
+    private const int DeadLetterDegradedThreshold = 1;
+    private const int DeadLetterUnhealthyThreshold = 10;
     private const int OldestMessageThresholdMinutes = 10;
 
     public OutboxHealthCheck(IDbContextFactory<OutboxDbContext> dbContextFactory)
@@ -30,6 +33,33 @@ public sealed class OutboxHealthCheck : IHealthCheck
             // Check 1: Count of unprocessed messages
             var unprocessedCount = await dbContext.Set<OutboxMessage>()
                 .CountAsync(x => x.ProcessedOnUtc == null, cancellationToken);
+
+            var deadLetterCount = await dbContext.Set<OutboxDeadLetter>()
+                .CountAsync(cancellationToken);
+
+            OutboxTelemetryState.SetCounts(unprocessedCount, deadLetterCount);
+
+            if (deadLetterCount > DeadLetterUnhealthyThreshold)
+            {
+                return HealthCheckResult.Unhealthy(
+                    $"Dead-letter queue is unhealthy: {deadLetterCount} messages",
+                    data: new Dictionary<string, object>
+                    {
+                        ["DeadLetterCount"] = deadLetterCount,
+                        ["UnhealthyThreshold"] = DeadLetterUnhealthyThreshold
+                    });
+            }
+
+            if (deadLetterCount >= DeadLetterDegradedThreshold)
+            {
+                return HealthCheckResult.Degraded(
+                    $"Dead-letter queue has pending messages: {deadLetterCount}",
+                    data: new Dictionary<string, object>
+                    {
+                        ["DeadLetterCount"] = deadLetterCount,
+                        ["DegradedThreshold"] = DeadLetterDegradedThreshold
+                    });
+            }
 
             if (unprocessedCount > UnprocessedMessageThreshold)
             {
@@ -69,6 +99,7 @@ public sealed class OutboxHealthCheck : IHealthCheck
                 data: new Dictionary<string, object>
                 {
                     ["UnprocessedCount"] = unprocessedCount,
+                    ["DeadLetterCount"] = deadLetterCount,
                     ["CheckedAt"] = DateTime.UtcNow
                 });
         }

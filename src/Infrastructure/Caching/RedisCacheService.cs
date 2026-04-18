@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
@@ -14,6 +15,7 @@ public sealed class RedisCacheService : ICacheService
     private readonly IConnectionMultiplexer? _connectionMultiplexer;
     private readonly ILogger<RedisCacheService> _logger;
     private readonly JsonSerializerOptions _jsonOptions;
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> KeyLocks = new();
 
     public RedisCacheService(
         IDistributedCache cache,
@@ -96,6 +98,41 @@ public sealed class RedisCacheService : ICacheService
         {
             // Log and continue — stale keys will expire naturally
             _logger.LogWarning(ex, "Failed to remove cache keys with prefix '{Prefix}'. Keys will expire naturally.", prefix);
+        }
+    }
+
+    public async Task<T?> GetOrSetAsync<T>(
+        string key,
+        Func<CancellationToken, Task<T>> factory,
+        TimeSpan? expiration = null,
+        CancellationToken cancellationToken = default)
+    {
+        // Fast path: check cache without lock
+        var cached = await GetAsync<T>(key, cancellationToken);
+        if (cached is not null)
+            return cached;
+
+        // Slow path: acquire per-key lock to prevent stampede
+        var keyLock = KeyLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await keyLock.WaitAsync(cancellationToken);
+        try
+        {
+            // Double-check after acquiring lock
+            cached = await GetAsync<T>(key, cancellationToken);
+            if (cached is not null)
+                return cached;
+
+            var value = await factory(cancellationToken);
+            if (value is not null)
+            {
+                await SetAsync(key, value, expiration, cancellationToken);
+            }
+
+            return value;
+        }
+        finally
+        {
+            keyLock.Release();
         }
     }
 }

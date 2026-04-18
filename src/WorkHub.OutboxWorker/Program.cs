@@ -88,6 +88,9 @@ try
     builder.Services.AddScoped<IReminderService, ReminderService>();
     builder.Services.AddScoped<ICleanupService, CleanupService>();
 
+    builder.Services.Configure<DataRetentionOptions>(
+        builder.Configuration.GetSection(DataRetentionOptions.SectionName));
+
     builder.Services.AddWorkerInfrastructureServices(builder.Configuration);
 
     var rabbitMqOptions = builder.Configuration.GetSection("RabbitMQ").Get<Infrastructure.Messaging.RabbitMqOptions>();
@@ -107,10 +110,24 @@ try
     builder.Services.AddHostedService<ReminderBackgroundService>();
     builder.Services.AddHostedService<CleanupBackgroundService>();
 
-    builder.Services.AddHealthChecks();
+    builder.Services.AddHealthChecks()
+        .AddCheck("database", new WorkHub.OutboxWorker.HealthChecks.DatabaseHealthCheck(
+            builder.Configuration.GetConnectionString("DefaultConnection")!),
+            tags: ["ready"]);
 
     var app = builder.Build();
+
     app.MapHealthChecks("/health");
+
+    app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = _ => false
+    });
+
+    app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready")
+    });
 
     await app.RunAsync();
 }

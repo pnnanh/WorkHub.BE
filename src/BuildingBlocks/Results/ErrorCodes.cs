@@ -32,6 +32,7 @@ public static class ErrorCodes
     public const string AuthPasswordLowercase = "Auth.Password.Lowercase";
     public const string AuthPasswordUppercase = "Auth.Password.Uppercase";
     public const string AuthTokenExpired = "Auth.TokenExpired";
+    public const string AuthTokenAlreadyUsed = "Auth.TokenAlreadyUsed";
     public const string AuthTokenInvalid = "Auth.TokenInvalid";
     public const string AuthTokenMismatch = "Auth.TokenMismatch";
     public const string AuthTokenNotFound = "Auth.TokenNotFound";
@@ -102,10 +103,14 @@ public static class ErrorCodes
     public const string FileMetadataInvalidUploadedBy = "FileMetadata.InvalidUploadedBy";
     public const string FileMetadataOriginalFileNameRequired = "FileMetadata.OriginalFileNameRequired";
     public const string FileMetadataStoragePathRequired = "FileMetadata.StoragePathRequired";
+    public const string FileAccessDenied = "FileStorage.AccessDenied";
+    public const string FileNotDeleted = "FileStorage.NotDeleted";
+    public const string FileRestoreExpired = "FileStorage.RestoreExpired";
     public const string FileStorageDeleteFailed = "FileStorage.DeleteFailed";
     public const string FileStorageFileNotFound = "FileStorage.FileNotFound";
     public const string FileStorageReadFailed = "FileStorage.ReadFailed";
     public const string FileStorageSaveFailed = "FileStorage.SaveFailed";
+        public const string FileStorageUrlGenerationFailed = "FileStorage.UrlGenerationFailed";
     public const string GeneralBadRequest = "General.BadRequest";
     public const string GeneralConflict = "General.Conflict";
     public const string GeneralInternalError = "General.InternalError";
@@ -172,6 +177,7 @@ public static class ErrorCodes
     public const string NotificationTitleTooLong = "Notification.Title.TooLong";
     public const string OrganizationAlreadyArchived = "Organization.AlreadyArchived";
     public const string OrganizationArchived = "Organization.Archived";
+    public const string OrganizationContextRequired = "Organization.ContextRequired";
     public const string OrganizationIdMismatch = "Organization.IdMismatch";
     public const string OrganizationInsufficientPermissions = "Organization.InsufficientPermissions";
     public const string OrganizationLastOwner = "Organization.LastOwner";
@@ -184,6 +190,7 @@ public static class ErrorCodes
     public const string OrganizationNotAuthorized = "Organization.NotAuthorized";
     public const string OrganizationNotFound = "Organization.NotFound";
     public const string OrganizationNotOwner = "Organization.NotOwner";
+    public const string OrganizationScopeBypassForbidden = "Organization.ScopeBypassForbidden";
     public const string OrganizationSelfTransfer = "Organization.SelfTransfer";
     public const string OutboxAggregateIdMissing = "Outbox.AggregateIdMissing";
     public const string OutboxAggregateIdUnsupportedType = "Outbox.AggregateIdUnsupportedType";

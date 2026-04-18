@@ -15,6 +15,7 @@ using Tasks.Application.Commands.CancelTask;
 using Tasks.Application.Commands.ChangeTaskStatus;
 using Tasks.Application.Commands.CompleteTask;
 using Tasks.Application.Commands.CreateTask;
+using Tasks.Application.Commands.ReopenTask;
 using Tasks.Application.Commands.DeleteChecklistItem;
 using Tasks.Application.Commands.DeleteComment;
 using Tasks.Application.Commands.DuplicateTask;
@@ -135,6 +136,16 @@ public sealed class TasksController : ControllerBase
     public async Task<IActionResult> CompleteTask(Guid id, CancellationToken cancellationToken)
     {
         var command = new CompleteTaskCommand(id);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
+    [HttpPost("{id:guid}/reopen")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
+    public async Task<IActionResult> ReopenTask(Guid id, CancellationToken cancellationToken)
+    {
+        var command = new ReopenTaskCommand(id);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());

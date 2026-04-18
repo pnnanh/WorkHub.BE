@@ -1,8 +1,11 @@
 using Auth.Application.Services;
 using BuildingBlocks.Cqrs;
+using BuildingBlocks.Persistence;
 using BuildingBlocks.Results;
 using Auth.Domain.Repositories;
 using SharedKernel.Application;
+using SharedKernel.Authorization;
+using SharedKernel.Interfaces;
 using RefreshTokenAggregate = Auth.Domain.Aggregates.RefreshToken;
 
 namespace Auth.Application.Commands.RefreshToken;
@@ -15,6 +18,7 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
     private readonly IAuthUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly ITokenRevocationService _tokenRevocationService;
+    private readonly IOrganizationMembershipIntegrationService _orgMembershipService;
 
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
@@ -22,7 +26,8 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
         IJwtTokenGenerator jwtTokenGenerator,
         IAuthUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider,
-        ITokenRevocationService tokenRevocationService)
+        ITokenRevocationService tokenRevocationService,
+        IOrganizationMembershipIntegrationService orgMembershipService)
     {
         _refreshTokenRepository = refreshTokenRepository;
         _authUserLookupService = authUserLookupService;
@@ -30,6 +35,7 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
         _tokenRevocationService = tokenRevocationService;
+        _orgMembershipService = orgMembershipService;
     }
 
     public async Task<Result<RefreshTokenResponse>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
@@ -64,14 +70,24 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
             user.UserId,
             user.Email,
             user.FirstName,
-            user.LastName);
+            user.LastName,
+            await ResolveUserRolesAsync(user.UserId, cancellationToken));
 
         var newRefreshTokenResult = RefreshTokenAggregate.Create(user.UserId, _dateTimeProvider.UtcNow, validityDays: 7);
         if (newRefreshTokenResult.IsFailure)
             return Result<RefreshTokenResponse>.Failure(newRefreshTokenResult.Error);
 
         await _refreshTokenRepository.AddAsync(newRefreshTokenResult.Value, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (ConcurrencyException)
+        {
+            return Result<RefreshTokenResponse>.Failure(
+                Error.Conflict(ErrorCodes.AuthTokenAlreadyUsed, "This refresh token has already been used. Please login again."));
+        }
 
         if (!string.IsNullOrWhiteSpace(request.AccessToken))
         {
@@ -84,5 +100,22 @@ internal sealed class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenC
             newRefreshTokenResult.Value.ExpiresAt);
 
         return Result<RefreshTokenResponse>.Success(response);
+    }
+
+    private async Task<List<string>> ResolveUserRolesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var roles = new List<string> { Roles.Member };
+        var orgIds = await _orgMembershipService.GetOrganizationIdsForUserAsync(userId, cancellationToken);
+
+        foreach (var orgId in orgIds)
+        {
+            if (await _orgMembershipService.IsUserOrgAdminOrOwnerAsync(orgId, userId, cancellationToken))
+            {
+                roles.Add(Roles.Admin);
+                break;
+            }
+        }
+
+        return roles;
     }
 }

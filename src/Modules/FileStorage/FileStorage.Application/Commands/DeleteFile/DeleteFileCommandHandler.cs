@@ -38,23 +38,12 @@ internal sealed class DeleteFileCommandHandler : ICommandHandler<DeleteFileComma
         if (_currentUserService.UserId is not { } currentUserId)
             return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
-        // Only owner can delete
-        if (fileMetadata.UploadedBy != currentUserId)
-            return Result.Failure(
-                Error.Forbidden(ErrorCodes.FileNotOwner, "Only the owner can delete this file"));
+        // Soft delete — physical file stays on disk for 7 days
+        var result = fileMetadata.SoftDelete(currentUserId, DateTime.UtcNow);
+        if (result.IsFailure)
+            return result;
 
-        // Delete physical file
-        var deleteResult = await _fileStorageService.DeleteFileAsync(
-            fileMetadata.StoragePath,
-            cancellationToken);
-
-        if (deleteResult.IsFailure)
-            return deleteResult;
-
-        // Delete metadata
-        await _fileMetadataRepository.DeleteAsync(fileMetadata, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-
         return Result.Success();
     }
 }

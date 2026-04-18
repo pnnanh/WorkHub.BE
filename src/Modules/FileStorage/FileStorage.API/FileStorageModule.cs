@@ -1,6 +1,7 @@
 ﻿using BuildingBlocks.Persistence;
 using FileStorage.Application;
 using FileStorage.Application.ReadStores;
+using FileStorage.Application.Services;
 using FileStorage.Domain.Repositories;
 using FileStorage.Domain.Services;
 using FileStorage.Infrastructure.EF;
@@ -29,6 +30,7 @@ public static class FileStorageModule
 
         // Services
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
+        services.AddScoped<IFileAccessService, FileAccessService>();
 
         // CQRS handlers + FluentValidation
         services.AddModuleCqrs<FileStorageApplicationMarker>();

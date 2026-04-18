@@ -1,6 +1,7 @@
 using BuildingBlocks.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace WorkHub.OutboxWorker.Services;
 
@@ -8,22 +9,21 @@ public sealed class CleanupService : ICleanupService
 {
     private readonly OutboxDbContext _outboxContext;
     private readonly ILogger<CleanupService> _logger;
-
-    private const int NotificationRetentionDays = 30;
-    private const int FileRetentionDays = 7;
-    private const int OutboxRetentionDays = 7;
+    private readonly DataRetentionOptions _retention;
 
     public CleanupService(
         OutboxDbContext outboxContext,
+        IOptions<DataRetentionOptions> retentionOptions,
         ILogger<CleanupService> logger)
     {
         _outboxContext = outboxContext;
         _logger = logger;
+        _retention = retentionOptions.Value;
     }
 
     public async Task CleanupOldNotificationsAsync(CancellationToken cancellationToken)
     {
-        var cutoffDate = DateTime.UtcNow.AddDays(-NotificationRetentionDays);
+        var cutoffDate = DateTime.UtcNow.AddDays(-_retention.NotificationRetentionDays);
         _logger.LogInformation("Cleaning soft-deleted notifications older than {CutoffDate}", cutoffDate);
 
         try
@@ -62,7 +62,7 @@ public sealed class CleanupService : ICleanupService
 
     public async Task CleanupSoftDeletedFilesAsync(CancellationToken cancellationToken)
     {
-        var cutoffDate = DateTime.UtcNow.AddDays(-FileRetentionDays);
+        var cutoffDate = DateTime.UtcNow.AddDays(-_retention.FileRetentionDays);
         _logger.LogInformation("Cleaning soft-deleted files older than {CutoffDate}", cutoffDate);
 
         try
@@ -104,7 +104,7 @@ public sealed class CleanupService : ICleanupService
 
     public async Task CleanupProcessedOutboxMessagesAsync(CancellationToken cancellationToken)
     {
-        var cutoffDate = DateTime.UtcNow.AddDays(-OutboxRetentionDays);
+        var cutoffDate = DateTime.UtcNow.AddDays(-_retention.OutboxRetentionDays);
 
         try
         {
@@ -125,6 +125,34 @@ public sealed class CleanupService : ICleanupService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error cleaning up outbox messages");
+            throw;
+        }
+    }
+
+    public async Task CleanupOldAuditLogsAsync(CancellationToken cancellationToken)
+    {
+        var cutoffDate = DateTime.UtcNow.AddDays(-_retention.AuditLogRetentionDays);
+        _logger.LogInformation("Cleaning audit logs older than {CutoffDate}", cutoffDate);
+
+        try
+        {
+            var deleted = await _outboxContext.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM auditlog.AuditLogs WHERE Timestamp < {cutoffDate}",
+                cancellationToken);
+
+            if (deleted > 0)
+            {
+                _logger.LogInformation("Cleaned {Count} audit log entries older than {CutoffDate}",
+                    deleted, cutoffDate);
+            }
+            else
+            {
+                _logger.LogDebug("No old audit log entries to clean up");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error cleaning up audit logs");
             throw;
         }
     }

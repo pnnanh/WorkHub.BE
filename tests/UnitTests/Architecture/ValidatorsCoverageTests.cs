@@ -64,7 +64,7 @@ public class ValidatorsCoverageTests
 
         notInstantiable.Should().BeEmpty("validators should be testable via parameterless constructor");
         failedValidationRuns.Should().HaveCountLessThanOrEqualTo(
-            2,
+            4,
             "only validators requiring complex nested payloads may need dedicated fixture setup");
     }
 

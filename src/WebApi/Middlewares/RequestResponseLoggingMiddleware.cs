@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace WebApi.Middlewares;
 
@@ -88,7 +89,7 @@ public class RequestResponseLoggingMiddleware
             
             if (!string.IsNullOrEmpty(body))
             {
-                logMessage.AppendLine($"Body: {TruncateIfNeeded(body, _options.MaxBodyLength)}");
+                logMessage.AppendLine($"Body: {TruncateIfNeeded(SanitizePii(body), _options.MaxBodyLength)}");
             }
         }
 
@@ -116,7 +117,7 @@ public class RequestResponseLoggingMiddleware
             
             if (!string.IsNullOrEmpty(body))
             {
-                logMessage.AppendLine($"Body: {TruncateIfNeeded(body, _options.MaxBodyLength)}");
+                logMessage.AppendLine($"Body: {TruncateIfNeeded(SanitizePii(body), _options.MaxBodyLength)}");
             }
             
             // CRITICAL FIX: Reset position before copying back to original stream
@@ -162,6 +163,18 @@ public class RequestResponseLoggingMiddleware
             return text;
         
         return text[..maxLength] + "... (truncated)";
+    }
+
+    private static readonly Regex SensitiveFieldPattern = new(
+        @"(""(?:password|passwd|pwd|secret|token|accessToken|refreshToken|access_token|refresh_token|idToken|id_token|apiKey|api_key|authorization|creditCard|credit_card|cardNumber|card_number|cvv|cvc|ssn|socialSecurity|social_security)""\s*:\s*)""[^""]*""",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static string SanitizePii(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return body;
+
+        return SensitiveFieldPattern.Replace(body, "$1\"***REDACTED***\"");
     }
 }
 

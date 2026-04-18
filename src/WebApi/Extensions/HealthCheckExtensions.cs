@@ -60,6 +60,11 @@ public static class HealthCheckExtensions
             Predicate = check => check.Tags.Contains("ready")
         });
 
+        app.MapHealthChecks("/health/outbox", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+        {
+            Predicate = check => string.Equals(check.Name, "outbox", StringComparison.OrdinalIgnoreCase)
+        });
+
         return app;
     }
 }

@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.Results;
+using BuildingBlocks.Validation;
 using Notifications.Domain.Events;
 using SharedKernel.Domain.Enums;
 
@@ -81,14 +82,17 @@ public sealed class Notification : AggregateRoot<NotificationId>
             return Result<Notification>.Failure(
                 Error.Validation(ErrorCodes.NotificationMessageTooLong, "Message cannot exceed 1000 characters"));
 
+        var sanitizedTitle = TextSanitizer.SanitizePlainText(title);
+        var sanitizedMessage = TextSanitizer.SanitizePlainText(message);
+
         var id = NotificationId.New();
         var notification = new Notification(
             id,
             userId,
             type,
             priority,
-            title,
-            message,
+            sanitizedTitle,
+            sanitizedMessage,
             data,
             relatedEntityType,
             relatedEntityId,
@@ -99,8 +103,8 @@ public sealed class Notification : AggregateRoot<NotificationId>
             id.Value,
             userId,
             type,
-            title,
-            message,
+            sanitizedTitle,
+            sanitizedMessage,
             priority));
 
         return Result<Notification>.Success(notification);

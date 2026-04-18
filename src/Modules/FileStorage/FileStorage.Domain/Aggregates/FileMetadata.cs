@@ -20,6 +20,7 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
     public string? RelatedEntityType { get; private set; }
     public Guid? RelatedEntityId { get; private set; }
     public FileAccessControl AccessControl { get; private set; }
+    public Guid? DeletedBy { get; private set; }
 
     private FileMetadata() { } // EF Core
 
@@ -120,32 +121,66 @@ public sealed class FileMetadata : AggregateRoot<FileMetadataId>
         AccessControl = newAccessControl;
 
         return Result.Success();
-            }
+    }
 
-            public bool CanAccessBy(Guid userId)
-            {
-                if (AccessControl == FileAccessControl.Public)
-                    return true;
+    public bool CanAccessBy(Guid userId)
+    {
+        if (AccessControl == FileAccessControl.Public)
+            return true;
 
-                if (UploadedBy == userId)
-                    return true;
+        if (UploadedBy == userId)
+            return true;
 
-                // For Restricted, additional logic would check permissions table
-                return false;
-            }
+        // For Restricted, additional logic would check permissions table
+        return false;
+    }
 
-            public Result UpdateFileName(string? newFileName)
-            {
-                if (string.IsNullOrWhiteSpace(newFileName))
-                    return Result.Failure(
-                        Error.Validation(ErrorCodes.FileMetadataFileNameRequired, "File name is required"));
+    public Result UpdateFileName(string? newFileName)
+    {
+        if (string.IsNullOrWhiteSpace(newFileName))
+            return Result.Failure(
+                Error.Validation(ErrorCodes.FileMetadataFileNameRequired, "File name is required"));
 
-                if (newFileName.Length > 255)
-                    return Result.Failure(
-                        Error.Validation(ErrorCodes.FileMetadataFileNameTooLong, "File name cannot exceed 255 characters"));
+        if (newFileName.Length > 255)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.FileMetadataFileNameTooLong, "File name cannot exceed 255 characters"));
 
-                OriginalFileName = newFileName;
+        OriginalFileName = newFileName;
 
-                return Result.Success();
-            }
-        }
+        return Result.Success();
+    }
+
+    public Result SoftDelete(Guid deletedBy, DateTime utcNow)
+    {
+        if (IsDeleted)
+            return Result.Success(); // Idempotent
+
+        if (UploadedBy != deletedBy)
+            return Result.Failure(Error.Forbidden(
+                ErrorCodes.FileNotOwner, "Only the owner can delete this file"));
+
+        IsDeleted = true;
+        DeletedAt = utcNow;
+        DeletedBy = deletedBy;
+
+        RaiseDomainEvent(new FileDeletedIntegrationEvent(Id.Value, UploadedBy, utcNow));
+        return Result.Success();
+    }
+
+    public Result Restore(Guid restoredBy, DateTime utcNow)
+    {
+        if (!IsDeleted)
+            return Result.Failure(Error.Validation(
+                ErrorCodes.FileNotDeleted, "File is not deleted"));
+
+        // 7-day retention window
+        if (DeletedAt.HasValue && (utcNow - DeletedAt.Value).TotalDays > 7)
+            return Result.Failure(Error.Validation(
+                ErrorCodes.FileRestoreExpired, "Restore window (7 days) has expired"));
+
+        IsDeleted = false;
+        DeletedAt = null;
+        DeletedBy = null;
+        return Result.Success();
+    }
+}

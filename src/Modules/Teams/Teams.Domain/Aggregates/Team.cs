@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Persistence;
 using BuildingBlocks.Results;
 using Teams.Domain.Entities;
 using Teams.Domain.Events;
@@ -8,7 +9,7 @@ using SharedKernel.Domain.Enums;
 
 namespace Teams.Domain.Aggregates;
 
-public sealed class Team : AggregateRoot<TeamId>
+public sealed class Team : AggregateRoot<TeamId>, IOrganizationScoped, ISoftDeletable
 {
     private readonly List<TeamMember> _members = new();
 

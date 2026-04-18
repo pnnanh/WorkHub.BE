@@ -84,4 +84,24 @@ public sealed class OutboxBackgroundService : BackgroundService
         var delayedSeconds = _options.ProcessingIntervalSeconds * Math.Pow(2, _consecutiveFailures - 1);
         return TimeSpan.FromSeconds(Math.Min(delayedSeconds, 300));
     }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Outbox Background Service shutting down gracefully...");
+
+        try
+        {
+            // Process any remaining messages before shutdown
+            using var scope = _scopeFactory.CreateScope();
+            var processor = scope.ServiceProvider.GetRequiredService<OutboxProcessor>();
+            await processor.ProcessAsync(cancellationToken);
+            _logger.LogInformation("Final outbox batch processed successfully");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to process final outbox batch during shutdown");
+        }
+
+        await base.StopAsync(cancellationToken);
+    }
 }

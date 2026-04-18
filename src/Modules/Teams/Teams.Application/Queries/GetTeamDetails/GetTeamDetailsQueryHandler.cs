@@ -3,6 +3,7 @@ using BuildingBlocks.Results;
 using Teams.Application.Services;
 using Teams.Domain.Aggregates;
 using Teams.Domain.Repositories;
+using SharedKernel.Interfaces;
 
 namespace Teams.Application.Queries.GetTeamDetails;
 
@@ -11,19 +12,29 @@ internal sealed class GetTeamDetailsQueryHandler
 {
     private readonly ITeamRepository _teamRepository;
     private readonly ITeamMembershipLookupService _teamMembershipLookupService;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IOrganizationMembershipIntegrationService _orgMembershipService;
 
     public GetTeamDetailsQueryHandler(
         ITeamRepository teamRepository,
-        ITeamMembershipLookupService teamMembershipLookupService)
+        ITeamMembershipLookupService teamMembershipLookupService,
+        ICurrentUserService currentUserService,
+        IOrganizationMembershipIntegrationService orgMembershipService)
     {
         _teamRepository = teamRepository;
         _teamMembershipLookupService = teamMembershipLookupService;
+        _currentUserService = currentUserService;
+        _orgMembershipService = orgMembershipService;
     }
 
     public async Task<Result<TeamDetailsDto>> Handle(
         GetTeamDetailsQuery request,
         CancellationToken cancellationToken)
     {
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Result<TeamDetailsDto>.Failure(
+                Error.Unauthorized(ErrorCodes.AuthUnauthorized, "User must be authenticated"));
+
         var team = await _teamRepository.GetByIdAsync(
             TeamId.From(request.TeamId),
             cancellationToken);
@@ -32,6 +43,13 @@ internal sealed class GetTeamDetailsQueryHandler
         {
             return Result<TeamDetailsDto>.Failure(
                 Error.NotFound(ErrorCodes.TeamNotFound, "Team not found"));
+        }
+
+        if (!await _orgMembershipService.IsUserMemberOfOrganizationAsync(
+                team.OrganizationId, currentUserId, cancellationToken))
+        {
+            return Result<TeamDetailsDto>.Failure(
+                Error.Forbidden(ErrorCodes.OrganizationNotAuthorized, "You are not a member of this organization"));
         }
 
         var leadName = await _teamMembershipLookupService.GetUserDisplayNameAsync(

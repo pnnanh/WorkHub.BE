@@ -7,6 +7,7 @@ using Auth.Application.Commands.Register;
 using Auth.Application.Commands.ResendVerification;
 using Auth.Application.Commands.ResetPassword;
 using Auth.Application.Commands.VerifyEmail;
+using Auth.Application.Queries.GetPermissions;
 using Auth.Application.Queries.GetVerificationStatus;
 using BuildingBlocks.Api;
 using BuildingBlocks.Results;
@@ -15,6 +16,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Auth.API.Responses;
+using SharedKernel.Interfaces;
 
 namespace Auth.API.Controllers;
 
@@ -23,10 +25,12 @@ namespace Auth.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IRequestSender _sender;
+    private readonly ICurrentUserService _currentUserService;
 
-    public AuthController(IRequestSender sender)
+    public AuthController(IRequestSender sender, ICurrentUserService currentUserService)
     {
         _sender = sender;
+        _currentUserService = currentUserService;
     }
 
     /// <summary>
@@ -94,6 +98,24 @@ public class AuthController : ControllerBase
         var query = new GetVerificationStatusQuery(email);
         var result = await _sender.Send(query, cancellationToken);
 
+        return result.ToActionResult(Ok);
+    }
+
+    /// <summary>
+    /// Get effective permissions for current user.
+    /// </summary>
+    [HttpGet("permissions")]
+    [Authorize]
+    [ProducesResponseType(typeof(GetPermissionsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetPermissions(CancellationToken cancellationToken)
+    {
+        if (_currentUserService.UserId is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var result = await _sender.Send(new GetPermissionsQuery(userId), cancellationToken);
         return result.ToActionResult(Ok);
     }
 

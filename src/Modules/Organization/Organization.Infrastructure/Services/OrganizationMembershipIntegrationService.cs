@@ -8,10 +8,14 @@ namespace Organization.Infrastructure.Services;
 public sealed class OrganizationMembershipIntegrationService : IOrganizationMembershipIntegrationService
 {
     private readonly IOrganizationRepository _organizationRepository;
+    private readonly IMembershipCache _membershipCache;
 
-    public OrganizationMembershipIntegrationService(IOrganizationRepository organizationRepository)
+    public OrganizationMembershipIntegrationService(
+        IOrganizationRepository organizationRepository,
+        IMembershipCache membershipCache)
     {
         _organizationRepository = organizationRepository;
+        _membershipCache = membershipCache;
     }
 
     public async Task<bool> OrganizationExistsAsync(
@@ -27,8 +31,15 @@ public sealed class OrganizationMembershipIntegrationService : IOrganizationMemb
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), cancellationToken);
-        return organization is not null && organization.Members.Any(m => m.UserId == userId);
+        return await _membershipCache.GetOrSetIsUserMemberOfOrganizationAsync(
+            organizationId,
+            userId,
+            async ct =>
+            {
+                var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), ct);
+                return organization is not null && organization.Members.Any(m => m.UserId == userId);
+            },
+            cancellationToken);
     }
 
     public async Task<bool> IsUserOrgAdminOrOwnerAsync(
@@ -36,33 +47,74 @@ public sealed class OrganizationMembershipIntegrationService : IOrganizationMemb
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), cancellationToken);
-        return organization is not null && organization.IsAdminOrOwner(userId);
+        return await _membershipCache.GetOrSetIsUserOrgAdminOrOwnerAsync(
+            organizationId,
+            userId,
+            async ct =>
+            {
+                var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), ct);
+                return organization is not null && organization.IsAdminOrOwner(userId);
+            },
+            cancellationToken);
     }
 
     public async Task<List<Guid>> GetOrganizationIdsForUserAsync(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var organizations = await _organizationRepository.GetByUserIdAsync(userId, cancellationToken);
-        return organizations.Select(organization => organization.Id.Value).ToList();
+        return await _membershipCache.GetOrSetOrganizationIdsForUserAsync(
+            userId,
+            async ct =>
+            {
+                var organizations = await _organizationRepository.GetByUserIdAsync(userId, ct);
+                return organizations.Select(organization => organization.Id.Value).ToList();
+            },
+            cancellationToken);
     }
 
     public async Task<List<Guid>> GetAdminAndOwnerUserIdsAsync(
         Guid organizationId,
         CancellationToken cancellationToken = default)
     {
-        var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), cancellationToken);
-        if (organization is null)
-        {
-            return new List<Guid>();
-        }
+        return await _membershipCache.GetOrSetOrganizationAdminAndOwnerUserIdsAsync(
+            organizationId,
+            async ct =>
+            {
+                var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), ct);
+                if (organization is null)
+                {
+                    return new List<Guid>();
+                }
 
-        return organization.Members
-            .Where(member => member.Role == OrganizationMemberRole.Admin || member.Role == OrganizationMemberRole.Owner)
-            .Select(member => member.UserId)
-            .Distinct()
-            .ToList();
+                return organization.Members
+                    .Where(member => member.Role == OrganizationMemberRole.Admin || member.Role == OrganizationMemberRole.Owner)
+                    .Select(member => member.UserId)
+                    .Distinct()
+                    .ToList();
+            },
+            cancellationToken);
+    }
+
+    public async Task<List<Guid>> GetMemberUserIdsAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _membershipCache.GetOrSetOrganizationMemberUserIdsAsync(
+            organizationId,
+            async ct =>
+            {
+                var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(organizationId), ct);
+                if (organization is null)
+                {
+                    return new List<Guid>();
+                }
+
+                return organization.Members
+                    .Select(member => member.UserId)
+                    .Distinct()
+                    .ToList();
+            },
+            cancellationToken);
     }
 
 }

@@ -38,6 +38,7 @@ internal sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
         builder.UseSetting("ASPNETCORE_ENVIRONMENT", "Testing");
+        builder.UseSetting("DOTNET_ENVIRONMENT", "Testing");
         builder.UseSetting("Jwt:SecretKey", "ThisIsATestJwtSecretKeyWithAtLeast32Chars!");
         builder.UseSetting("Jwt:Issuer", "WorkHub.Tests");
         builder.UseSetting("Jwt:Audience", "WorkHub.Tests.Client");

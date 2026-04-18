@@ -1,7 +1,9 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using SharedKernel.Authorization;
 using SharedKernel.Domain.Enums;
 using SharedKernel.Application;
+using SharedKernel.Interfaces;
 using Auth.Application.Services;
 using Auth.Domain.Aggregates;
 using Auth.Domain.Repositories;
@@ -21,6 +23,7 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
     private readonly IAuthUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IOrganizationMembershipIntegrationService _orgMembershipService;
 
     public LoginCommandHandler(
         IAuthUserLookupService authUserLookupService,
@@ -28,7 +31,8 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
         IRefreshTokenRepository refreshTokenRepository,
         IJwtTokenGenerator jwtTokenGenerator,
         IAuthUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        IOrganizationMembershipIntegrationService orgMembershipService)
     {
         _authUserLookupService = authUserLookupService;
         _loginAttemptRepository = loginAttemptRepository;
@@ -36,6 +40,7 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
         _jwtTokenGenerator = jwtTokenGenerator;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _orgMembershipService = orgMembershipService;
     }
 
     public async Task<Result<LoginResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -97,7 +102,8 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
             user.UserId,
             user.Email,
             user.FirstName,
-            user.LastName);
+            user.LastName,
+            await ResolveUserRolesAsync(user.UserId, cancellationToken));
 
         var refreshTokenResult = RefreshTokenAggregate.Create(user.UserId, utcNow, validityDays: 7);
         if (refreshTokenResult.IsFailure)
@@ -116,5 +122,22 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
             user.LastName);
 
         return Result<LoginResponse>.Success(response);
+    }
+
+    private async Task<List<string>> ResolveUserRolesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var roles = new List<string> { Roles.Member };
+        var orgIds = await _orgMembershipService.GetOrganizationIdsForUserAsync(userId, cancellationToken);
+
+        foreach (var orgId in orgIds)
+        {
+            if (await _orgMembershipService.IsUserOrgAdminOrOwnerAsync(orgId, userId, cancellationToken))
+            {
+                roles.Add(Roles.Admin);
+                break;
+            }
+        }
+
+        return roles;
     }
 }

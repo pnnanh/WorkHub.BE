@@ -9,6 +9,18 @@ namespace UnitTests.Tasks;
 
 public class GetTaskDetailsQueryHandlerTests
 {
+    private static (ICurrentUserService, IOrganizationMembershipIntegrationService) MockAuthServices(Guid userId)
+    {
+        var currentUserService = Substitute.For<ICurrentUserService>();
+        currentUserService.UserId.Returns(userId);
+        currentUserService.IsAuthenticated.Returns(true);
+
+        var orgMembershipService = Substitute.For<IOrganizationMembershipIntegrationService>();
+        orgMembershipService.IsUserMemberOfOrganizationAsync(
+            Arg.Any<Guid>(), userId, Arg.Any<CancellationToken>()).Returns(true);
+
+        return (currentUserService, orgMembershipService);
+    }
     [Fact(DisplayName = "TASKS-P1-DETAILS-01 GetTaskDetails should map creator and assignee display names")]
     public async System.Threading.Tasks.Task Handle_ShouldMapCreatorAndAssigneeNames()
     {
@@ -37,7 +49,8 @@ public class GetTaskDetailsQueryHandlerTests
                 "Hopper",
                 UserStatus.Active));
 
-        var handler = new GetTaskDetailsQueryHandler(taskRepository, userIdentityIntegrationService);
+        var auth = MockAuthServices(creatorId);
+        var handler = new GetTaskDetailsQueryHandler(taskRepository, userIdentityIntegrationService, auth.Item1, auth.Item2);
 
         var result = await handler.Handle(new GetTaskDetailsQuery(task.Id.Value), cancellationToken);
 
@@ -74,7 +87,8 @@ public class GetTaskDetailsQueryHandlerTests
                 "",
                 UserStatus.Active));
 
-        var handler = new GetTaskDetailsQueryHandler(taskRepository, userIdentityIntegrationService);
+        var auth = MockAuthServices(creatorId);
+        var handler = new GetTaskDetailsQueryHandler(taskRepository, userIdentityIntegrationService, auth.Item1, auth.Item2);
 
         var result = await handler.Handle(new GetTaskDetailsQuery(task.Id.Value), cancellationToken);
 
