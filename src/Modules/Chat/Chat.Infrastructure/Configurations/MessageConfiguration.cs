@@ -61,6 +61,12 @@ public sealed class MessageConfiguration : IEntityTypeConfiguration<MessageAggre
         builder.Property(m => m.PinnedById);
         builder.Property(m => m.PinnedAt);
 
+        // L-1: per-room monotonic sequence number (Redis INCR)
+        builder.Property(m => m.SequenceNumber).IsRequired().HasDefaultValue(0L);
+
+        // L-2: client-provided idempotency key for safe message retries
+        builder.Property(m => m.ClientMessageId);
+
         builder.HasMany<Domain.Entities.MessageReaction>("_reactions")
             .WithOne()
             .HasForeignKey("MessageId_FK")
@@ -73,6 +79,11 @@ public sealed class MessageConfiguration : IEntityTypeConfiguration<MessageAggre
         builder.HasIndex(m => m.ChatRoomId);
         builder.HasIndex(m => m.SenderId);
         builder.HasIndex(m => m.SentAt);
+        // Support ordering by sequence within a room
+        builder.HasIndex(m => new { m.ChatRoomId, m.SequenceNumber }).IsUnique();
+        // Support idempotency lookups
+        builder.HasIndex(m => m.ClientMessageId)
+            .HasFilter("[ClientMessageId] IS NOT NULL");
 
         builder.Ignore(m => m.Reactions);
         builder.Ignore(m => m.DomainEvents);

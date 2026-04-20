@@ -8,7 +8,7 @@ public sealed record CreateMeetingParams(
     string Title,
     DateTime StartTime,
     DateTime EndTime,
-    Guid? OrganizationId = null,
+    Guid OrganizationId,
     Guid? TeamId = null,
     string? Description = null,
     string? Location = null,

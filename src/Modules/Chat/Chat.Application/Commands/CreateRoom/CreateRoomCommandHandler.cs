@@ -13,17 +13,20 @@ internal sealed class CreateRoomCommandHandler : ICommandHandler<CreateRoomComma
     private readonly ICurrentUserService _currentUserService;
     private readonly IChatUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IOrganizationContext _organizationContext;
 
     public CreateRoomCommandHandler(
         IChatRoomRepository chatRoomRepository,
         ICurrentUserService currentUserService,
         IChatUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        IOrganizationContext organizationContext)
     {
         _chatRoomRepository = chatRoomRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _organizationContext = organizationContext;
     }
 
     public async Task<Result<Guid>> Handle(CreateRoomCommand request, CancellationToken cancellationToken)
@@ -48,6 +51,7 @@ internal sealed class CreateRoomCommandHandler : ICommandHandler<CreateRoomComma
             request.Type,
             currentUserId,
             request.MemberIds,
+            _organizationContext.OrganizationId ?? Guid.Empty,
             _dateTimeProvider.UtcNow);
 
         if (roomResult.IsFailure)

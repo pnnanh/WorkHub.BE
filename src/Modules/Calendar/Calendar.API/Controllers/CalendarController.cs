@@ -4,6 +4,8 @@ using BuildingBlocks.Api;
 using BuildingBlocks.Results;
 using Calendar.API.Requests;
 using Calendar.Application.Commands.AddAttendee;
+using Calendar.Application.Commands.CancelOccurrence;
+using Calendar.Application.Commands.CancelRecurringSeries;
 using Calendar.Application.Commands.CreateEvent;
 using Calendar.Application.Commands.DeleteEvent;
 using Calendar.Application.Commands.MarkLeave;
@@ -46,7 +48,9 @@ public sealed class CalendarController : ControllerBase
             request.EventType,
             request.Location,
             request.IsAllDay,
-            request.AttendeeIds);
+            request.AttendeeIds,
+            request.TimeZoneId,
+            request.Recurrence);
 
         var result = await _sender.Send(command, cancellationToken);
 
@@ -188,5 +192,27 @@ public sealed class CalendarController : ControllerBase
 
             return result.ToActionResult(Ok);
         }
-    }
 
+        // L-6: Cancel a single occurrence of a recurring event
+        [HttpDelete("events/{id:guid}/occurrences")]
+        public async Task<IActionResult> CancelOccurrence(
+            Guid id,
+            [FromBody] CancelOccurrenceRequest request,
+            CancellationToken cancellationToken)
+        {
+            var command = new CancelOccurrenceCommand(id, request.OccurrenceStartUtc);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.ToActionResult(NoContent());
+        }
+
+        // L-6: Cancel all future occurrences (the entire series)
+        [HttpDelete("events/{id:guid}/series")]
+        public async Task<IActionResult> CancelSeries(Guid id, CancellationToken cancellationToken)
+        {
+            var command = new CancelRecurringSeriesCommand(id);
+            var result = await _sender.Send(command, cancellationToken);
+
+            return result.ToActionResult(NoContent());
+        }
+    }

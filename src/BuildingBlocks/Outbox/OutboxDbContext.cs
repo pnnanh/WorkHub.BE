@@ -52,8 +52,9 @@ public sealed class OutboxDbContext : DbContext
 
         outboxEntity.Property(x => x.Error);
         outboxEntity.Property(x => x.RetryCount).IsRequired();
+        outboxEntity.Property(x => x.Priority).IsRequired().HasDefaultValue(OutboxPriority.Normal);
 
-        outboxEntity.HasIndex(x => new { x.ProcessedOnUtc, x.CreatedOnUtc });
+        outboxEntity.HasIndex(x => new { x.ProcessedOnUtc, x.Priority, x.CreatedOnUtc });
         outboxEntity.HasIndex(x => new { x.AggregateId, x.CreatedOnUtc });
     }
 

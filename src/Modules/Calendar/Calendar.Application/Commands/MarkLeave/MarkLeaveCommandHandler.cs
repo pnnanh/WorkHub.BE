@@ -14,17 +14,20 @@ internal sealed class MarkLeaveCommandHandler : ICommandHandler<MarkLeaveCommand
     private readonly ICurrentUserService _currentUserService;
     private readonly ICalendarUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IOrganizationContext _organizationContext;
 
     public MarkLeaveCommandHandler(
         ICalendarEventRepository calendarEventRepository,
         ICurrentUserService currentUserService,
         ICalendarUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        IOrganizationContext organizationContext)
     {
         _calendarEventRepository = calendarEventRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _organizationContext = organizationContext;
     }
 
     public async Task<Result<Guid>> Handle(MarkLeaveCommand request, CancellationToken cancellationToken)
@@ -38,6 +41,7 @@ internal sealed class MarkLeaveCommandHandler : ICommandHandler<MarkLeaveCommand
 
         var parameters = new CreateCalendarEventParams(
             CreatorId: currentUserId,
+            OrganizationId: _organizationContext.OrganizationId ?? Guid.Empty,
             Title: $"{request.LeaveType} Leave",
             StartTime: startOfDay,
             EndTime: endOfDay,

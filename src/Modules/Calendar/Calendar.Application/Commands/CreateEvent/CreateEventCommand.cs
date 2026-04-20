@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using Calendar.Domain.ValueObjects;
 using SharedKernel.Domain.Enums;
 
 namespace Calendar.Application.Commands.CreateEvent;
@@ -12,4 +13,6 @@ public sealed record CreateEventCommand(
     EventType EventType,
     string? Location,
     bool IsAllDay,
-    List<Guid>? AttendeeIds) : ICommand<Result<Guid>>;
+    List<Guid>? AttendeeIds,
+    string? TimeZoneId = null,
+    RecurrenceRule? Recurrence = null) : ICommand<Result<Guid>>, IRequiresOrganizationContext;

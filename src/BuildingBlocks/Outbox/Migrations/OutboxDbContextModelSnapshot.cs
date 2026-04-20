@@ -155,6 +155,11 @@ namespace BuildingBlocks.Outbox.Migrations
                     b.Property<Guid>("MessageId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Priority")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime?>("ProcessedOnUtc")
                         .HasColumnType("datetime2");
 
@@ -168,7 +173,7 @@ namespace BuildingBlocks.Outbox.Migrations
 
                     b.HasIndex("AggregateId", "CreatedOnUtc");
 
-                    b.HasIndex("ProcessedOnUtc", "CreatedOnUtc");
+                    b.HasIndex("ProcessedOnUtc", "Priority", "CreatedOnUtc");
 
                     b.ToTable("OutboxMessages", "buildingblocks");
                 });

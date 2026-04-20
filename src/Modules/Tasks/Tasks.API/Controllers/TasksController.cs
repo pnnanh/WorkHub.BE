@@ -31,6 +31,9 @@ using Tasks.Application.Commands.UpdateTask;
 using Tasks.Application.Commands.BulkUpdateTaskStatus;
 using Tasks.Application.Commands.BulkAssignTask;
 using Tasks.Application.Commands.BulkCancelTasks;
+using Tasks.Application.Commands.BulkDeleteTasks;
+using Tasks.Application.Commands.AddTaskBlocker;
+using Tasks.Application.Commands.RemoveTaskBlocker;
 using Tasks.Application.Queries.GetOverdueTasks;
 using Tasks.Application.Queries.GetTaskAttachments;
 using Tasks.Application.Queries.GetTaskComments;
@@ -452,6 +455,33 @@ public sealed class TasksController : ControllerBase
     public async Task<IActionResult> BulkCancel([FromBody] BulkCancelTasksRequest request, CancellationToken cancellationToken)
     {
         var command = new BulkCancelTasksCommand(request.TaskIds);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
+    [HttpDelete("bulk")]
+    public async Task<IActionResult> BulkDelete([FromBody] BulkDeleteTasksRequest request, CancellationToken cancellationToken)
+    {
+        var command = new BulkDeleteTasksCommand(request.TaskIds);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
+    [HttpPost("{taskId:guid}/blockers")]
+    public async Task<IActionResult> AddBlocker(Guid taskId, [FromBody] AddTaskBlockerRequest request, CancellationToken cancellationToken)
+    {
+        var command = new AddTaskBlockerCommand(taskId, request.BlockerTaskId);
+        var result = await _sender.Send(command, cancellationToken);
+
+        return result.ToActionResult(NoContent());
+    }
+
+    [HttpDelete("{taskId:guid}/blockers/{blockerTaskId:guid}")]
+    public async Task<IActionResult> RemoveBlocker(Guid taskId, Guid blockerTaskId, CancellationToken cancellationToken)
+    {
+        var command = new RemoveTaskBlockerCommand(taskId, blockerTaskId);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());

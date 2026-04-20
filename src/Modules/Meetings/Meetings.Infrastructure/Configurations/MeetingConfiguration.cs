@@ -29,7 +29,8 @@ public sealed class MeetingConfiguration : IEntityTypeConfiguration<MeetingAggre
         builder.Property(m => m.OrganizerId)
             .IsRequired();
 
-        builder.Property(m => m.OrganizationId);
+        builder.Property(m => m.OrganizationId)
+            .IsRequired();
 
         builder.Property(m => m.TeamId);
 

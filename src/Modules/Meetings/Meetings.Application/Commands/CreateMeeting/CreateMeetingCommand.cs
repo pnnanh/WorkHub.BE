@@ -13,4 +13,4 @@ public sealed record CreateMeetingCommand(
     string? Location,
     string? MeetingUrl,
     List<Guid>? AttendeeIds,
-    bool RequiredAttendees) : ICommand<Result<Guid>>;
+    bool RequiredAttendees) : ICommand<Result<Guid>>, IRequiresOrganizationContext;

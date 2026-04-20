@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using Chat.Application.Services;
 using Chat.Domain.Aggregates;
 using Chat.Domain.Repositories;
 using SharedKernel.Application;
@@ -16,25 +17,37 @@ internal sealed class SendMessageCommandHandler : ICommandHandler<SendMessageCom
     private readonly ICurrentUserService _currentUserService;
     private readonly IChatUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IChatSequenceService _sequenceService;
 
     public SendMessageCommandHandler(
         IChatRoomRepository chatRoomRepository,
         IMessageRepository messageRepository,
         ICurrentUserService currentUserService,
         IChatUnitOfWork unitOfWork,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        IChatSequenceService sequenceService)
     {
         _chatRoomRepository = chatRoomRepository;
         _messageRepository = messageRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _sequenceService = sequenceService;
     }
 
     public async Task<Result<Guid>> Handle(SendMessageCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
             return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+
+        // L-2: Client idempotency key deduplication — safe retry on network timeout
+        if (request.ClientMessageId.HasValue)
+        {
+            var existing = await _messageRepository.GetByClientMessageIdAsync(
+                request.ClientMessageId.Value, cancellationToken);
+            if (existing is not null)
+                return Result<Guid>.Success(existing.Id.Value);
+        }
 
         // Verify user is member of room
         var room = await _chatRoomRepository.GetByIdAsync(
@@ -48,11 +61,16 @@ internal sealed class SendMessageCommandHandler : ICommandHandler<SendMessageCom
             return Result<Guid>.Failure(
                 Error.Forbidden(ErrorCodes.ChatRoomNotMember, "User is not a member of this room"));
 
+        // L-1: Assign monotonic per-room sequence number via Redis INCR
+        var sequenceNumber = await _sequenceService.NextSequenceAsync(request.RoomId, cancellationToken);
+
         var messageResult = MessageAggregate.Create(
             request.RoomId,
             currentUserId,
             request.Content,
             _dateTimeProvider.UtcNow,
+            sequenceNumber,
+            request.ClientMessageId,
             request.AttachmentUrls,
             request.ParentMessageId);
 

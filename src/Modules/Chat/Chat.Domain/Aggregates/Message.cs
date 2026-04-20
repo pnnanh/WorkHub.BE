@@ -24,6 +24,16 @@ public sealed class Message : AggregateRoot<MessageId>
     public bool IsPinned { get; private set; }
     public Guid? PinnedById { get; private set; }
     public DateTime? PinnedAt { get; private set; }
+    /// <summary>
+    /// Monotonically increasing per-room sequence number for reliable ordering
+    /// across multiple nodes. Assigned by <c>IChatSequenceService</c> (Redis INCR).
+    /// </summary>
+    public long SequenceNumber { get; private set; }
+    /// <summary>
+    /// Client-provided idempotency key. Allows clients to safely retry sends on network
+    /// timeout without creating duplicate messages.
+    /// </summary>
+    public Guid? ClientMessageId { get; private set; }
     public IReadOnlyCollection<MessageReaction> Reactions => _reactions.AsReadOnly();
 
     private Message() { } // EF Core
@@ -35,6 +45,8 @@ public sealed class Message : AggregateRoot<MessageId>
         MessageContent content,
         List<string>? attachmentUrls,
         DateTime utcNow,
+        long sequenceNumber,
+        Guid? clientMessageId = null,
         Guid? parentMessageId = null) : base(id)
     {
         ChatRoomId = chatRoomId;
@@ -42,6 +54,8 @@ public sealed class Message : AggregateRoot<MessageId>
         Content = content;
         AttachmentUrls = attachmentUrls ?? new List<string>();
         SentAt = utcNow;
+        SequenceNumber = sequenceNumber;
+        ClientMessageId = clientMessageId;
         ParentMessageId = parentMessageId;
     }
 
@@ -50,6 +64,8 @@ public sealed class Message : AggregateRoot<MessageId>
         Guid senderId,
         string content,
         DateTime utcNow,
+        long sequenceNumber,
+        Guid? clientMessageId = null,
         List<string>? attachmentUrls = null,
         Guid? parentMessageId = null)
     {
@@ -69,6 +85,8 @@ public sealed class Message : AggregateRoot<MessageId>
             contentResult.Value,
             attachmentUrls,
             utcNow,
+            sequenceNumber,
+            clientMessageId,
             parentMessageId);
 
         message.RaiseDomainEvent(new MessageSentDomainEvent(

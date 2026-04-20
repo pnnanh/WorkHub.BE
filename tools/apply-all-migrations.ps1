@@ -15,10 +15,25 @@ $solutionRoot = Split-Path -Parent $scriptPath
 
 # Set paths
 $webApiProject = Join-Path $solutionRoot "src\WebApi\WebApi.csproj"
-$dockerConnectionString = if ($env:ConnectionStrings__DefaultConnection) {
+$dockerConnectionString = "Server=localhost,1433;Database=WorkHub;User Id=sa;Password=WorkHub@2025!;TrustServerCertificate=True;MultipleActiveResultSets=true"
+$localDbConnectionString = "Server=(localdb)\MSSQLLocalDB;Database=WorkHub;Integrated Security=true;TrustServerCertificate=True;MultipleActiveResultSets=true"
+
+$connectionStringToUse = if ($env:ConnectionStrings__DefaultConnection) {
     $env:ConnectionStrings__DefaultConnection
 } else {
-    "Server=localhost,1433;Database=WorkHub;User Id=sa;Password=WorkHub@2025!;TrustServerCertificate=True;MultipleActiveResultSets=true"
+    try {
+        $sqlReachable = (Test-NetConnection -ComputerName "localhost" -Port 1433 -WarningAction SilentlyContinue).TcpTestSucceeded
+    }
+    catch {
+        $sqlReachable = $false
+    }
+
+    if ($sqlReachable) {
+        $dockerConnectionString
+    } else {
+        Write-Host "Docker SQL endpoint localhost:1433 not reachable. Falling back to LocalDB." -ForegroundColor Yellow
+        $localDbConnectionString
+    }
 }
 
 # Check if WebApi project exists
@@ -29,7 +44,7 @@ if (-not (Test-Path $webApiProject)) {
 
 Write-Host "Solution Root: $solutionRoot" -ForegroundColor Green
 Write-Host "Startup Project: $webApiProject" -ForegroundColor Green
-Write-Host "Target Database: $dockerConnectionString" -ForegroundColor Green
+Write-Host "Target Database: $connectionStringToUse" -ForegroundColor Green
 Write-Host ""
 
 # Define all migrations to apply
@@ -123,30 +138,27 @@ foreach ($migration in $migrations) {
         continue
     }
     
-    try {
-        # Apply migration
-        Write-Host "  Applying migration..." -ForegroundColor Cyan
-        
-        $output = dotnet ef database update `
-            --project $projectPath `
-            --startup-project $webApiProject `
-            --context $contextName `
-            --connection $dockerConnectionString `
-            --verbose 2>&1
-        
-        if ($LASTEXITCODE -eq 0) {
-            Write-Host "  Status: SUCCESS" -ForegroundColor Green
-            $successCount++
-        } else {
-            Write-Host "  Status: FAILED" -ForegroundColor Red
-            Write-Host "  Error Output:" -ForegroundColor Red
-            Write-Host $output -ForegroundColor Red
-            $failCount++
-            $failedMigrations += $moduleName
-        }
-    }
-    catch {
-        Write-Host "  Status: EXCEPTION - $($_.Exception.Message)" -ForegroundColor Red
+    # Apply migration
+    Write-Host "  Applying migration..." -ForegroundColor Cyan
+
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $output = & dotnet ef database update `
+        --project $projectPath `
+        --startup-project $webApiProject `
+        --context $contextName `
+        --connection $connectionStringToUse `
+        --verbose 2>&1
+    $exitCode = $LASTEXITCODE
+    $ErrorActionPreference = $previousErrorActionPreference
+
+    if ($exitCode -eq 0) {
+        Write-Host "  Status: SUCCESS" -ForegroundColor Green
+        $successCount++
+    } else {
+        Write-Host "  Status: FAILED (exit code $exitCode)" -ForegroundColor Red
+        Write-Host "  Error Output:" -ForegroundColor Red
+        Write-Host ($output | Out-String) -ForegroundColor Red
         $failCount++
         $failedMigrations += $moduleName
     }

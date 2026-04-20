@@ -153,4 +153,13 @@ public sealed class MessageRepository : EfRepositoryBase<MessageAggregate, ChatD
                     MessageAggregate message,
                     CancellationToken cancellationToken = default)
                     => UpdateEntityAsync(message);
+
+                public async System.Threading.Tasks.Task<MessageAggregate?> GetByClientMessageIdAsync(
+                    Guid clientMessageId,
+                    CancellationToken cancellationToken = default)
+                {
+                    return await _context.Messages
+                        .Include("_reactions")
+                        .FirstOrDefaultAsync(m => m.ClientMessageId == clientMessageId, cancellationToken);
+                }
             }

@@ -28,4 +28,6 @@ public static class JobTypes
     public const string DataExport = "data.export";
     public const string ReportGeneration = "report.generation";
     public const string NotificationCleanup = "notification.cleanup";
+    /// <summary>L-7: Overdue task detection — scans tasks past due date and raises TaskOverdueDomainEvent.</summary>
+    public const string OverdueTaskDetection = "task.overdue-detection";
 }

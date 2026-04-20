@@ -2,10 +2,13 @@
 using Chat.API.Hubs;
 using Chat.Application;
 using Chat.Application.ReadStores;
+using Chat.Application.Services;
 using Chat.Domain.Repositories;
 using Chat.Infrastructure.EF;
+using Chat.Infrastructure.EventHandlers;
 using Chat.Infrastructure.ReadStores;
 using Chat.Infrastructure.Repositories;
+using Chat.Infrastructure.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,8 +31,14 @@ public static class ChatModule
         // Read Stores
         services.AddScoped<IChatReadStore, ChatReadStore>();
 
+        // L-1: Redis-backed per-room sequence numbers
+        services.AddSingleton<IChatSequenceService, RedisChatSequenceService>();
+
         // CQRS handlers + FluentValidation
         services.AddModuleCqrs<ChatApplicationMarker>();
+
+        // Search index event handlers (L-3)
+        services.AddScoped<BuildingBlocks.Domain.IDomainEventHandler<Chat.Domain.Events.MessageSentDomainEvent>, MessageSentSearchIndexHandler>();
 
         // SignalR
         services.AddSignalR();

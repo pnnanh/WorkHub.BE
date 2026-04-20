@@ -7,4 +7,4 @@ public sealed record CreateTeamCommand(
     Guid OrganizationId,
     string Name,
     string? Description,
-    Guid? LeadId = null) : ICommand<Result<Guid>>;
+    Guid? LeadId = null) : ICommand<Result<Guid>>, IRequiresOrganizationContext;
