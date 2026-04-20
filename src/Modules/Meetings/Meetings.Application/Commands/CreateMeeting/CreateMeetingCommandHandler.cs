@@ -18,6 +18,7 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
     private readonly ICalendarScheduleIntegrationService _calendarScheduleIntegrationService;
     private readonly IMeetingScheduleIntegrationService _meetingScheduleIntegrationService;
     private readonly IUserScheduleLockService _userScheduleLockService;
+    private readonly IOrganizationContext _organizationContext;
 
     public CreateMeetingCommandHandler(
         IMeetingRepository meetingRepository,
@@ -27,7 +28,8 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
         IDateTimeProvider dateTimeProvider,
         ICalendarScheduleIntegrationService calendarScheduleIntegrationService,
         IMeetingScheduleIntegrationService meetingScheduleIntegrationService,
-        IUserScheduleLockService userScheduleLockService)
+        IUserScheduleLockService userScheduleLockService,
+        IOrganizationContext organizationContext)
     {
         _meetingRepository = meetingRepository;
         _currentUserService = currentUserService;
@@ -37,6 +39,7 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
         _calendarScheduleIntegrationService = calendarScheduleIntegrationService;
         _meetingScheduleIntegrationService = meetingScheduleIntegrationService;
         _userScheduleLockService = userScheduleLockService;
+        _organizationContext = organizationContext;
     }
 
     public async Task<Result<Guid>> Handle(CreateMeetingCommand request, CancellationToken cancellationToken)
@@ -113,12 +116,21 @@ internal sealed class CreateMeetingCommandHandler : ICommandHandler<CreateMeetin
             }
         }
 
+        var organizationId = _organizationContext.OrganizationId ?? request.OrganizationId;
+        if (!organizationId.HasValue)
+        {
+            return Result<Guid>.Failure(
+                Error.Forbidden(
+                    ErrorCodes.OrganizationContextRequired,
+                    "Organization context is required for this operation"));
+        }
+
         var parameters = new CreateMeetingParams(
             OrganizerId: currentUserId,
             Title: request.Title,
             StartTime: request.StartTime,
             EndTime: request.EndTime,
-            OrganizationId: request.OrganizationId,
+            OrganizationId: organizationId.Value,
             TeamId: request.TeamId,
             Description: request.Description,
             Location: request.Location,

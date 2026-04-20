@@ -36,6 +36,11 @@ public sealed class ChatRoomConfiguration : IEntityTypeConfiguration<ChatRoomAgg
         builder.Property(r => r.CreatorId)
             .IsRequired();
 
+        builder.Property(r => r.OrganizationId)
+            .IsRequired();
+
+        builder.HasIndex(r => r.OrganizationId);
+
         builder.Property(r => r.CreatedAt)
             .IsRequired();
 

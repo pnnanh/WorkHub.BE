@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using BuildingBlocks.Persistence;
 using Tasks.Domain.Aggregates;
+using Tasks.Domain.Entities;
 using Tasks.Domain.Repositories;
 using Tasks.Infrastructure.EF;
 using TaskAggregate = Tasks.Domain.Aggregates.Task;
@@ -17,6 +18,16 @@ public sealed class TaskRepository : EfRepositoryBase<TaskAggregate, TasksDbCont
     {
         return await _context.Tasks
             .Include(t => t.Comments)
+            .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+    }
+
+    public async System.Threading.Tasks.Task<TaskAggregate?> GetByIdWithBlockersAsync(
+        TaskId id,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Tasks
+            .Include(t => t.Comments)
+            .Include("_blockers")
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
     }
 
@@ -81,6 +92,35 @@ public sealed class TaskRepository : EfRepositoryBase<TaskAggregate, TasksDbCont
         TaskAggregate task,
         CancellationToken cancellationToken = default)
         => UpdateEntityAsync(task);
+
+    public async System.Threading.Tasks.Task<List<TaskAggregate>> GetOverdueAsync(
+        DateTime utcNow,
+        int batchSize = 500,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Tasks
+            .Where(t =>
+                t.DueDate.HasValue &&
+                t.DueDate.Value < utcNow &&
+                !t.IsOverdue &&
+                t.Status != SharedKernel.Domain.Enums.TaskStatus.Done &&
+                t.Status != SharedKernel.Domain.Enums.TaskStatus.Cancelled)
+            .OrderBy(t => t.DueDate)
+            .Take(batchSize)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async System.Threading.Tasks.Task<IReadOnlyList<TaskDependency>> GetAllDependenciesAsync(
+        Guid organizationId,
+        CancellationToken cancellationToken = default)
+    {
+        // Return all dependency rows for tasks in the given organization
+        return await _context.TaskDependencies
+            .Where(d => _context.Tasks.Any(t =>
+                t.Id == TaskId.From(d.BlockedTaskId) &&
+                t.OrganizationId == organizationId))
+            .ToListAsync(cancellationToken);
+    }
 
     public async System.Threading.Tasks.Task<bool> ExistsByTitleAsync(
         Guid organizationId,

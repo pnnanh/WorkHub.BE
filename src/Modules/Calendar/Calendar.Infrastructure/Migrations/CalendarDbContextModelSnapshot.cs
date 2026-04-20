@@ -60,20 +60,35 @@ namespace Calendar.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("TimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("_cancelledOccurrences")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)")
+                        .HasColumnName("CancelledOccurrences");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CreatorId");
 
                     b.HasIndex("EventType");
+
+                    b.HasIndex("OrganizationId");
 
                     b.ToTable("CalendarEvents", "calendar", t =>
                         {
@@ -167,6 +182,47 @@ namespace Calendar.Infrastructure.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("CalendarEventId");
                         });
+
+                    b.OwnsOne("Calendar.Domain.ValueObjects.RecurrenceRule", "Recurrence", b1 =>
+                        {
+                            b1.Property<Guid>("CalendarEventId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<int?>("Count")
+                                .HasColumnType("int")
+                                .HasColumnName("Recurrence_Count");
+
+                            b1.Property<string>("DaysOfWeek")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("nvarchar(50)")
+                                .HasColumnName("Recurrence_DaysOfWeek");
+
+                            b1.Property<DateTime?>("EndDate")
+                                .HasColumnType("datetime2")
+                                .HasColumnName("Recurrence_EndDate");
+
+                            b1.Property<string>("Frequency")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)")
+                                .HasColumnName("Recurrence_Frequency");
+
+                            b1.Property<int>("Interval")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int")
+                                .HasDefaultValue(1)
+                                .HasColumnName("Recurrence_Interval");
+
+                            b1.HasKey("CalendarEventId");
+
+                            b1.ToTable("CalendarEvents", "calendar");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CalendarEventId");
+                        });
+
+                    b.Navigation("Recurrence");
 
                     b.Navigation("TimeRange")
                         .IsRequired();

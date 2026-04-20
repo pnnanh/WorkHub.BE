@@ -2,6 +2,7 @@ using SharedKernel.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Chat.API.Responses;
+using SharedKernel.Domain.Enums;
 
 namespace Chat.API.Controllers;
 
@@ -11,10 +12,17 @@ namespace Chat.API.Controllers;
 public class UserPresenceController : ControllerBase
 {
     private readonly IConnectionTracker _connectionTracker;
+    private readonly IUserPresenceService _userPresenceService;
+    private readonly ICurrentUserService _currentUserService;
 
-    public UserPresenceController(IConnectionTracker connectionTracker)
+    public UserPresenceController(
+        IConnectionTracker connectionTracker,
+        IUserPresenceService userPresenceService,
+        ICurrentUserService currentUserService)
     {
         _connectionTracker = connectionTracker;
+        _userPresenceService = userPresenceService;
+        _currentUserService = currentUserService;
     }
 
     /// <summary>
@@ -25,10 +33,12 @@ public class UserPresenceController : ControllerBase
     {
         var isOnline = await _connectionTracker.IsUserOnlineAsync(userId.ToString());
         var connections = await _connectionTracker.GetConnectionsAsync(userId.ToString());
+        var status = await _userPresenceService.GetStatusAsync(userId.ToString());
 
         return Ok(new UserPresenceDto(
             userId,
             isOnline,
+            status,
             connections.Count,
             DateTime.UtcNow));
     }
@@ -40,11 +50,28 @@ public class UserPresenceController : ControllerBase
     public async Task<IActionResult> GetBulkPresence([FromBody] List<Guid> userIds)
     {
         var statuses = await _connectionTracker.GetOnlineStatusesAsync(userIds.Select(static id => id.ToString()));
+        var presenceStatuses = await _userPresenceService.GetStatusesAsync(userIds.Select(static id => id.ToString()));
         var result = userIds.Select(userId => new BulkUserPresenceDto(
             userId,
-            statuses.TryGetValue(userId.ToString(), out var isOnline) && isOnline));
+            statuses.TryGetValue(userId.ToString(), out var isOnline) && isOnline,
+            presenceStatuses.TryGetValue(userId.ToString(), out var presenceStatus)
+                ? presenceStatus
+                : UserPresenceStatus.Offline));
 
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Update the current user's presence status (Online, Idle, DoNotDisturb)
+    /// </summary>
+    [HttpPut("status")]
+    public async Task<IActionResult> SetPresenceStatus([FromBody] SetPresenceStatusRequest request)
+    {
+        if (_currentUserService.UserId is not { } currentUserId)
+            return Unauthorized();
+
+        await _userPresenceService.SetStatusAsync(currentUserId.ToString(), request.Status);
+        return NoContent();
     }
 
     /// <summary>

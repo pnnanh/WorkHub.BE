@@ -16,6 +16,7 @@ public sealed class Task : AggregateRoot<TaskId>, IOrganizationScoped, ISoftDele
     private readonly List<TaskComment> _comments = new();
     private readonly List<ChecklistItem> _checklistItems = new();
     private readonly List<TaskLabel> _labels = new();
+    private readonly List<TaskDependency> _blockers = new();
 
     public Guid OrganizationId { get; private set; }
     public Guid? TeamId { get; private set; }
@@ -28,9 +29,16 @@ public sealed class Task : AggregateRoot<TaskId>, IOrganizationScoped, ISoftDele
     public DateTime? DueDate { get; private set; }
     public DateTime? ReminderAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
+    /// <summary>
+    /// True once the task has been flagged overdue by the scheduled detection job.
+    /// Prevents repeated overdue events for the same task.
+    /// </summary>
+    public bool IsOverdue { get; private set; }
     public IReadOnlyCollection<TaskComment> Comments => _comments.AsReadOnly();
     public IReadOnlyCollection<ChecklistItem> ChecklistItems => _checklistItems.AsReadOnly();
     public IReadOnlyCollection<TaskLabel> Labels => _labels.AsReadOnly();
+    /// <summary>Tasks that must be completed before this task can proceed.</summary>
+    public IReadOnlyCollection<TaskDependency> Blockers => _blockers.AsReadOnly();
 
     private Task() { } // EF Core
 
@@ -506,6 +514,121 @@ public sealed class Task : AggregateRoot<TaskId>, IOrganizationScoped, ISoftDele
         CompletedAt = null;
 
         RaiseDomainEvent(new TaskStatusChangedDomainEvent(Id.Value, oldStatus, Status, requestingUserId));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Soft-delete this task. Raises <see cref="TaskDeletedDomainEvent"/> for cascade handlers.
+    /// </summary>
+    public Result SoftDelete(Guid requestingUserId, DateTime utcNow)
+    {
+        if (IsDeleted)
+            return Result.Success(); // Already deleted — idempotent
+
+        Delete(utcNow); // Base Entity.Delete() sets IsDeleted + DeletedAt
+
+        RaiseDomainEvent(new TaskDeletedDomainEvent(Id.Value, requestingUserId));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Add a blocker dependency. The caller must supply the complete set of transitive dependencies    /// (<paramref name="allDependencies"/>) to detect cycles before persisting.
+    /// </summary>
+    /// <param name="blockerTaskId">The task that must be completed first.</param>
+    /// <param name="allDependencies">
+    /// All existing <see cref="TaskDependency"/> rows in the same organization,
+    /// used for DAG cycle detection.
+    /// </param>
+    public Result AddBlocker(Guid blockerTaskId, IReadOnlyList<TaskDependency> allDependencies)
+    {
+        if (blockerTaskId == Id.Value)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskDependencySelf, "A task cannot block itself"));
+
+        if (_blockers.Any(b => b.BlockerTaskId == blockerTaskId))
+            return Result.Success(); // Already linked — idempotent
+
+        // DAG cycle detection: would the new edge create a cycle?
+        if (WouldCreateCycle(Id.Value, blockerTaskId, allDependencies))
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskDependencyCycle, "Adding this blocker would create a dependency cycle"));
+
+        _blockers.Add(new TaskDependency(Id.Value, blockerTaskId));
+
+        RaiseDomainEvent(new TaskBlockerAddedDomainEvent(Id.Value, blockerTaskId));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Remove an existing blocker dependency.
+    /// </summary>
+    public Result RemoveBlocker(Guid blockerTaskId)
+    {
+        var dependency = _blockers.FirstOrDefault(b => b.BlockerTaskId == blockerTaskId);
+        if (dependency is null)
+            return Result.Failure(
+                Error.NotFound(ErrorCodes.TaskDependencyNotFound, "Blocker dependency not found"));
+
+        _blockers.Remove(dependency);
+
+        RaiseDomainEvent(new TaskBlockerRemovedDomainEvent(Id.Value, blockerTaskId));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Returns true if adding an edge (blockedTask → blockerTask) would create a cycle.
+    /// Uses DFS on the existing dependency graph.
+    /// </summary>
+    private static bool WouldCreateCycle(
+        Guid blockedTaskId,
+        Guid blockerTaskId,
+        IReadOnlyList<TaskDependency> allDependencies)
+    {
+        // Build adjacency: task → tasks it blocks (i.e. "blockedTaskId is blocked by blockerTaskId"
+        // means blockerTaskId must finish before blockedTaskId → edge: blocker → blocked in reachability terms)
+        // We need to check: can we reach blockedTaskId starting from blockerTaskId in the existing graph?
+        // If yes, adding the new edge creates a cycle.
+        var visited = new HashSet<Guid>();
+        var queue = new Queue<Guid>();
+        queue.Enqueue(blockerTaskId);
+
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            if (current == blockedTaskId)
+                return true; // Cycle detected
+
+            if (!visited.Add(current))
+                continue;
+
+            // All tasks that `current` blocks (current must finish before these)
+            foreach (var dep in allDependencies.Where(d => d.BlockerTaskId == current))
+                queue.Enqueue(dep.BlockedTaskId);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Flag this task as overdue. Idempotent — does nothing when already flagged.    /// Raises <see cref="TaskOverdueDomainEvent"/> once so downstream handlers can
+    /// notify assignees and update dashboards.
+    /// </summary>
+    public Result MarkAsOverdue()
+    {
+        if (IsOverdue)
+            return Result.Success(); // Already flagged — idempotent
+
+        if (Status is TaskStatusEnum.Done or TaskStatusEnum.Cancelled)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.TaskInvalidStatus, "Cannot mark a completed or cancelled task as overdue"));
+
+        IsOverdue = true;
+
+        RaiseDomainEvent(new TaskOverdueDomainEvent(Id.Value, OrganizationId, AssigneeId, DueDate!.Value));
 
         return Result.Success();
     }

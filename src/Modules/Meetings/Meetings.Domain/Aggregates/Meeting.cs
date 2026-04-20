@@ -1,5 +1,6 @@
 using BuildingBlocks.Domain;
 using BuildingBlocks.IntegrationEvents;
+using BuildingBlocks.Persistence;
 using BuildingBlocks.Results;
 using BuildingBlocks.Validation;
 using Meetings.Domain.Entities;
@@ -9,14 +10,14 @@ using SharedKernel.Domain.Enums;
 
 namespace Meetings.Domain.Aggregates;
 
-public sealed class Meeting : AggregateRoot<MeetingId>
+public sealed class Meeting : AggregateRoot<MeetingId>, IOrganizationScoped
 {
     private readonly List<MeetingAttendee> _attendees = new();
     private readonly List<AgendaItem> _agendaItems = new();
     private readonly List<ActionItem> _actionItems = new();
 
     public Guid OrganizerId { get; private set; }
-    public Guid? OrganizationId { get; private set; }
+    public Guid OrganizationId { get; private set; }
     public Guid? TeamId { get; private set; }
     public MeetingTitle Title { get; private set; } = null!;
     public string? Description { get; private set; }
@@ -39,7 +40,7 @@ public sealed class Meeting : AggregateRoot<MeetingId>
     private Meeting(
         MeetingId id,
         Guid organizerId,
-        Guid? organizationId,
+        Guid organizationId,
         Guid? teamId,
         MeetingTitle title,
         string? description,

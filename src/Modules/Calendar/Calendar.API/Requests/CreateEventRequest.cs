@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Calendar.Domain.ValueObjects;
 using SharedKernel.Domain.Enums;
 
 namespace Calendar.API.Requests;
@@ -12,4 +13,7 @@ public sealed record CreateEventRequest(
     EventType EventType,
     string? Location,
     bool IsAllDay,
-    List<Guid>? AttendeeIds);
+    List<Guid>? AttendeeIds,
+    string? TimeZoneId = null,
+    RecurrenceRule? Recurrence = null);
+

@@ -58,6 +58,11 @@ namespace Tasks.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsOverdue")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
 
@@ -110,6 +115,8 @@ namespace Tasks.Infrastructure.Migrations
                     b.HasIndex("Status");
 
                     b.HasIndex("TeamId");
+
+                    b.HasIndex("DueDate", "IsOverdue", "Status");
 
                     b.ToTable("Tasks", "tasks", t =>
                         {
@@ -212,6 +219,42 @@ namespace Tasks.Infrastructure.Migrations
                     b.ToTable("TaskComments", "tasks");
                 });
 
+            modelBuilder.Entity("Tasks.Domain.Entities.TaskDependency", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BlockedTaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BlockerTaskId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlockedTaskId");
+
+                    b.HasIndex("BlockerTaskId");
+
+                    b.HasIndex("BlockedTaskId", "BlockerTaskId")
+                        .IsUnique();
+
+                    b.ToTable("TaskDependencies", "tasks");
+                });
+
             modelBuilder.Entity("Tasks.Domain.Entities.TaskLabel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -272,6 +315,16 @@ namespace Tasks.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Tasks.Domain.Entities.TaskDependency", b =>
+                {
+                    b.HasOne("Tasks.Domain.Aggregates.Task", null)
+                        .WithMany("_blockers")
+                        .HasForeignKey("BlockedTaskId")
+                        .HasPrincipalKey("Id_Guid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Tasks.Domain.Entities.TaskLabel", b =>
                 {
                     b.HasOne("Tasks.Domain.Aggregates.Task", null)
@@ -284,6 +337,8 @@ namespace Tasks.Infrastructure.Migrations
 
             modelBuilder.Entity("Tasks.Domain.Aggregates.Task", b =>
                 {
+                    b.Navigation("_blockers");
+
                     b.Navigation("_checklistItems");
 
                     b.Navigation("_comments");

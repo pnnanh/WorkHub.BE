@@ -1,4 +1,5 @@
 using BuildingBlocks.Domain;
+using BuildingBlocks.Persistence;
 using BuildingBlocks.Results;
 using Chat.Domain.Entities;
 using Chat.Domain.Events;
@@ -6,13 +7,14 @@ using SharedKernel.Domain.Enums;
 
 namespace Chat.Domain.Aggregates;
 
-public sealed class ChatRoom : AggregateRoot<ChatRoomId>
+public sealed class ChatRoom : AggregateRoot<ChatRoomId>, IOrganizationScoped
 {
     private readonly List<RoomMember> _members = new();
 
     public string? Name { get; private set; }
     public ChatRoomType Type { get; private set; }
     public Guid CreatorId { get; private set; }
+    public Guid OrganizationId { get; private set; }
     public new DateTime CreatedAt { get; private set; }
     public IReadOnlyCollection<RoomMember> Members => _members.AsReadOnly();
 
@@ -23,11 +25,13 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         string? name,
         ChatRoomType type,
         Guid creatorId,
+        Guid organizationId,
         DateTime utcNow) : base(id)
     {
         Name = name;
         Type = type;
         CreatorId = creatorId;
+        OrganizationId = organizationId;
         CreatedAt = utcNow;
     }
 
@@ -36,6 +40,7 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
         ChatRoomType type,
         Guid creatorId,
         List<Guid> memberIds,
+        Guid organizationId,
         DateTime utcNow)
     {
         // Validation
@@ -56,7 +61,7 @@ public sealed class ChatRoom : AggregateRoot<ChatRoomId>
                 Error.Validation(ErrorCodes.ChatRoomNameTooLong, "Room name cannot exceed 100 characters"));
 
         var id = ChatRoomId.New();
-        var chatRoom = new ChatRoom(id, name, type, creatorId, utcNow);
+        var chatRoom = new ChatRoom(id, name, type, creatorId, organizationId, utcNow);
 
         // Add creator as Creator role
         chatRoom._members.Add(new RoomMember(

@@ -15,6 +15,7 @@ public sealed class TasksDbContext : DbContext, ITasksUnitOfWork
     public DbSet<ChecklistItem> ChecklistItems => Set<ChecklistItem>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
     public DbSet<TaskLabel> TaskLabels => Set<TaskLabel>();
+    public DbSet<TaskDependency> TaskDependencies => Set<TaskDependency>();
 
     public Guid? CurrentOrganizationId => _organizationContext.OrganizationId;
 

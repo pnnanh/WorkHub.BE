@@ -6,10 +6,19 @@ using Infrastructure;
 using Infrastructure.Caching;
 using Infrastructure.Configuration;
 using Infrastructure.Email;
+using Infrastructure.Outbox.Admin.Operations;
 using Infrastructure.Persistence.Repositories;
+using Infrastructure.RateLimiting;
+using Infrastructure.Realtime;
+using Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
+using SharedKernel.Interfaces;
 using System.Reflection;
+using Tasks.Domain.Repositories;
+using Tasks.Infrastructure.EF;
+using Tasks.Infrastructure.Repositories;
+using Tasks.Application;
 using WorkHub.OutboxWorker.BackgroundServices;
 using WorkHub.OutboxWorker.Handlers;
 using WorkHub.OutboxWorker.Services;
@@ -75,6 +84,8 @@ try
 
     builder.Services.AddScoped<IOutboxRepository, OutboxRepository>();
     builder.Services.AddScoped<OutboxProcessor>();
+    builder.Services.AddSingleton<IDeadLetterRetryOperationTracker, InMemoryDeadLetterRetryOperationTracker>();
+    builder.Services.AddSingleton<DeadLetterRetryOperationProcessor>();
     builder.Services.Configure<OutboxOptions>(builder.Configuration.GetSection(OutboxOptions.SectionName));
 
     builder.Services.Configure<ScheduledJobOptions>(builder.Configuration.GetSection(ScheduledJobOptions.SectionName));
@@ -84,14 +95,32 @@ try
     builder.Services.AddScoped<IScheduledJobHandler, TaskReminderHandler>();
     builder.Services.AddScoped<IScheduledJobHandler, MeetingReminderHandler>();
     builder.Services.AddScoped<IScheduledJobHandler, TaskReminderPushNotificationHandler>();
+    builder.Services.AddScoped<IScheduledJobHandler, OverdueTaskDetectionHandler>();
 
     builder.Services.AddScoped<IReminderService, ReminderService>();
     builder.Services.AddScoped<ICleanupService, CleanupService>();
+
+    // Task module dependencies required by reminder handlers/services.
+    builder.Services.AddScoped<IOrganizationContext, OrganizationContext>();
+    builder.Services.AddDbContext<TasksDbContext>(options =>
+    {
+        options.UseSqlServer(connectionString, sqlOptions =>
+            sqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 3,
+                maxRetryDelay: TimeSpan.FromSeconds(5),
+                errorNumbersToAdd: null));
+    });
+    builder.Services.AddScoped<ITaskRepository, TaskRepository>();
+    builder.Services.AddScoped<ITasksUnitOfWork>(sp => sp.GetRequiredService<TasksDbContext>());
+
+    // Push notifications require realtime infrastructure; use no-op fallback for worker runtime safety.
+    builder.Services.AddSingleton<INotificationPushService, NoOpNotificationPushService>();
 
     builder.Services.Configure<DataRetentionOptions>(
         builder.Configuration.GetSection(DataRetentionOptions.SectionName));
 
     builder.Services.AddWorkerInfrastructureServices(builder.Configuration);
+    builder.Services.AddDistributedRateLimiting(builder.Configuration);
 
     var rabbitMqOptions = builder.Configuration.GetSection("RabbitMQ").Get<Infrastructure.Messaging.RabbitMqOptions>();
     if (rabbitMqOptions?.Enabled == true)

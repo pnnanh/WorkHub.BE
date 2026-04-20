@@ -52,7 +52,7 @@ public sealed class MeetingReadStore : IMeetingReadStore
                 m.StartTime,
                 m.EndTime,
                 m.Status,
-                m.OrganizationId ?? Guid.Empty,
+                m.OrganizationId,
                 m.Attendees.Count,
                 m.CreatedAt
             ));

@@ -1,4 +1,5 @@
 using BuildingBlocks.Domain;
+using BuildingBlocks.Persistence;
 using BuildingBlocks.IntegrationEvents;
 using BuildingBlocks.Results;
 using BuildingBlocks.Validation;
@@ -9,9 +10,11 @@ using SharedKernel.Domain.Enums;
 
 namespace Calendar.Domain.Aggregates;
 
-public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
+public sealed class CalendarEvent : AggregateRoot<CalendarEventId>, IOrganizationScoped
 {
     private readonly List<EventAttendee> _attendees = new();
+
+    public Guid OrganizationId { get; private set; }
 
     public Guid CreatorId { get; private set; }
     public EventTitle Title { get; private set; } = null!;
@@ -20,6 +23,17 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
     public EventType EventType { get; private set; }
     public string? Location { get; private set; }
     public bool IsAllDay { get; private set; }
+
+    /// <summary>L-5: IANA timezone identifier (e.g. "America/New_York"). Null means UTC.</summary>
+    public string? TimeZoneId { get; private set; }
+
+    /// <summary>L-6: Optional recurrence rule. Null means the event does not repeat.</summary>
+    public RecurrenceRule? Recurrence { get; private set; }
+
+    /// <summary>L-6: Dates of individual occurrences that have been explicitly cancelled.</summary>
+    private readonly List<DateTime> _cancelledOccurrences = new();
+    public IReadOnlyCollection<DateTime> CancelledOccurrences => _cancelledOccurrences.AsReadOnly();
+
     public IReadOnlyCollection<EventAttendee> Attendees => _attendees.AsReadOnly();
 
     private CalendarEvent() { } // EF Core
@@ -27,20 +41,26 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
     private CalendarEvent(
         CalendarEventId id,
         Guid creatorId,
+        Guid organizationId,
         EventTitle title,
         string? description,
         DateTimeRange timeRange,
         EventType eventType,
         string? location,
-        bool isAllDay) : base(id)
+        bool isAllDay,
+        string? timeZoneId,
+        RecurrenceRule? recurrence) : base(id)
     {
-        CreatorId = creatorId;
-        Title = title;
+        CreatorId  = creatorId;
+        OrganizationId = organizationId;
+        Title      = title;
         Description = description;
-        TimeRange = timeRange;
-        EventType = eventType;
-        Location = location;
-        IsAllDay = isAllDay;
+        TimeRange  = timeRange;
+        EventType  = eventType;
+        Location   = location;
+        IsAllDay   = isAllDay;
+        TimeZoneId = timeZoneId;
+        Recurrence = recurrence;
     }
 
     public static Result<CalendarEvent> Create(CreateCalendarEventParams parameters, DateTime utcNow)
@@ -64,12 +84,15 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
         var calendarEvent = new CalendarEvent(
             id,
             parameters.CreatorId,
+            parameters.OrganizationId,
             titleResult.Value,
             sanitizedDescription,
             timeRangeResult.Value,
             parameters.EventType,
             sanitizedLocation,
-            parameters.IsAllDay);
+            parameters.IsAllDay,
+            parameters.TimeZoneId,
+            parameters.Recurrence);
 
         // Add attendees if provided
         if (parameters.AttendeeIds != null && parameters.AttendeeIds.Any())
@@ -223,5 +246,42 @@ public sealed class CalendarEvent : AggregateRoot<CalendarEventId>
     public bool HasOverlapWith(DateTimeRange otherRange)
     {
         return TimeRange.OverlapsWith(otherRange);
+    }
+
+    /// <summary>
+    /// L-6: Cancel a single occurrence of a recurring event.
+    /// The master event is not deleted; only this date is excluded from future expansions.
+    /// </summary>
+    public Result CancelOccurrence(DateTime occurrenceStartUtc)
+    {
+        if (Recurrence is null)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.CalendarEventNotRecurring, "Cannot cancel an occurrence of a non-recurring event"));
+
+        if (_cancelledOccurrences.Contains(occurrenceStartUtc))
+            return Result.Success(); // Idempotent
+
+        _cancelledOccurrences.Add(occurrenceStartUtc);
+
+        RaiseDomainEvent(new CalendarEventOccurrenceCancelledDomainEvent(
+            Id.Value, CreatorId, occurrenceStartUtc));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// L-6: Cancel the entire recurring series by removing the recurrence rule.
+    /// </summary>
+    public Result CancelRecurringSeries()
+    {
+        if (Recurrence is null)
+            return Result.Failure(
+                Error.Validation(ErrorCodes.CalendarEventNotRecurring, "Event is not recurring"));
+
+        Recurrence = null;
+
+        RaiseDomainEvent(new CalendarEventRecurrenceSeriesCancelledDomainEvent(Id.Value, CreatorId));
+
+        return Result.Success();
     }
 }

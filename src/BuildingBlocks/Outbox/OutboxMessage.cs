@@ -68,6 +68,12 @@ public sealed class OutboxMessage
     /// </summary>
     public int RetryCount { get; private set; }
 
+    /// <summary>
+    /// Processing priority. Higher values are processed before lower values within the same batch.
+    /// Critical events (security, auth revocation) use <see cref="OutboxPriority.Critical"/>.
+    /// </summary>
+    public OutboxPriority Priority { get; private set; }
+
     private OutboxMessage() { } // EF Core constructor
 
     /// <summary>
@@ -79,7 +85,8 @@ public sealed class OutboxMessage
         string eventType,
         string eventData,
         Guid? correlationId,
-        Guid? causationId)
+        Guid? causationId,
+        OutboxPriority priority = OutboxPriority.Normal)
     {
         return new OutboxMessage
         {
@@ -93,7 +100,8 @@ public sealed class OutboxMessage
             CreatedOnUtc = DateTime.UtcNow,
             ProcessedOnUtc = null,
             Error = null,
-            RetryCount = 0
+            RetryCount = 0,
+            Priority = priority
         };
     }
 

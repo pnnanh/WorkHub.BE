@@ -48,6 +48,9 @@ namespace Chat.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -65,6 +68,8 @@ namespace Chat.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatorId");
+
+                    b.HasIndex("OrganizationId");
 
                     b.HasIndex("Type");
 
@@ -85,6 +90,9 @@ namespace Chat.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("ChatRoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ClientMessageId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -130,6 +138,11 @@ namespace Chat.Infrastructure.Migrations
                     b.Property<DateTime>("SentAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<long>("SequenceNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -137,9 +150,15 @@ namespace Chat.Infrastructure.Migrations
 
                     b.HasIndex("ChatRoomId");
 
+                    b.HasIndex("ClientMessageId")
+                        .HasFilter("[ClientMessageId] IS NOT NULL");
+
                     b.HasIndex("SenderId");
 
                     b.HasIndex("SentAt");
+
+                    b.HasIndex("ChatRoomId", "SequenceNumber")
+                        .IsUnique();
 
                     b.ToTable("Messages", "chat", t =>
                         {

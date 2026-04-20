@@ -28,7 +28,7 @@ public sealed class OutboxRepository : IOutboxRepository
                 SELECT TOP ({batchSize}) *
                 FROM buildingblocks.OutboxMessages WITH (UPDLOCK, READPAST, ROWLOCK)
                 WHERE ProcessedOnUtc IS NULL
-                ORDER BY CreatedOnUtc, AggregateId")
+                ORDER BY Priority DESC, CreatedOnUtc, AggregateId")
             .ToListAsync(cancellationToken);
     }
 

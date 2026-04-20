@@ -7,4 +7,4 @@ namespace Chat.Application.Commands.CreateRoom;
 public sealed record CreateRoomCommand(
     string? Name,
     ChatRoomType Type,
-    List<Guid> MemberIds) : ICommand<Result<Guid>>;
+    List<Guid> MemberIds) : ICommand<Result<Guid>>, IRequiresOrganizationContext;

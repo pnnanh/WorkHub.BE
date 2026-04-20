@@ -62,6 +62,9 @@ public sealed class TaskConfiguration : IEntityTypeConfiguration<TaskAggregate>
 
         builder.Property(t => t.CompletedAt);
 
+        // L-7: overdue detection flag — prevents re-raising the event every run
+        builder.Property(t => t.IsOverdue).IsRequired().HasDefaultValue(false);
+
         builder.Property(t => t.CreatedAt)
             .IsRequired();
 
@@ -97,6 +100,16 @@ public sealed class TaskConfiguration : IEntityTypeConfiguration<TaskAggregate>
         builder.Metadata.FindNavigation("_labels")!
             .SetPropertyAccessMode(PropertyAccessMode.Field);
 
+        // L-4: task dependency (blocker) relationships
+        builder.HasMany<Domain.Entities.TaskDependency>("_blockers")
+            .WithOne()
+            .HasForeignKey(d => d.BlockedTaskId)
+            .HasPrincipalKey("Id_Guid")
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Metadata.FindNavigation("_blockers")!
+            .SetPropertyAccessMode(PropertyAccessMode.Field);
+
         // Indexes
         builder.HasIndex(t => t.OrganizationId);
         builder.HasIndex(t => t.TeamId);
@@ -104,11 +117,13 @@ public sealed class TaskConfiguration : IEntityTypeConfiguration<TaskAggregate>
         builder.HasIndex(t => t.AssigneeId);
         builder.HasIndex(t => t.Status);
         builder.HasIndex(t => t.DueDate);
+        builder.HasIndex(t => new { t.DueDate, t.IsOverdue, t.Status }); // For overdue detection query
 
         // Ignore public readonly collections
         builder.Ignore(t => t.Comments);
         builder.Ignore(t => t.ChecklistItems);
         builder.Ignore(t => t.Labels);
+        builder.Ignore(t => t.Blockers);
 
         // Ignore domain events collection
         builder.Ignore(t => t.DomainEvents);

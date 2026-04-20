@@ -18,6 +18,11 @@ public interface IMessageRepository
     System.Threading.Tasks.Task<List<Message>> GetByRoomIdAsync(Guid roomId, int pageSize, Guid? beforeMessageId = null, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<List<Message>> SearchInRoomAsync(Guid roomId, string searchTerm, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task<(List<Message> Messages, int TotalCount)> SearchAsync(Guid roomId, string searchTerm, int pageNumber, int pageSize, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Find a message by client-provided idempotency key. Returns null when no match.
+    /// Used to deduplicate retried sends.
+    /// </summary>
+    System.Threading.Tasks.Task<Message?> GetByClientMessageIdAsync(Guid clientMessageId, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task AddAsync(Message message, CancellationToken cancellationToken = default);
     System.Threading.Tasks.Task UpdateAsync(Message message, CancellationToken cancellationToken = default);
 }

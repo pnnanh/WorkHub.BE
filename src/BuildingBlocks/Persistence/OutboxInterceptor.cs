@@ -70,13 +70,20 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
 
             foreach (var domainEvent in events)
             {
+                var priority = domainEvent is ICriticalDomainEvent
+                    ? OutboxPriority.Critical
+                    : domainEvent is IHighPriorityDomainEvent
+                        ? OutboxPriority.High
+                        : OutboxPriority.Normal;
+
                 var outboxMessage = OutboxMessage.Create(
                     aggregateType: aggregate.GetType().FullName!,
                     aggregateId: GetAggregateId(aggregate),
                     eventType: domainEvent.GetType().FullName!,
                     eventData: JsonSerializer.Serialize(domainEvent, domainEvent.GetType(), JsonOptions),
                     correlationId: correlationId,
-                    causationId: null
+                    causationId: null,
+                    priority: priority
                 );
 
                 outboxMessages.Add(outboxMessage);

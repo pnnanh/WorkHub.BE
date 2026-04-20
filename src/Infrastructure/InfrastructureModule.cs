@@ -5,6 +5,7 @@ using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
 using BuildingBlocks.Domain;
 using Infrastructure.Caching;
+using Infrastructure.Realtime;
 using Infrastructure.Configuration;
 using Infrastructure.Email;
 using Infrastructure.Messaging;
@@ -75,6 +76,7 @@ public static class InfrastructureModule
             
             // Register real-time services (SignalR connection tracking, SSE)
             services.AddSingleton<IConnectionTracker, Realtime.RedisConnectionTracker>();
+            services.AddSingleton<IUserPresenceService, RedisUserPresenceService>();
             services.AddSingleton<Realtime.INotificationPushService, Realtime.RedisNotificationPushService>();
         }
         else
@@ -86,6 +88,7 @@ public static class InfrastructureModule
 
             // Fallback tracker allows DI graph to remain valid without Redis.
             services.AddSingleton<IConnectionTracker, Realtime.NoOpConnectionTracker>();
+            services.AddSingleton<IUserPresenceService, Realtime.NoOpUserPresenceService>();
         }
 
         services.AddSingleton<ICacheInvalidationService, CacheInvalidationService>();
@@ -118,6 +121,7 @@ public static class InfrastructureModule
 
         // Register entity access checker for file access control
         services.AddScoped<IEntityAccessChecker, CompositeEntityAccessChecker>();
+        services.AddScoped<SharedKernel.Authorization.IResourcePermissionService, ResourcePermissionService>();
 
         // Register observability services
         services.AddSingleton<WorkHubInstrumentation>();
@@ -359,11 +363,17 @@ public static class InfrastructureModule
         if (options.Enabled && !string.IsNullOrWhiteSpace(options.Uri))
         {
             services.AddSingleton<ISearchService, ElasticSearchService>();
+            services.AddSingleton<ISearchIndexService, ElasticSearchIndexService>();
         }
         else
         {
             services.AddSingleton<ISearchService, SearchService>();
+            // Provide a no-op ISearchIndexService when ES is disabled
+            services.AddSingleton<ISearchIndexService, ElasticSearchIndexService>();
         }
+
+        // L-14: failure store (in-memory — swap for a persistent store in production)
+        services.AddSingleton<ISearchIndexFailureStore, InMemorySearchIndexFailureStore>();
 
         return services;
     }

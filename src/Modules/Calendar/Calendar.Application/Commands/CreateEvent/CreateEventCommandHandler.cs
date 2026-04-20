@@ -16,6 +16,7 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly IMeetingScheduleIntegrationService _meetingScheduleIntegrationService;
     private readonly IUserScheduleLockService _userScheduleLockService;
+    private readonly IOrganizationContext _organizationContext;
 
     public CreateEventCommandHandler(
         ICalendarEventRepository calendarEventRepository,
@@ -23,7 +24,8 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
         ICalendarUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider,
         IMeetingScheduleIntegrationService meetingScheduleIntegrationService,
-        IUserScheduleLockService userScheduleLockService)
+        IUserScheduleLockService userScheduleLockService,
+        IOrganizationContext organizationContext)
     {
         _calendarEventRepository = calendarEventRepository;
         _currentUserService = currentUserService;
@@ -31,6 +33,7 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
         _dateTimeProvider = dateTimeProvider;
         _meetingScheduleIntegrationService = meetingScheduleIntegrationService;
         _userScheduleLockService = userScheduleLockService;
+        _organizationContext = organizationContext;
     }
 
     public async Task<Result<Guid>> Handle(CreateEventCommand request, CancellationToken cancellationToken)
@@ -119,6 +122,7 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
 
         var parameters = new CreateCalendarEventParams(
             CreatorId: currentUserId,
+            OrganizationId: _organizationContext.OrganizationId ?? Guid.Empty,
             Title: request.Title,
             StartTime: request.StartTime,
             EndTime: request.EndTime,
@@ -126,7 +130,9 @@ internal sealed class CreateEventCommandHandler : ICommandHandler<CreateEventCom
             Description: request.Description,
             Location: request.Location,
             IsAllDay: request.IsAllDay,
-            AttendeeIds: request.AttendeeIds);
+            AttendeeIds: request.AttendeeIds,
+            TimeZoneId: request.TimeZoneId,
+            Recurrence: request.Recurrence);
 
         var eventResult = CalendarEventAggregate.Create(parameters, _dateTimeProvider.UtcNow);
 

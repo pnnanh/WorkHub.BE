@@ -52,6 +52,7 @@ public static class ErrorCodes
     public const string CalendarEventNotAnAttendee = "CalendarEvent.NotAnAttendee";
     public const string CalendarEventNotCreator = "CalendarEvent.NotCreator";
     public const string CalendarEventNotFound = "CalendarEvent.NotFound";
+    public const string CalendarEventNotRecurring = "CalendarEvent.NotRecurring";
     public const string CalendarEventOverlap = "CalendarEvent.Overlap";
     public const string CalendarEventTitleEmpty = "CalendarEvent.Title.Empty";
     public const string CalendarEventTitleTooLong = "CalendarEvent.Title.TooLong";
@@ -246,6 +247,9 @@ public static class ErrorCodes
     public const string TaskBulkMaxItems = "Task.Bulk.MaxItems";
     public const string TaskBulkEmpty = "Task.Bulk.Empty";
     public const string TaskBulkPartialNotFound = "Task.Bulk.PartialNotFound";
+    public const string TaskDependencySelf = "Task.Dependency.Self";
+    public const string TaskDependencyCycle = "Task.Dependency.Cycle";
+    public const string TaskDependencyNotFound = "Task.Dependency.NotFound";
     public const string TeamAlreadyArchived = "Team.AlreadyArchived";
     public const string TeamArchived = "Team.Archived";
     public const string TeamCannotRemoveLead = "Team.CannotRemoveLead";
