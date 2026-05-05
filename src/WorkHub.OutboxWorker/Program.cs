@@ -19,6 +19,7 @@ using Tasks.Domain.Repositories;
 using Tasks.Infrastructure.EF;
 using Tasks.Infrastructure.Repositories;
 using Tasks.Application;
+using AuditLog.Infrastructure.EF;
 using WorkHub.OutboxWorker.BackgroundServices;
 using WorkHub.OutboxWorker.Handlers;
 using WorkHub.OutboxWorker.Services;
@@ -99,6 +100,7 @@ try
 
     builder.Services.AddScoped<IReminderService, ReminderService>();
     builder.Services.AddScoped<ICleanupService, CleanupService>();
+    builder.Services.AddScoped<IRetentionCleanupOrchestrator, RetentionCleanupOrchestrator>();
 
     // Task module dependencies required by reminder handlers/services.
     builder.Services.AddScoped<IOrganizationContext, OrganizationContext>();
@@ -112,6 +114,16 @@ try
     });
     builder.Services.AddScoped<ITaskRepository, TaskRepository>();
     builder.Services.AddScoped<ITasksUnitOfWork>(sp => sp.GetRequiredService<TasksDbContext>());
+
+    // AuditLog module DbContext — required by CleanupService.CleanupOldAuditLogsAsync.
+    builder.Services.AddDbContext<AuditLogDbContext>(options =>
+    {
+        options.UseSqlServer(connectionString, sqlOptions =>
+            sqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 3,
+                maxRetryDelay: TimeSpan.FromSeconds(5),
+                errorNumbersToAdd: null));
+    });
 
     // Push notifications require realtime infrastructure; use no-op fallback for worker runtime safety.
     builder.Services.AddSingleton<INotificationPushService, NoOpNotificationPushService>();

@@ -62,7 +62,7 @@ WorkHub is a comprehensive workplace collaboration platform. The backend consist
 
 ### Module Dependency Overview
 
-```
+```plaintext
                     ┌───────────────┐
                     │  SharedKernel │
                     │  (Interfaces) │
@@ -108,7 +108,7 @@ WorkHub is a comprehensive workplace collaboration platform. The backend consist
 
 ### CQRS Pattern
 
-```
+```text
 Write: Controller → IRequestSender → Command → CommandHandler → Domain Aggregate → Repository → DB
 Read:  Controller → IRequestSender → Query  → QueryHandler  → Read Store/DTO  → DB
 ```
@@ -119,7 +119,7 @@ Read:  Controller → IRequestSender → Query  → QueryHandler  → Read Store
 
 ### Cross-Module Communication
 
-```
+```text
 Module A raises DomainEvent → OutboxInterceptor persists atomically →
 OutboxProcessor (Worker) dispatches → IdempotentDomainEventHandler in Module B
 ```
@@ -134,13 +134,13 @@ All cross-module handlers extend `IdempotentDomainEventHandler<TEvent>` with aut
 
 **Purpose:** Authentication, token management, password security.
 
-#### Domain Model
+#### Auth Domain Model
 
 | Entity                                | Key Fields                             | Notes        |
 | ------------------------------------- | -------------------------------------- | ------------ |
 | `RefreshToken` (Value Object on User) | Token, ExpiresAt, IsRevoked, CreatedAt | One-time use |
 
-#### Business Rules
+#### Auth Business Rules
 
 | Rule                                                     | Status         | Implementation                                                           |
 | -------------------------------------------------------- | -------------- | ------------------------------------------------------------------------ |
@@ -151,7 +151,7 @@ All cross-module handlers extend `IdempotentDomainEventHandler<TEvent>` with aut
 | Access token: 15 min TTL                                 | ✅ Implemented | JWT configuration                                                        |
 | Refresh token: 7-day TTL                                 | ✅ Implemented | Configurable, default 7 days                                             |
 
-#### API Endpoints
+#### Auth API Endpoints
 
 | Method | Path                           | Description          | Auth                         |
 | ------ | ------------------------------ | -------------------- | ---------------------------- |
@@ -161,7 +161,7 @@ All cross-module handlers extend `IdempotentDomainEventHandler<TEvent>` with aut
 | POST   | `/api/v1/auth/revoke-token`    | Revoke refresh token | Authenticated                |
 | POST   | `/api/v1/auth/change-password` | Change password      | Authenticated                |
 
-#### Known Gaps
+#### Auth Known Gaps
 
 | Gap                                                           | Severity | Notes                                                                      |
 | ------------------------------------------------------------- | -------- | -------------------------------------------------------------------------- |
@@ -174,15 +174,15 @@ All cross-module handlers extend `IdempotentDomainEventHandler<TEvent>` with aut
 
 **Purpose:** User profile management, lifecycle, status transitions.
 
-#### Domain Model
+#### Users Domain Model
 
 | Entity                  | Key Fields                                                        |
 | ----------------------- | ----------------------------------------------------------------- |
 | `User` (Aggregate Root) | Id, Email, FirstName, LastName, Bio, AvatarUrl, Status, CreatedAt |
 
-#### State Machine
+#### Users State Machine
 
-```
+```plaintext
                 ┌──────────┐
   Register ────>│ Pending  │
                 └────┬─────┘
@@ -202,7 +202,7 @@ All cross-module handlers extend `IdempotentDomainEventHandler<TEvent>` with aut
                   └─ No self-transition back from Inactive
 ```
 
-#### Business Rules
+#### Users Business Rules
 
 | Rule                                                  | Status         | Implementation                                              |
 | ----------------------------------------------------- | -------------- | ----------------------------------------------------------- |
@@ -213,7 +213,7 @@ All cross-module handlers extend `IdempotentDomainEventHandler<TEvent>` with aut
 | Profile update raises `UserProfileUpdatedDomainEvent` | ✅ Implemented | Event raised at end of `UpdateProfile()`                    |
 | Deactivation cascades to all modules                  | ✅ Implemented | 5 handlers (Org, Teams, Tasks, Meetings, Notifications)     |
 
-#### API Endpoints
+#### Users API Endpoints
 
 | Method | Path                            | Description            |
 | ------ | ------------------------------- | ---------------------- |
@@ -231,7 +231,7 @@ All cross-module handlers extend `IdempotentDomainEventHandler<TEvent>` with aut
 
 **Purpose:** Organization lifecycle, membership management, role hierarchy.
 
-#### Domain Model
+#### Organization Domain Model
 
 | Entity                          | Key Fields                                  |
 | ------------------------------- | ------------------------------------------- |
@@ -240,13 +240,13 @@ All cross-module handlers extend `IdempotentDomainEventHandler<TEvent>` with aut
 
 #### Role Hierarchy
 
-```
+```plaintext
 Owner (full control, can archive, manage all roles)
   └── Admin (can manage members, cannot archive)
        └── Member (basic access only)
 ```
 
-#### Business Rules
+#### Organization Business Rules
 
 | Rule                                                      | Status         | Implementation                                           |
 | --------------------------------------------------------- | -------------- | -------------------------------------------------------- |
@@ -256,7 +256,7 @@ Owner (full control, can archive, manage all roles)
 | Archive cascades to Teams, Tasks, Meetings, Notifications | ✅ Implemented | 4 `OrganizationArchivedIntegrationEvent` handlers        |
 | Member removal cascades to Teams + Tasks                  | ✅ Implemented | `MemberRemovedFromOrganizationIntegrationEvent` handlers |
 
-#### API Endpoints
+#### Organization API Endpoints
 
 | Method | Path                                               | Description          |
 | ------ | -------------------------------------------------- | -------------------- |
@@ -270,7 +270,7 @@ Owner (full control, can archive, manage all roles)
 | POST   | `/api/v1/organizations/{id}/members/bulk-invite`   | Bulk invite          |
 | GET    | `/api/v1/organizations/{id}/members`               | List members         |
 
-#### Known Gaps
+#### Organization Known Gaps
 
 | Gap                                                     | Severity | Notes                                           |
 | ------------------------------------------------------- | -------- | ----------------------------------------------- |
@@ -283,14 +283,14 @@ Owner (full control, can archive, manage all roles)
 
 **Purpose:** Team management within organizations.
 
-#### Domain Model
+#### Teams Domain Model
 
 | Entity                  | Key Fields                                   |
 | ----------------------- | -------------------------------------------- |
 | `Team` (Aggregate Root) | Id, Name, OrganizationId, LeadId, IsArchived |
 | `TeamMember` (Entity)   | UserId, JoinedAt                             |
 
-#### Business Rules
+#### Teams Business Rules
 
 | Rule                                            | Status         | Implementation                                             |
 | ----------------------------------------------- | -------------- | ---------------------------------------------------------- |
@@ -301,7 +301,7 @@ Owner (full control, can archive, manage all roles)
 | Archive cascades to Tasks                       | ✅ Implemented | `TeamArchivedCancelTasksHandler`                           |
 | Member removal cascades to Tasks + Meetings     | ✅ Implemented | 2 handlers for `TeamMemberRemovedIntegrationEvent`         |
 
-#### API Endpoints
+#### Teams API Endpoints
 
 | Method | Path                                  | Description         |
 | ------ | ------------------------------------- | ------------------- |
@@ -314,7 +314,7 @@ Owner (full control, can archive, manage all roles)
 | POST   | `/api/v1/teams/{id}/transfer-lead`    | Transfer leadership |
 | GET    | `/api/v1/teams/{id}/members`          | List members        |
 
-#### Known Gaps
+#### Teams Known Gaps
 
 | Gap                                                      | Severity | Notes                                         |
 | -------------------------------------------------------- | -------- | --------------------------------------------- |
@@ -328,7 +328,7 @@ Owner (full control, can archive, manage all roles)
 
 **Purpose:** Task management with full lifecycle, checklists, comments, labels, assignments, and reminders.
 
-#### Domain Model
+#### Tasks Domain Model
 
 | Entity                       | Key Fields                                                                       |
 | ---------------------------- | -------------------------------------------------------------------------------- |
@@ -338,9 +338,9 @@ Owner (full control, can archive, manage all roles)
 | `TaskLabel` (Entity)         | Name, Color                                                                      |
 | `TaskReminder` (Entity)      | ReminderTime, IsTriggered                                                        |
 
-#### State Machine
+#### Tasks State Machine
 
-```
+```plaintext
          ┌──────────┐
 Create──>│   ToDo   │◄──────────────────────┐
          └────┬─────┘                       │
@@ -363,7 +363,7 @@ Create──>│   ToDo   │◄────────────────
 Any state ──Cancel()──> Cancelled (terminal)
 ```
 
-#### Business Rules
+#### Tasks Business Rules
 
 | Rule                                         | Status         | Implementation                                               |
 | -------------------------------------------- | -------------- | ------------------------------------------------------------ |
@@ -378,7 +378,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | Title & Description sanitized against XSS    | ✅ Implemented | `TextSanitizer.SanitizePlainText()` in domain                |
 | Reminder fires as scheduled job              | ✅ Implemented | `TaskReminderHandler` as `IScheduledJobHandler`              |
 
-#### API Endpoints
+#### Tasks API Endpoints
 
 | Method | Path                                      | Description                        |
 | ------ | ----------------------------------------- | ---------------------------------- |
@@ -409,14 +409,14 @@ Any state ──Cancel()──> Cancelled (terminal)
 
 **Purpose:** Personal and shared calendar events with overlap detection.
 
-#### Domain Model
+#### Calendar Domain Model
 
 | Entity                           | Key Fields                                                             |
 | -------------------------------- | ---------------------------------------------------------------------- |
 | `CalendarEvent` (Aggregate Root) | Id, Title, Description, Location, StartTime, EndTime, UserId, IsAllDay |
 | `CalendarEventAttendee` (Entity) | UserId, Status (Pending/Accepted/Declined)                             |
 
-#### Business Rules
+#### Calendar Business Rules
 
 | Rule                               | Status         | Implementation                                                   |
 | ---------------------------------- | -------------- | ---------------------------------------------------------------- |
@@ -426,7 +426,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | Attendee response (Accept/Decline) | ✅ Implemented | `RespondToAttendance()` method                                   |
 | Suggest available times            | ✅ Implemented | `SuggestMeetingTimesQuery` cross-checks Calendar + Meetings      |
 
-#### API Endpoints
+#### Calendar API Endpoints
 
 | Method | Path                                              | Description              |
 | ------ | ------------------------------------------------- | ------------------------ |
@@ -440,7 +440,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | GET    | `/api/v1/calendar/events`                         | List events (date range) |
 | GET    | `/api/v1/calendar/suggest-times`                  | Suggest available times  |
 
-#### Known Gaps
+#### Calendar Known Gaps
 
 | Gap                                         | Severity | Notes                                           |
 | ------------------------------------------- | -------- | ----------------------------------------------- |
@@ -455,7 +455,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 
 **Purpose:** Virtual meeting scheduling, attendance, minutes, and recording management.
 
-#### Domain Model
+#### Meetings Domain Model
 
 | Entity                      | Key Fields                                                                   |
 | --------------------------- | ---------------------------------------------------------------------------- |
@@ -465,9 +465,9 @@ Any state ──Cancel()──> Cancelled (terminal)
 | `MeetingRecording` (Entity) | FileUrl, Duration                                                            |
 | `MeetingRoom` (Entity)      | Name, Capacity, Equipment                                                    |
 
-#### State Machine
+#### Meetings State Machine
 
-```
+```plaintext
      ┌───────────┐
      │ Scheduled │
      └─────┬─────┘
@@ -485,7 +485,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 Any state ──Cancel()──> Cancelled (terminal)
 ```
 
-#### Business Rules
+#### Meetings Business Rules
 
 | Rule                                            | Status         | Implementation                                                |
 | ----------------------------------------------- | -------------- | ------------------------------------------------------------- |
@@ -497,7 +497,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | Description sanitized                           | ✅ Implemented | `TextSanitizer.SanitizePlainText()` in domain                 |
 | Meeting reminders as scheduled job              | ✅ Implemented | `MeetingReminderHandler` as `IScheduledJobHandler`            |
 
-#### API Endpoints
+#### Meetings API Endpoints
 
 | Method | Path                                       | Description     |
 | ------ | ------------------------------------------ | --------------- |
@@ -517,7 +517,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | GET    | `/api/v1/meetings/rooms`                   | List rooms      |
 | POST   | `/api/v1/meetings/rooms`                   | Create room     |
 
-#### Known Gaps
+#### Meetings Known Gaps
 
 | Gap                                              | Severity | Notes                                                        |
 | ------------------------------------------------ | -------- | ------------------------------------------------------------ |
@@ -531,7 +531,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 
 **Purpose:** Real-time messaging with direct, group, and channel conversations.
 
-#### Domain Model
+#### Chat Domain Model
 
 | Entity                      | Key Fields                                          |
 | --------------------------- | --------------------------------------------------- |
@@ -548,7 +548,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | Group   | 2           | Unlimited   | Yes           | No     |
 | Channel | 2           | Unlimited   | Yes           | Yes    |
 
-#### Business Rules
+#### Chat Business Rules
 
 | Rule                                             | Status         | Implementation                                      |
 | ------------------------------------------------ | -------------- | --------------------------------------------------- |
@@ -564,7 +564,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | Reactions (add/remove emoji)                     | ✅ Implemented | `AddReaction()`, `RemoveReaction()` on Message      |
 | Typing indicators (real-time)                    | ✅ Implemented | SignalR hub method                                  |
 
-#### API Endpoints
+#### Chat API Endpoints
 
 | Method | Path                                                 | Description               |
 | ------ | ---------------------------------------------------- | ------------------------- |
@@ -597,7 +597,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | `OnTypingStarted`   | Server → Client | User started typing        |
 | `OnTypingStopped`   | Server → Client | User stopped typing        |
 
-#### Known Gaps
+#### Chat Known Gaps
 
 | Gap                                | Severity | Notes                                  |
 | ---------------------------------- | -------- | -------------------------------------- |
@@ -611,7 +611,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 
 **Purpose:** File upload, storage, access control, and lifecycle management.
 
-#### Domain Model
+#### File Storage Domain Model
 
 | Entity                          | Key Fields                                                                                                               |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -625,7 +625,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | Private    | Only the uploader                              |
 | Restricted | Entity-based (team members, org members, etc.) |
 
-#### Business Rules
+#### File Storage Business Rules
 
 | Rule                                       | Status         | Implementation                                                             |
 | ------------------------------------------ | -------------- | -------------------------------------------------------------------------- |
@@ -634,7 +634,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | Entity-based access control                | ✅ Implemented | `FileAccessControl` enum + `UpdateAccessControl()` method                  |
 | Soft delete sets `IsDeleted` + `DeletedAt` | ⚠️ Partial     | `FileMetadata` has fields, but `DeleteFileCommandHandler` does hard delete |
 
-#### API Endpoints
+#### File Storage API Endpoints
 
 | Method | Path                                | Description            |
 | ------ | ----------------------------------- | ---------------------- |
@@ -645,7 +645,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 | PUT    | `/api/v1/files/{id}/access-control` | Update access control  |
 | GET    | `/api/v1/files`                     | List files (paginated) |
 
-#### Known Gaps
+#### File Storage Known Gaps
 
 | Gap                                            | Severity | Notes                                                                              |
 | ---------------------------------------------- | -------- | ---------------------------------------------------------------------------------- |
@@ -660,7 +660,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 
 **Purpose:** System-generated notifications with real-time delivery, TTL, and per-type suppression.
 
-#### Domain Model
+#### Notifications Domain Model
 
 | Entity                          | Key Fields                                          |
 | ------------------------------- | --------------------------------------------------- |
@@ -671,7 +671,7 @@ Any state ──Cancel()──> Cancelled (terminal)
 
 Generated by 17 event handlers covering: user registration, profile updates, user deactivation, org creation, org archive, team creation, team member added, task creation, task assignment, task completion, meeting creation, meeting update, message sent, calendar event create/update, file upload, and org member added.
 
-#### Business Rules
+#### Notifications Business Rules
 
 | Rule                                    | Status         | Implementation                                         |
 | --------------------------------------- | -------------- | ------------------------------------------------------ |
@@ -682,7 +682,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 | Real-time push via SignalR              | ✅ Implemented | `IRealtimeEventPublisher` + Redis backplane            |
 | Mark as read / mark all as read         | ✅ Implemented | Domain methods                                         |
 
-#### API Endpoints
+#### Notifications API Endpoints
 
 | Method | Path                                 | Description                    |
 | ------ | ------------------------------------ | ------------------------------ |
@@ -707,13 +707,13 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 **Purpose:** Immutable audit trail for all significant system actions.
 
-#### Domain Model
+#### Audit Log Domain Model
 
 | Entity                           | Key Fields                                                                           |
 | -------------------------------- | ------------------------------------------------------------------------------------ |
 | `AuditLogEntry` (Aggregate Root) | Id, Action, EntityType, EntityId, UserId, OldValues, NewValues, Timestamp, IpAddress |
 
-#### Business Rules
+#### Audit Log Business Rules
 
 | Rule                                            | Status         | Implementation                                      |
 | ----------------------------------------------- | -------------- | --------------------------------------------------- |
@@ -721,14 +721,14 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 | Automatic capture via `DomainEventAuditHandler` | ✅ Implemented | Listens to all domain events, creates audit entries |
 | Query by entity, user, action, date range       | ✅ Implemented | Read store supports multi-filter queries            |
 
-#### API Endpoints
+#### Audit Log API Endpoints
 
 | Method | Path                      | Description                             |
 | ------ | ------------------------- | --------------------------------------- |
 | GET    | `/api/v1/audit-logs`      | List audit logs (paginated, filterable) |
 | GET    | `/api/v1/audit-logs/{id}` | Get audit log entry                     |
 
-#### Known Gaps
+#### Audit Log Known Gaps
 
 | Gap                                  | Severity | Notes                                                              |
 | ------------------------------------ | -------- | ------------------------------------------------------------------ |
@@ -743,7 +743,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 | Event ↓ \ Handler →   | Auth | Users | Org | Teams | Tasks | Calendar | Meetings | Chat | Files | Notif | Audit |
 | --------------------- | ---- | ----- | --- | ----- | ----- | -------- | -------- | ---- | ----- | ----- | ----- |
-| **UserDeactivated**   | ❌   | —     | ✅  | ✅    | ✅ ❌ | ✅ ❌ ❌ | ✅       | auto |
+| **UserDeactivated**   | ❌   | —     | ✅  | ✅    | ✅    | ❌       | ✅       | ❌   | ❌    | ✅    | auto  |
 | **OrgArchived**       | —    | —     | —   | ✅    | ✅    | ❌       | ✅       | ❌   | ❌    | ✅    | auto  |
 | **TeamArchived**      | —    | —     | —   | —     | ✅    | ❌       | ❌       | ❌   | —     | auto  | auto  |
 | **OrgMemberRemoved**  | —    | —     | —   | ✅    | ✅    | —        | —        | —    | —     | auto  | auto  |
@@ -785,7 +785,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 ### 5.1 New User Onboarding Flow
 
-```
+```plaintext
 1. POST /api/v1/auth/register
    → Creates User (Status: Pending)
    → Raises UserRegisteredDomainEvent
@@ -813,7 +813,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 ### 5.2 Task Lifecycle Flow
 
-```
+```plaintext
 1. POST /api/v1/tasks
    → Task.Create() [Status: ToDo, DueDate validated]
    → XSS sanitization on Title + Description
@@ -841,7 +841,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 ### 5.3 Meeting Scheduling Flow
 
-```
+```plaintext
 1. POST /api/v1/calendar/suggest-times
    → Checks Calendar events + Meeting conflicts for all attendees
    → Returns available time slots
@@ -868,7 +868,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 ### 5.4 Organization Archive Flow
 
-```
+```plaintext
 1. POST /api/v1/organizations/{id}/archive
    → Only Owner role can archive
    → OrganizationArchivedDomainEvent raised
@@ -885,7 +885,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 ### 5.5 User Deactivation Flow
 
-```
+```plaintext
 1. POST /api/v1/users/{id}/deactivate
    → User.Deactivate() → Status: Inactive
    → UserDeactivatedDomainEvent raised
@@ -906,7 +906,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 ### 5.6 Chat Messaging Flow
 
-```
+```plaintext
 1. POST /api/v1/chat/rooms (or via SignalR)
    → ChatRoom.Create() validates type rules (Direct=2, Group/Channel=2+)
 
@@ -962,7 +962,7 @@ Generated by 17 event handlers covering: user registration, profile updates, use
 
 ### 6.4 Meeting Attendee Response Flow
 
-```
+```text
 Invited → Accepted
 Invited → Declined
 Accepted → Declined (change mind)
@@ -972,7 +972,7 @@ Any → Attended (when meeting starts)
 
 ### 6.5 Calendar Attendee Response Flow
 
-```
+```text
 Pending → Accepted
 Pending → Declined
 Accepted → Declined
@@ -1031,7 +1031,7 @@ Declined → Accepted
 
 ### 8.1 REST API Convention
 
-```
+```text
 Base: /api/v1/{module}/{resource}
 Content-Type: application/json
 Auth: Bearer JWT in Authorization header
@@ -1042,7 +1042,7 @@ Idempotency: Idempotency-Key header for POST mutations
 
 ### 8.2 GraphQL Endpoint
 
-```
+```text
 Endpoint: /graphql
 Auth: Bearer JWT
 Protection: Max depth 15, complexity 200
@@ -1264,7 +1264,7 @@ Both hubs protected by `HubRateLimitingFilter` and Redis backplane for multi-ins
 
 ### 14.1 Scenario: New Company Onboarding (Day 1)
 
-```
+```text
 Actor: IT Admin (Alex)
 
 1. Alex registers → Gets welcome notification
@@ -1293,7 +1293,7 @@ Expected outcomes:
 
 ### 14.2 Scenario: Daily Workflow (Week 2)
 
-```
+```text
 Actors: Dev Team (5 members)
 
 Morning:
@@ -1334,7 +1334,7 @@ Expected outcomes:
 
 ### 14.3 Scenario: Employee Offboarding
 
-```
+```text
 Actor: HR Admin (removes departing employee)
 
 1. Admin deactivates user
@@ -1363,7 +1363,7 @@ Actor: HR Admin (removes departing employee)
 
 ### 14.4 Scenario: Organization Shutdown
 
-```
+```text
 Actor: Org Owner (archives organization)
 
 1. Owner archives organization
@@ -1388,7 +1388,7 @@ Actor: Org Owner (archives organization)
 
 ### 14.5 Scenario: Concurrent Access Edge Cases
 
-```
+```text
 1. Two users claim the same task simultaneously
    → EF Core concurrency token prevents double-assignment
    → One succeeds, other gets ConcurrencyException → retry
@@ -1411,7 +1411,7 @@ Actor: Org Owner (archives organization)
 
 ### 14.6 Scenario: System Failure & Recovery
 
-```
+```text
 1. OutboxWorker crashes mid-dispatch
    → Messages remain in outbox (uncommitted = lost, committed = retry)
    → Worker restarts, re-processes pending messages
@@ -1456,7 +1456,7 @@ Actor: Org Owner (archives organization)
 
 **The system is ready for production launch with the following conditions:**
 
-#### Must Fix Before Launch (Blocking)
+### Must Fix Before Launch (Blocking)
 
 | #   | Item                                                         | Effort             | Reason                                                             |
 | --- | ------------------------------------------------------------ | ------------------ | ------------------------------------------------------------------ |
@@ -1500,4 +1500,4 @@ Actor: Org Owner (archives organization)
 
 ---
 
-_End of Unified System Business Specification_
+### End of Unified System Business Specification Document

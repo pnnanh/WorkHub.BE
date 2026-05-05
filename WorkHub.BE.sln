@@ -135,12 +135,20 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{D51A0705-0668-485F-8267-1DED370E9905}"
 	ProjectSection(SolutionItems) = preProject
 		docs\API_REFERENCE.md = docs\API_REFERENCE.md
+		docs\ARCHITECTURE.md = docs\ARCHITECTURE.md
 		docs\CHANGELOG.md = docs\CHANGELOG.md
 		docs\CONTRIBUTING.md = docs\CONTRIBUTING.md
 		docs\DEVELOPER_GUIDE.md = docs\DEVELOPER_GUIDE.md
+		docs\DEVELOPMENT.md = docs\DEVELOPMENT.md
+		docs\EXECUTION_PLAN.md = docs\EXECUTION_PLAN.md
+		docs\execution_plan_audit_and_advanced_features.md = docs\execution_plan_audit_and_advanced_features.md
+		docs\INFRASTRUCTURE.md = docs\INFRASTRUCTURE.md
+		docs\MODULES.md = docs\MODULES.md
 		docs\QUICK_START.md = docs\QUICK_START.md
 		docs\README.md = docs\README.md
 		docs\SECURITY.md = docs\SECURITY.md
+		docs\SYSTEM_DEEP_AUDIT.md = docs\SYSTEM_DEEP_AUDIT.md
+		docs\UNIFIED_SYSTEM_SPECIFICATION.md = docs\UNIFIED_SYSTEM_SPECIFICATION.md
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{26F3DB70-D794-4F2F-8FEF-0EADDAE71FD6}"
@@ -171,36 +179,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "modules", "modules", "{0D03
 	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkHub.OutboxWorker", "src\WorkHub.OutboxWorker\WorkHub.OutboxWorker.csproj", "{AED05AE0-EB51-FD7D-3ACA-07A3A0270107}"
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "architecture", "architecture", "{745E773B-5C3C-4156-8ED5-8ED34104CC1B}"
-	ProjectSection(SolutionItems) = preProject
-		docs\architecture\API_DESIGN.md = docs\architecture\API_DESIGN.md
-		docs\architecture\DECISIONS.md = docs\architecture\DECISIONS.md
-		docs\architecture\OVERVIEW.md = docs\architecture\OVERVIEW.md
-		docs\architecture\PATTERNS.md = docs\architecture\PATTERNS.md
-		docs\architecture\PROJECT_STRUCTURE.md = docs\architecture\PROJECT_STRUCTURE.md
-	EndProjectSection
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "guides", "guides", "{A462B2CA-B558-4525-ACC0-07327C331FFA}"
-	ProjectSection(SolutionItems) = preProject
-		docs\guides\AI_CODING.md = docs\guides\AI_CODING.md
-		docs\guides\DEPLOYMENT.md = docs\guides\DEPLOYMENT.md
-		docs\guides\DEVELOPMENT.md = docs\guides\DEVELOPMENT.md
-		docs\guides\PERFORMANCE.md = docs\guides\PERFORMANCE.md
-		docs\guides\TESTING.md = docs\guides\TESTING.md
-		docs\guides\TROUBLESHOOTING.md = docs\guides\TROUBLESHOOTING.md
-		docs\guides\WORKFLOW.md = docs\guides\WORKFLOW.md
-	EndProjectSection
-EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "reference", "reference", "{801B7E00-D2EA-4107-A752-143D122C7F47}"
-	ProjectSection(SolutionItems) = preProject
-		docs\reference\ADVANCED_FEATURES.md = docs\reference\ADVANCED_FEATURES.md
-		docs\reference\CONFIGURATION.md = docs\reference\CONFIGURATION.md
-		docs\reference\DATABASE.md = docs\reference\DATABASE.md
-		docs\reference\DATABASE_ER_DIAGRAM.md = docs\reference\DATABASE_ER_DIAGRAM.md
-		docs\reference\GRAPHQL.md = docs\reference\GRAPHQL.md
-		docs\reference\IMPLEMENTATION_STATUS.md = docs\reference\IMPLEMENTATION_STATUS.md
-	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BenchmarkSuite", "BenchmarkSuite\BenchmarkSuite.csproj", "{A20861A9-411E-6150-BF5C-69E8196E5D22}"
 EndProject
@@ -920,9 +898,6 @@ Global
 		{E4E79D56-AC52-4D3C-B3B2-E2C36ADE1278} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{0D03747F-1E0F-43D6-8A70-57A7262B4983} = {D51A0705-0668-485F-8267-1DED370E9905}
 		{AED05AE0-EB51-FD7D-3ACA-07A3A0270107} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
-		{745E773B-5C3C-4156-8ED5-8ED34104CC1B} = {D51A0705-0668-485F-8267-1DED370E9905}
-		{A462B2CA-B558-4525-ACC0-07327C331FFA} = {D51A0705-0668-485F-8267-1DED370E9905}
-		{801B7E00-D2EA-4107-A752-143D122C7F47} = {D51A0705-0668-485F-8267-1DED370E9905}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {AA1CC13C-7740-4AD7-BFED-4CCAEA0F9FCB}
