@@ -13,6 +13,7 @@ using Users.Application.Commands.SuspendUser;
 using Users.Application.Commands.UpdateProfile;
 using Users.Application.Commands.UpdateUserPreferences;
 using Users.Application.Queries.GetCurrentUser;
+using Users.Application.Queries.GetUserPermissions;
 using Users.Application.Queries.GetUserPreferences;
 using Users.Application.Queries.GetUserProfile;
 using Users.Application.Queries.SearchUsers;
@@ -30,6 +31,21 @@ public class UsersController : ControllerBase
     public UsersController(IRequestSender sender)
     {
         _sender = sender;
+    }
+
+    /// <summary>
+    /// Get the roles and effective permissions for the authenticated user.
+    /// Intended for client-side authorization hints (do not use as a sole enforcement gate).
+    /// </summary>
+    [HttpGet("me/permissions")]
+    [ProducesResponseType(typeof(UserPermissionsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetMyPermissions(CancellationToken cancellationToken)
+    {
+        var query = new GetUserPermissionsQuery();
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.ToActionResult(Ok);
     }
 
     /// <summary>

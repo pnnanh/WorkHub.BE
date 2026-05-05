@@ -7,4 +7,5 @@ public interface ICleanupService
     Task CleanupExpiredTokensAsync(CancellationToken cancellationToken);
     Task CleanupProcessedOutboxMessagesAsync(CancellationToken cancellationToken);
     Task CleanupOldAuditLogsAsync(CancellationToken cancellationToken);
+    Task CleanupOldIdempotencyRecordsAsync(CancellationToken cancellationToken);
 }

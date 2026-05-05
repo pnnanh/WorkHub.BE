@@ -83,28 +83,19 @@ public sealed class CleanupBackgroundService : BackgroundService
         _logger.LogInformation("=== Starting cleanup jobs at {Time} UTC ===", DateTime.UtcNow);
 
         using var scope = _scopeFactory.CreateScope();
-        var cleanupService = scope.ServiceProvider.GetRequiredService<ICleanupService>();
+        var orchestrator = scope.ServiceProvider.GetRequiredService<IRetentionCleanupOrchestrator>();
 
-        var startTime = DateTime.UtcNow;
+        var result = await orchestrator.RunAllAsync(cancellationToken);
 
-        try
+        _logger.LogInformation("=== Cleanup jobs finished at {Time} UTC (took {Duration}, errors: {HasErrors}) ===",
+            DateTime.UtcNow, result.Duration, result.HasErrors);
+
+        if (result.HasErrors)
         {
-            // Run all cleanup jobs sequentially
-            await cleanupService.CleanupOldNotificationsAsync(cancellationToken);
-            await cleanupService.CleanupSoftDeletedFilesAsync(cancellationToken);
-            await cleanupService.CleanupExpiredTokensAsync(cancellationToken);
-            await cleanupService.CleanupProcessedOutboxMessagesAsync(cancellationToken);
-            await cleanupService.CleanupOldAuditLogsAsync(cancellationToken);
-
-            var duration = DateTime.UtcNow - startTime;
-            _logger.LogInformation("=== Cleanup jobs completed at {Time} UTC (took {Duration}) ===", 
-                DateTime.UtcNow, duration);
-        }
-        catch (Exception ex)
-        {
-            var duration = DateTime.UtcNow - startTime;
-            _logger.LogError(ex, "Cleanup jobs failed after {Duration}", duration);
-            throw;
+            // Treat partial failures as a non-fatal exception so the service retries tomorrow
+            // rather than crashing the process.
+            throw new InvalidOperationException(
+                $"Retention cleanup completed with errors in: {string.Join(", ", result.Steps.Where(s => !s.Succeeded).Select(s => s.StepName))}");
         }
     }
 

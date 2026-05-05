@@ -1,6 +1,7 @@
 using GreenDonut;
 using BuildingBlocks.Cqrs;
 using Organization.Application.Queries.GetOrganizationDetails;
+using Organization.Application.Queries.GetOrganizationsByIds;
 
 namespace WebApi.GraphQL.DataLoaders;
 
@@ -10,38 +11,27 @@ namespace WebApi.GraphQL.DataLoaders;
 /// </summary>
 public class OrganizationsDataLoader : BatchDataLoader<Guid, OrganizationDetailsDto>
 {
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IRequestSender _sender;
 
     public OrganizationsDataLoader(
-        IServiceScopeFactory scopeFactory,
+        IRequestSender sender,
         IBatchScheduler batchScheduler,
         DataLoaderOptions? options = null)
         : base(batchScheduler, options ?? new DataLoaderOptions())
     {
-        _scopeFactory = scopeFactory;
+        _sender = sender;
     }
 
     protected override async Task<IReadOnlyDictionary<Guid, OrganizationDetailsDto>> LoadBatchAsync(
         IReadOnlyList<Guid> organizationIds,
         CancellationToken cancellationToken)
     {
-        using var scope = _scopeFactory.CreateScope();
-        var sender = scope.ServiceProvider.GetRequiredService<IRequestSender>();
+        var query = new GetOrganizationsByIdsQuery(organizationIds);
+        var result = await _sender.Send(query, cancellationToken);
 
-        // Load organizations one by one (can be optimized with batch query later)
-        var organizations = new Dictionary<Guid, OrganizationDetailsDto>();
+        if (!result.IsSuccess || result.Value is null)
+            return new Dictionary<Guid, OrganizationDetailsDto>();
 
-        foreach (var orgId in organizationIds)
-        {
-            var query = new GetOrganizationDetailsQuery(orgId);
-            var result = await sender.Send(query, cancellationToken);
-
-            if (result.IsSuccess && result.Value != null)
-            {
-                organizations[orgId] = result.Value;
-            }
-        }
-
-        return organizations;
+        return result.Value.ToDictionary(o => o.Id);
     }
 }

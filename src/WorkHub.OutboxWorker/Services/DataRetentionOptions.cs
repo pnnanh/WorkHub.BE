@@ -13,4 +13,5 @@ public sealed class DataRetentionOptions
     public int OutboxRetentionDays { get; set; } = 7;
     public int TokenRetentionDays { get; set; } = 7;
     public int AuditLogRetentionDays { get; set; } = 90;
+    public int IdempotencyRetentionDays { get; set; } = 30;
 }

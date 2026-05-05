@@ -39,6 +39,17 @@ public sealed class OrganizationRepository : EfRepositoryBase<OrganizationAggreg
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<OrganizationAggregate>> GetByIdsAsync(
+        IReadOnlyList<OrganizationId> ids,
+        CancellationToken cancellationToken = default)
+    {
+        var rawIds = ids.Select(id => id.Value).ToList();
+        return await _context.Organizations
+            .Include("_members")
+            .Where(o => rawIds.Contains(o.Id.Value))
+            .ToListAsync(cancellationToken);
+    }
+
     public Task AddAsync(
         OrganizationAggregate organization, 
         CancellationToken cancellationToken = default)

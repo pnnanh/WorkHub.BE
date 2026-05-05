@@ -4,6 +4,7 @@ using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
 using Microsoft.Extensions.Logging;
 using SharedKernel.Interfaces;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Chat.Application.Commands.SendMessage;
 using Chat.Domain.Aggregates;
@@ -211,7 +212,7 @@ public sealed class ChatHub : Hub
                     RoomId = request.RoomId,
                     Content = request.Content,
                     SenderId = userId,
-                    SenderName = Context.User?.Identity?.Name ?? "Unknown",
+                    SenderName = GetSenderDisplayName(),
                     CreatedAt = timestamp,
                     TemporaryId = request.TemporaryId
                 });
@@ -243,6 +244,14 @@ public sealed class ChatHub : Hub
         });
     }
 
+    private string GetSenderDisplayName()
+    {
+        var given  = Context.User?.FindFirst(JwtRegisteredClaimNames.GivenName)?.Value ?? string.Empty;
+        var family = Context.User?.FindFirst(JwtRegisteredClaimNames.FamilyName)?.Value ?? string.Empty;
+        var fullName = $"{given} {family}".Trim();
+        return string.IsNullOrEmpty(fullName) ? "Unknown" : fullName;
+    }
+
     public async Task NotifyTyping(string roomId)
     {
         try
@@ -262,7 +271,7 @@ public sealed class ChatHub : Hub
             }
 
             LastTypingSignals[throttleKey] = now;
-            var userName = Context.User?.Identity?.Name ?? "Unknown";
+            var userName = GetSenderDisplayName();
             
             await Clients.OthersInGroup(roomId).SendAsync("UserTyping", new
             {
