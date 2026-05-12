@@ -66,6 +66,7 @@ public sealed class UserIdentityIntegrationService : IUserIdentityIntegrationSer
         string firstName,
         string lastName,
         string password,
+        string? phoneNumber,
         CancellationToken cancellationToken = default)
     {
         var emailExists = await _userRepository.ExistsAsync(email, cancellationToken);
@@ -82,6 +83,13 @@ public sealed class UserIdentityIntegrationService : IUserIdentityIntegrationSer
         var userResult = User.Create(emailResult.Value, firstName, lastName, password, _dateTimeProvider.UtcNow);
         if (userResult.IsFailure)
             return Result<Guid>.Failure(userResult.Error);
+
+        if (!string.IsNullOrWhiteSpace(phoneNumber))
+        {
+            var phoneResult = PhoneNumber.Create(phoneNumber);
+            if (phoneResult.IsSuccess)
+                userResult.Value.UpdateProfile(firstName, lastName, phoneResult.Value, null, null, _dateTimeProvider.UtcNow);
+        }
 
         await _userRepository.AddAsync(userResult.Value, cancellationToken);
         await _usersUnitOfWork.SaveChangesAsync(cancellationToken);

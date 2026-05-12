@@ -187,7 +187,7 @@ public sealed class TokenValidationMiddlewareTests
         public Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
-        public Task<Result<Guid>> RegisterAsync(string email, string firstName, string lastName, string password, CancellationToken cancellationToken = default)
+        public Task<Result<Guid>> RegisterAsync(string email, string firstName, string lastName, string password, string? phoneNumber, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
         public Task<Result> ChangePasswordAsync(Guid userId, string oldPassword, string newPassword, CancellationToken cancellationToken = default)

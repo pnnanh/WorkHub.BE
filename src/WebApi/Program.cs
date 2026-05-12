@@ -2,6 +2,7 @@ using Chat.API;
 using Infrastructure;
 using Notifications.API;
 using Serilog;
+using System.Text.Json.Serialization;
 using WebApi.Extensions;
 using WebApi.Filters;
 using WebApi.Middlewares;
@@ -39,6 +40,10 @@ builder.Services.AddControllers(options =>
 {
     options.Filters.Add<ValidationFilter>();
     options.Filters.Add<PaginationHeaderFilter>();
+})
+.AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -164,9 +169,9 @@ app.MapControllers();
 
 app.MapGraphQL("/graphql")
     .RequireAuthorization()
-    .WithOptions(new HotChocolate.AspNetCore.GraphQLServerOptions
+    .WithOptions(options =>
     {
-        Tool = { Enable = app.Environment.IsDevelopment() }
+        options.Tool.Enable = app.Environment.IsDevelopment();
     });
 
 app.MapWorkHubHealthChecks();

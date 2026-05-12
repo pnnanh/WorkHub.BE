@@ -16,6 +16,7 @@ public class ChatAdvancedFeaturesTests
             type: ChatRoomType.Direct,
             creatorId: creatorId,
             memberIds: new List<Guid> { creatorId, Guid.NewGuid() },
+            organizationId: Guid.NewGuid(),
             utcNow: DateTime.UtcNow).Value;
 
         var result = room.Delete(creatorId);
@@ -34,6 +35,7 @@ public class ChatAdvancedFeaturesTests
             type: ChatRoomType.Group,
             creatorId: creatorId,
             memberIds: new List<Guid> { creatorId, memberId },
+            organizationId: Guid.NewGuid(),
             utcNow: DateTime.UtcNow).Value;
 
         var result = room.Delete(memberId);
@@ -102,7 +104,7 @@ public class ChatAdvancedFeaturesTests
     {
         var pinnedById = Guid.NewGuid();
         var utcNow = DateTime.UtcNow;
-        var message = Message.Create(Guid.NewGuid(), Guid.NewGuid(), "Pinned", utcNow).Value;
+        var message = Message.Create(Guid.NewGuid(), Guid.NewGuid(), "Pinned", utcNow, 1).Value;
 
         var result = message.Pin(pinnedById, utcNow);
 
@@ -115,7 +117,7 @@ public class ChatAdvancedFeaturesTests
     [Fact(DisplayName = "CHAT-P2-09 Unpin message should clear pin metadata")]
     public void Unpin_ShouldClearPinMetadata()
     {
-        var message = Message.Create(Guid.NewGuid(), Guid.NewGuid(), "Pinned", DateTime.UtcNow).Value;
+        var message = Message.Create(Guid.NewGuid(), Guid.NewGuid(), "Pinned", DateTime.UtcNow, 1).Value;
         message.Pin(Guid.NewGuid(), DateTime.UtcNow);
 
         var result = message.Unpin();
@@ -130,7 +132,7 @@ public class ChatAdvancedFeaturesTests
     public void RaiseMentionEvents_ShouldAddMentionDomainEvent()
     {
         var mentionedUserIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
-        var message = Message.Create(Guid.NewGuid(), Guid.NewGuid(), "Hello", DateTime.UtcNow).Value;
+        var message = Message.Create(Guid.NewGuid(), Guid.NewGuid(), "Hello", DateTime.UtcNow, 1).Value;
         message.ClearDomainEvents();
 
         message.RaiseMentionEvents(mentionedUserIds);
@@ -146,6 +148,7 @@ public class ChatAdvancedFeaturesTests
             type: ChatRoomType.Group,
             creatorId: creatorId,
             memberIds: new List<Guid> { creatorId, Guid.NewGuid() },
+            organizationId: Guid.NewGuid(),
             utcNow: DateTime.UtcNow).Value;
     }
 }

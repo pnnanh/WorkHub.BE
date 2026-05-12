@@ -36,7 +36,8 @@ internal sealed class GetUsersByIdsQueryHandler
             user.Avatar,
             user.Bio,
             user.CreatedAt,
-            user.UpdatedAt)).ToList();
+            user.UpdatedAt,
+            Array.Empty<string>())).ToList();
 
         return Result<List<UserProfileDto>>.Success(dtos);
     }

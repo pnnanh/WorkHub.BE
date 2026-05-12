@@ -7,6 +7,8 @@ using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using NSubstitute;
+using SharedKernel.Interfaces;
 
 namespace UnitTests.Performance;
 
@@ -26,7 +28,7 @@ public sealed class Phase3QueryCountTests
             .AddInterceptors(counter)
             .Options;
 
-        await using var context = new ChatDbContext(options);
+        await using var context = new ChatDbContext(options, CreateOrganizationContext());
         await context.Database.ExecuteSqlRawAsync(
             """
             CREATE TABLE Messages (
@@ -109,7 +111,7 @@ public sealed class Phase3QueryCountTests
             .AddInterceptors(counter)
             .Options;
 
-        await using var context = new CalendarDbContext(options);
+        await using var context = new CalendarDbContext(options, CreateOrganizationContext());
         await context.Database.ExecuteSqlRawAsync(
             """
             CREATE TABLE CalendarEvents (
@@ -221,5 +223,13 @@ public sealed class Phase3QueryCountTests
 
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
+    }
+
+    private static IOrganizationContext CreateOrganizationContext()
+    {
+        var ctx = Substitute.For<IOrganizationContext>();
+        ctx.OrganizationId.Returns((Guid?)null);
+        ctx.HasOrganizationContext.Returns(false);
+        return ctx;
     }
 }

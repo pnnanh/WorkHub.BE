@@ -18,6 +18,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using FileStorage.API.Responses;
 
+using SharedKernel.Authorization;
+
 namespace FileStorage.API.Controllers;
 
 [ApiController]
@@ -33,6 +35,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpPost("upload")]
+    [Authorize(Policy = Permissions.FileUpload)]
     [RequestSizeLimit(52428800)] // 50MB
     [RequestFormLimits(MultipartBodyLengthLimit = 52428800)]
     [Consumes("multipart/form-data")]
@@ -52,10 +55,11 @@ public sealed class FilesController : ControllerBase
 
         var result = await _sender.Send(command, cancellationToken);
 
-        return result.ToActionResult(value => Ok(new FileUploadResponse(value)));
+        return result.ToActionResult(value => Ok(new FileUploadResponse(value.FileId, value.OriginalFileName, value.FileSize)));
     }
 
     [HttpGet("{id:guid}/download")]
+    [Authorize(Policy = Permissions.FileDownload)]
     public async Task<IActionResult> DownloadFile(Guid id, CancellationToken cancellationToken)
     {
         var query = new DownloadFileQuery(id);
@@ -71,6 +75,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Policy = Permissions.FileDownload)]
     public async Task<IActionResult> GetFileMetadata(Guid id, CancellationToken cancellationToken)
     {
         var query = new GetFileMetadataQuery(id);
@@ -80,6 +85,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = Permissions.FileDownload)]
     public async Task<IActionResult> ListFiles(
         [FromQuery] int pageSize = 50,
         [FromQuery] int pageNumber = 1,
@@ -92,6 +98,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = Permissions.FileDelete)]
     public async Task<IActionResult> DeleteFile(Guid id, CancellationToken cancellationToken)
     {
         var command = new DeleteFileCommand(id);
@@ -101,6 +108,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpGet("entity/{type}/{id:guid}")]
+    [Authorize(Policy = Permissions.FileDownload)]
     public async Task<IActionResult> GetFilesByEntity(
         string type,
         Guid id,
@@ -113,6 +121,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpGet("statistics")]
+    [Authorize(Policy = Permissions.FileDownload)]
     public async Task<IActionResult> GetStatistics(
         [FromQuery] Guid organizationId,
         CancellationToken cancellationToken)
@@ -124,6 +133,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpGet("{id:guid}/url")]
+    [Authorize(Policy = Permissions.FileDownload)]
     public async Task<IActionResult> GetFileUrl(
         Guid id,
         [FromQuery] int expiryMinutes = 60,
@@ -136,6 +146,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = Permissions.FileManage)]
     public async Task<IActionResult> UpdateFileMetadata(
         Guid id,
         [FromBody] UpdateFileMetadataRequest request,
@@ -148,6 +159,7 @@ public sealed class FilesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/share")]
+    [Authorize(Policy = Permissions.FileManage)]
     public async Task<IActionResult> ShareFile(
         Guid id,
         [FromBody] ShareFileRequest request,
@@ -164,6 +176,7 @@ public sealed class FilesController : ControllerBase
     }
 
                 [HttpGet("recent")]
+                [Authorize(Policy = Permissions.FileDownload)]
                 public async Task<IActionResult> GetRecentFiles(
                     [FromQuery] int pageSize = 20,
                     [FromQuery] int pageNumber = 1,

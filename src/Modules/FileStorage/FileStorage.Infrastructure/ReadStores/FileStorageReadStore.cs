@@ -17,18 +17,32 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
         _context = context;
     }
 
+    private static int ResolveFileType(string contentType) => contentType switch
+    {
+        var ct when ct.StartsWith("image/", StringComparison.OrdinalIgnoreCase) => 1,
+        var ct when ct.StartsWith("video/", StringComparison.OrdinalIgnoreCase) => 2,
+        var ct when ct.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) => 3,
+        var ct when ct is "application/zip"
+                      or "application/x-rar-compressed"
+                      or "application/x-7z-compressed"
+                      or "application/x-tar"
+                      or "application/gzip" => 4,
+        _ => 0,
+    };
+
     public async Task<List<FileMetadataDto>> GetByUserAsync(
         Guid userId,
         int pageSize,
         int pageNumber,
         CancellationToken cancellationToken = default)
     {
-        return await _context.FileMetadata
+        var files = await _context.FileMetadata
             .Where(f => f.UploadedBy == userId)
             .OrderByDescending(f => f.UploadedAt)
             .ApplyPaging(pageNumber, pageSize)
-            .Select(f => new FileMetadataDto(
-                f.Id.Value,
+            .Select(f => new
+            {
+                f.Id,
                 f.FileName,
                 f.OriginalFileName,
                 f.ContentType,
@@ -37,8 +51,23 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
                 f.UploadedAt,
                 f.RelatedEntityType,
                 f.RelatedEntityId,
-                f.AccessControl))
+                f.AccessControl
+            })
             .ToListAsync(cancellationToken);
+
+        return files.Select(f => new FileMetadataDto(
+            f.Id.Value,
+            f.FileName,
+            f.OriginalFileName,
+            f.ContentType,
+            f.Size,
+            f.UploadedBy,
+            f.UploadedAt,
+            f.RelatedEntityType,
+            f.RelatedEntityId,
+            f.AccessControl,
+            ResolveFileType(f.ContentType)))
+            .ToList();
     }
 
     public async Task<(List<FileMetadataDto> Files, int TotalCount)> GetRecentByUserAsync(
@@ -50,10 +79,11 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
         var query = _context.FileMetadata
             .Where(f => f.UploadedBy == userId);
 
-        var projectedQuery = query
+        var raw = await query
             .OrderByDescending(f => f.UploadedAt)
-            .Select(f => new FileMetadataDto(
-                f.Id.Value,
+            .Select(f => new
+            {
+                f.Id,
                 f.FileName,
                 f.OriginalFileName,
                 f.ContentType,
@@ -62,21 +92,36 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
                 f.UploadedAt,
                 f.RelatedEntityType,
                 f.RelatedEntityId,
-                f.AccessControl));
+                f.AccessControl
+            })
+            .ToPagedListAsync(pageNumber, pageSize, cancellationToken);
 
-        var pagedFiles = await projectedQuery.ToPagedListAsync(pageNumber, pageSize, cancellationToken);
+        var dtos = raw.Items.Select(f => new FileMetadataDto(
+            f.Id.Value,
+            f.FileName,
+            f.OriginalFileName,
+            f.ContentType,
+            f.Size,
+            f.UploadedBy,
+            f.UploadedAt,
+            f.RelatedEntityType,
+            f.RelatedEntityId,
+            f.AccessControl,
+            ResolveFileType(f.ContentType)))
+            .ToList();
 
-        return (pagedFiles.Items, pagedFiles.TotalCount);
+        return (dtos, raw.TotalCount);
     }
 
     public async Task<FileMetadataDto?> GetByIdAsync(
         Guid fileId,
         CancellationToken cancellationToken = default)
     {
-        return await _context.FileMetadata
+        var f = await _context.FileMetadata
             .Where(f => f.Id.Value == fileId)
-            .Select(f => new FileMetadataDto(
-                f.Id.Value,
+            .Select(f => new
+            {
+                f.Id,
                 f.FileName,
                 f.OriginalFileName,
                 f.ContentType,
@@ -85,8 +130,25 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
                 f.UploadedAt,
                 f.RelatedEntityType,
                 f.RelatedEntityId,
-                f.AccessControl))
+                f.AccessControl
+            })
             .FirstOrDefaultAsync(cancellationToken);
+
+        if (f is null)
+            return null;
+
+        return new FileMetadataDto(
+            f.Id.Value,
+            f.FileName,
+            f.OriginalFileName,
+            f.ContentType,
+            f.Size,
+            f.UploadedBy,
+            f.UploadedAt,
+            f.RelatedEntityType,
+            f.RelatedEntityId,
+            f.AccessControl,
+            ResolveFileType(f.ContentType));
     }
 
     public async Task<List<FileMetadataDto>> GetByRelatedEntityAsync(
@@ -94,11 +156,12 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
         Guid entityId,
         CancellationToken cancellationToken = default)
     {
-        return await _context.FileMetadata
+        var files = await _context.FileMetadata
             .Where(f => f.RelatedEntityType == entityType && f.RelatedEntityId == entityId)
             .OrderByDescending(f => f.UploadedAt)
-            .Select(f => new FileMetadataDto(
-                f.Id.Value,
+            .Select(f => new
+            {
+                f.Id,
                 f.FileName,
                 f.OriginalFileName,
                 f.ContentType,
@@ -107,8 +170,23 @@ public sealed class FileStorageReadStore : IFileStorageReadStore
                 f.UploadedAt,
                 f.RelatedEntityType,
                 f.RelatedEntityId,
-                f.AccessControl))
+                f.AccessControl
+            })
             .ToListAsync(cancellationToken);
+
+        return files.Select(f => new FileMetadataDto(
+            f.Id.Value,
+            f.FileName,
+            f.OriginalFileName,
+            f.ContentType,
+            f.Size,
+            f.UploadedBy,
+            f.UploadedAt,
+            f.RelatedEntityType,
+            f.RelatedEntityId,
+            f.AccessControl,
+            ResolveFileType(f.ContentType)))
+            .ToList();
     }
 
     public async Task<FileStatisticsDto> GetStatisticsAsync(

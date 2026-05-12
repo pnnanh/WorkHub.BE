@@ -21,6 +21,7 @@ using Calendar.Application.Queries.SuggestMeetingTimes;
 using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Authorization;
 using SharedKernel.Domain.Enums;
 
 namespace Calendar.API.Controllers;
@@ -38,6 +39,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpPost("events")]
+    [Authorize(Policy = Permissions.CalendarManage)]
     public async Task<IActionResult> CreateEvent([FromBody] CreateEventRequest request, CancellationToken cancellationToken)
     {
         var command = new CreateEventCommand(
@@ -58,6 +60,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpGet("events/{id:guid}")]
+    [Authorize(Policy = Permissions.CalendarRead)]
     public async Task<IActionResult> GetEventDetails(Guid id, CancellationToken cancellationToken)
     {
         var query = new GetEventDetailsQuery(id);
@@ -67,6 +70,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpPut("events/{id:guid}")]
+    [Authorize(Policy = Permissions.CalendarManage)]
     public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] UpdateEventRequest request, CancellationToken cancellationToken)
     {
         var command = new UpdateEventCommand(
@@ -84,6 +88,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpDelete("events/{id:guid}")]
+    [Authorize(Policy = Permissions.CalendarManage)]
     public async Task<IActionResult> DeleteEvent(Guid id, CancellationToken cancellationToken)
     {
         var command = new DeleteEventCommand(id);
@@ -93,6 +98,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpPost("events/{id:guid}/attendees")]
+    [Authorize(Policy = Permissions.CalendarManage)]
     public async Task<IActionResult> AddAttendee(Guid id, [FromBody] AddAttendeeRequest request, CancellationToken cancellationToken)
     {
         var command = new AddAttendeeCommand(id, request.UserId);
@@ -102,6 +108,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpDelete("events/{id:guid}/attendees/{userId:guid}")]
+    [Authorize(Policy = Permissions.CalendarManage)]
     public async Task<IActionResult> RemoveAttendee(Guid id, Guid userId, CancellationToken cancellationToken)
     {
         var command = new RemoveAttendeeCommand(id, userId);
@@ -111,6 +118,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = Permissions.CalendarRead)]
     public async Task<IActionResult> GetCalendar(
         [FromQuery] DateTime startDate,
         [FromQuery] DateTime endDate,
@@ -123,6 +131,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpGet("suggest-times")]
+    [Authorize(Policy = Permissions.CalendarRead)]
     public async Task<IActionResult> SuggestMeetingTimes(
         [FromQuery] List<Guid> attendeeIds,
         [FromQuery] int durationMinutes,
@@ -137,6 +146,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpPost("leave")]
+    [Authorize(Policy = Permissions.CalendarManage)]
     public async Task<IActionResult> MarkLeave([FromBody] MarkLeaveRequest request, CancellationToken cancellationToken)
     {
         var command = new MarkLeaveCommand(
@@ -150,6 +160,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpPut("events/{id:guid}/respond")]
+    [Authorize(Policy = Permissions.CalendarRead)]
     public async Task<IActionResult> RespondToEvent(Guid id, [FromBody] RespondToEventRequest request, CancellationToken cancellationToken)
     {
         var command = new RespondToEventCommand(id, request.Response);
@@ -159,6 +170,7 @@ public sealed class CalendarController : ControllerBase
     }
 
     [HttpGet("events/{id:guid}/attendees")]
+        [Authorize(Policy = Permissions.CalendarRead)]
         public async Task<IActionResult> GetEventAttendees(Guid id, CancellationToken cancellationToken)
         {
             var query = new GetEventAttendeesQuery(id);
@@ -168,6 +180,7 @@ public sealed class CalendarController : ControllerBase
         }
 
         [HttpGet("conflict-check")]
+        [Authorize(Policy = Permissions.CalendarRead)]
         public async Task<IActionResult> CheckConflict(
             [FromQuery] Guid userId,
             [FromQuery] DateTime startTime,
@@ -181,6 +194,7 @@ public sealed class CalendarController : ControllerBase
         }
 
         [HttpGet("availability")]
+        [Authorize(Policy = Permissions.CalendarRead)]
         public async Task<IActionResult> GetAvailability(
             [FromQuery] Guid userId,
             [FromQuery] DateTime startDate,
@@ -195,6 +209,7 @@ public sealed class CalendarController : ControllerBase
 
         // L-6: Cancel a single occurrence of a recurring event
         [HttpDelete("events/{id:guid}/occurrences")]
+        [Authorize(Policy = Permissions.CalendarManage)]
         public async Task<IActionResult> CancelOccurrence(
             Guid id,
             [FromBody] CancelOccurrenceRequest request,
@@ -208,6 +223,7 @@ public sealed class CalendarController : ControllerBase
 
         // L-6: Cancel all future occurrences (the entire series)
         [HttpDelete("events/{id:guid}/series")]
+        [Authorize(Policy = Permissions.CalendarManage)]
         public async Task<IActionResult> CancelSeries(Guid id, CancellationToken cancellationToken)
         {
             var command = new CancelRecurringSeriesCommand(id);

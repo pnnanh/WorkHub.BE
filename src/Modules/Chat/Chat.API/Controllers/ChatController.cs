@@ -20,6 +20,7 @@ using Chat.Application.Commands.SendMessage;
 using Chat.Application.Commands.TransferRoomCreator;
 using Chat.Application.Commands.UpdateRoom;
 using Chat.Application.Queries.GetHistory;
+using Chat.Application.Queries.GetRoom;
 using Chat.Application.Queries.GetRoomMembers;
 using Chat.Application.Queries.GetRooms;
 using Chat.Application.Queries.SearchMessages;
@@ -28,6 +29,7 @@ using Chat.Application.Queries.GetPinnedMessages;
 using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Authorization;
 using SharedKernel.Domain.Enums;
 
 namespace Chat.API.Controllers;
@@ -45,6 +47,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPost("rooms")]
+    [Authorize(Policy = Permissions.ChatManageRooms)]
     public async Task<IActionResult> CreateRoom([FromBody] CreateRoomRequest request, CancellationToken cancellationToken)
     {
         var command = new CreateRoomCommand(
@@ -58,6 +61,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPost("rooms/{roomId:guid}/messages")]
+    [Authorize(Policy = Permissions.ChatSend)]
     public async Task<IActionResult> SendMessage(Guid roomId, [FromBody] SendMessageRequest request, CancellationToken cancellationToken)
     {
         var command = new SendMessageCommand(
@@ -72,6 +76,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPut("messages/{id:guid}")]
+    [Authorize(Policy = Permissions.ChatSend)]
     public async Task<IActionResult> EditMessage(Guid id, [FromBody] EditMessageRequest request, CancellationToken cancellationToken)
     {
         var command = new EditMessageCommand(id, request.NewContent);
@@ -81,6 +86,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpDelete("messages/{id:guid}")]
+    [Authorize(Policy = Permissions.ChatSend)]
     public async Task<IActionResult> DeleteMessage(Guid id, CancellationToken cancellationToken)
     {
         var command = new DeleteMessageCommand(id);
@@ -90,6 +96,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPost("messages/{id:guid}/react")]
+    [Authorize(Policy = Permissions.ChatSend)]
     public async Task<IActionResult> ReactToMessage(Guid id, [FromBody] ReactToMessageRequest request, CancellationToken cancellationToken)
     {
         var command = new ReactToMessageCommand(id, request.Reaction);
@@ -99,6 +106,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpDelete("messages/{id:guid}/react")]
+    [Authorize(Policy = Permissions.ChatSend)]
     public async Task<IActionResult> RemoveReaction(Guid id, CancellationToken cancellationToken)
     {
         var command = new RemoveReactionCommand(id);
@@ -108,6 +116,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("rooms/{roomId:guid}/messages")]
+    [Authorize(Policy = Permissions.ChatRead)]
     public async Task<IActionResult> GetHistory(
         Guid roomId,
         [FromQuery] int pageSize = 50,
@@ -121,6 +130,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("rooms/{roomId:guid}/messages/{parentMessageId:guid}/replies")]
+    [Authorize(Policy = Permissions.ChatRead)]
     public async Task<IActionResult> GetThreadReplies(
         Guid roomId,
         Guid parentMessageId,
@@ -135,6 +145,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("rooms")]
+    [Authorize(Policy = Permissions.ChatRead)]
     public async Task<IActionResult> GetRooms(CancellationToken cancellationToken)
     {
         var query = new GetRoomsQuery();
@@ -143,7 +154,18 @@ public sealed class ChatController : ControllerBase
         return result.ToActionResult(Ok);
     }
 
+    [HttpGet("rooms/{roomId:guid}")]
+    [Authorize(Policy = Permissions.ChatRead)]
+    public async Task<IActionResult> GetRoom(Guid roomId, CancellationToken cancellationToken)
+    {
+        var query = new GetRoomQuery(roomId);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.ToActionResult(Ok);
+    }
+
     [HttpPost("rooms/{roomId:guid}/members")]
+    [Authorize(Policy = Permissions.ChatManageRooms)]
     public async Task<IActionResult> AddRoomMember(Guid roomId, [FromBody] AddRoomMemberRequest request, CancellationToken cancellationToken)
     {
         var command = new AddRoomMemberCommand(roomId, request.UserId);
@@ -153,6 +175,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpDelete("rooms/{roomId:guid}/members/{userId:guid}")]
+    [Authorize(Policy = Permissions.ChatManageRooms)]
     public async Task<IActionResult> RemoveRoomMember(Guid roomId, Guid userId, CancellationToken cancellationToken)
     {
         var command = new RemoveRoomMemberCommand(roomId, userId);
@@ -162,6 +185,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPost("rooms/{roomId:guid}/leave")]
+    [Authorize(Policy = Permissions.ChatSend)]
     public async Task<IActionResult> LeaveRoom(Guid roomId, CancellationToken cancellationToken)
     {
         var command = new LeaveRoomCommand(roomId);
@@ -171,6 +195,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPut("rooms/{roomId:guid}/read")]
+    [Authorize(Policy = Permissions.ChatSend)]
         public async Task<IActionResult> MarkAsRead(Guid roomId, [FromBody] MarkAsReadRequest request, CancellationToken cancellationToken)
         {
             var command = new MarkAsReadCommand(roomId, request.LastReadMessageId);
@@ -180,6 +205,7 @@ public sealed class ChatController : ControllerBase
         }
 
         [HttpGet("rooms/{roomId:guid}/search")]
+        [Authorize(Policy = Permissions.ChatRead)]
         public async Task<IActionResult> SearchMessages(
             Guid roomId,
             [FromQuery] string searchTerm,
@@ -194,6 +220,7 @@ public sealed class ChatController : ControllerBase
         }
 
         [HttpGet("rooms/{roomId:guid}/members")]
+        [Authorize(Policy = Permissions.ChatRead)]
         public async Task<IActionResult> GetRoomMembers(Guid roomId, CancellationToken cancellationToken)
         {
             var query = new GetRoomMembersQuery(roomId);
@@ -203,6 +230,7 @@ public sealed class ChatController : ControllerBase
         }
 
         [HttpPut("rooms/{roomId:guid}")]
+        [Authorize(Policy = Permissions.ChatManageRooms)]
         public async Task<IActionResult> UpdateRoom(Guid roomId, [FromBody] UpdateRoomRequest request, CancellationToken cancellationToken)
         {
             var command = new UpdateRoomCommand(roomId, request.Name);
@@ -212,6 +240,7 @@ public sealed class ChatController : ControllerBase
         }
 
         [HttpPut("rooms/{roomId:guid}/transfer-creator")]
+        [Authorize(Policy = Permissions.ChatManageRooms)]
         public async Task<IActionResult> TransferCreator(Guid roomId, [FromBody] TransferCreatorRequest request, CancellationToken cancellationToken)
         {
             var command = new TransferRoomCreatorCommand(roomId, request.NewCreatorId);
@@ -221,6 +250,7 @@ public sealed class ChatController : ControllerBase
         }
 
         [HttpPut("rooms/{roomId:guid}/members/{userId:guid}/role")]
+        [Authorize(Policy = Permissions.ChatManageRooms)]
         public async Task<IActionResult> ChangeMemberRole(
             Guid roomId,
             Guid userId,
@@ -234,6 +264,7 @@ public sealed class ChatController : ControllerBase
         }
 
         [HttpPost("messages/{id:guid}/pin")]
+        [Authorize(Policy = Permissions.ChatSend)]
         public async Task<IActionResult> PinMessage(Guid id, CancellationToken cancellationToken)
         {
             var command = new PinMessageCommand(id);
@@ -243,6 +274,7 @@ public sealed class ChatController : ControllerBase
         }
 
         [HttpDelete("messages/{id:guid}/pin")]
+        [Authorize(Policy = Permissions.ChatSend)]
         public async Task<IActionResult> UnpinMessage(Guid id, CancellationToken cancellationToken)
         {
             var command = new UnpinMessageCommand(id);
@@ -252,6 +284,7 @@ public sealed class ChatController : ControllerBase
         }
 
         [HttpGet("rooms/{roomId:guid}/pinned")]
+        [Authorize(Policy = Permissions.ChatRead)]
         public async Task<IActionResult> GetPinnedMessages(Guid roomId, CancellationToken cancellationToken)
         {
             var query = new GetPinnedMessagesQuery(roomId);
@@ -261,6 +294,7 @@ public sealed class ChatController : ControllerBase
         }
 
     [HttpDelete("rooms/{roomId:guid}")]
+    [Authorize(Policy = Permissions.ChatManageRooms)]
     public async Task<IActionResult> DeleteRoom(Guid roomId, CancellationToken cancellationToken)
     {
         var command = new DeleteRoomCommand(roomId);
@@ -270,6 +304,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPost("rooms/{roomId:guid}/mute")]
+    [Authorize(Policy = Permissions.ChatSend)]
     public async Task<IActionResult> MuteRoom(Guid roomId, [FromBody] MuteRoomRequest request, CancellationToken cancellationToken)
     {
         var command = new MuteRoomCommand(roomId, request.MutedUntil);
@@ -279,6 +314,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpDelete("rooms/{roomId:guid}/mute")]
+    [Authorize(Policy = Permissions.ChatSend)]
     public async Task<IActionResult> UnmuteRoom(Guid roomId, CancellationToken cancellationToken)
     {
         var command = new UnmuteRoomCommand(roomId);

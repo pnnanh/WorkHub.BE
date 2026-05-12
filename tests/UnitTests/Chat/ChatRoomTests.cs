@@ -15,7 +15,9 @@ public class ChatRoomTests
             name: null,
             type: ChatRoomType.Direct,
             creatorId: creatorId,
-            memberIds: new List<Guid> { creatorId }, DateTime.UtcNow);
+            memberIds: new List<Guid> { creatorId },
+            organizationId: Guid.NewGuid(),
+            utcNow: DateTime.UtcNow);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("ChatRoom.DirectRoomMembers");
@@ -30,7 +32,9 @@ public class ChatRoomTests
             name: null,
             type: ChatRoomType.Group,
             creatorId: creatorId,
-            memberIds: new List<Guid> { creatorId, Guid.NewGuid() }, DateTime.UtcNow);
+            memberIds: new List<Guid> { creatorId, Guid.NewGuid() },
+            organizationId: Guid.NewGuid(),
+            utcNow: DateTime.UtcNow);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("ChatRoom.GroupNameRequired");
@@ -57,7 +61,9 @@ public class ChatRoomTests
             name: "Core Room",
             type: ChatRoomType.Group,
             creatorId: creatorId,
-            memberIds: new List<Guid> { creatorId, memberId }, DateTime.UtcNow).Value;
+            memberIds: new List<Guid> { creatorId, memberId },
+            organizationId: Guid.NewGuid(),
+            utcNow: DateTime.UtcNow).Value;
 
         var result = room.CanRemoveMember(memberId);
 
@@ -98,7 +104,9 @@ public class ChatRoomTests
             name: "Core Room",
             type: ChatRoomType.Group,
             creatorId: creatorId,
-            memberIds: new List<Guid> { creatorId, newCreatorId }, DateTime.UtcNow).Value;
+            memberIds: new List<Guid> { creatorId, newCreatorId },
+            organizationId: Guid.NewGuid(),
+            utcNow: DateTime.UtcNow).Value;
 
         var result = room.TransferCreator(creatorId, newCreatorId);
 
@@ -124,6 +132,8 @@ public class ChatRoomTests
             name: "Core Room",
             type: ChatRoomType.Group,
             creatorId: creatorId,
-            memberIds: new List<Guid> { creatorId, Guid.NewGuid() }, DateTime.UtcNow).Value;
+            memberIds: new List<Guid> { creatorId, Guid.NewGuid() },
+            organizationId: Guid.NewGuid(),
+            utcNow: DateTime.UtcNow).Value;
     }
 }

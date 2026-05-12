@@ -98,6 +98,7 @@ public class GetMeetingAttendeesQueryHandlerTests
                 Title: "Attendee Mapping Meeting",
                 StartTime: utcNow.AddHours(2),
                 EndTime: utcNow.AddHours(3),
+                OrganizationId: Guid.NewGuid(),
                 AttendeeIds: [attendeeId]),
             utcNow).Value;
     }

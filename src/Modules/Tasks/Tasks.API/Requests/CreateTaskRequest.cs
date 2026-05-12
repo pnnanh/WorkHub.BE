@@ -9,4 +9,5 @@ public sealed record CreateTaskRequest(
     string Title,
     string? Description,
     TaskPriority Priority,
-    DateTime? DueDate);
+    DateTime? DueDate,
+    Guid? AssigneeId);

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Authorization;
+using SharedKernel.Interfaces;
 using Users.API.Requests;
 using Users.Application.Commands.ActivateUser;
 using Users.Application.Commands.DeactivateUser;
@@ -27,10 +28,12 @@ namespace Users.API.Controllers;
 public class UsersController : ControllerBase
 {
     private readonly IRequestSender _sender;
+    private readonly ICurrentUserService _currentUserService;
 
-    public UsersController(IRequestSender sender)
+    public UsersController(IRequestSender sender, ICurrentUserService currentUserService)
     {
         _sender = sender;
+        _currentUserService = currentUserService;
     }
 
     /// <summary>
@@ -82,18 +85,16 @@ public class UsersController : ControllerBase
     /// Update user profile
     /// </summary>
     [HttpPut("{id:guid}/profile")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateProfile(
         Guid id,
-        [FromBody] UpdateProfileCommand command,
+        [FromBody] UpdateProfileRequest request,
         CancellationToken cancellationToken)
     {
-        if (id != command.UserId)
-            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.UserIdMismatch, "User ID in URL does not match request body"));
-
+        var command = new UpdateProfileCommand(id, request.FirstName, request.LastName, request.PhoneNumber, request.Avatar, request.Bio);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
@@ -102,19 +103,17 @@ public class UsersController : ControllerBase
     /// <summary>
     /// Deactivate user
     /// </summary>
-    [HttpDelete("{id:guid}")]
+    [HttpPost("{id:guid}/deactivate")]
     [Authorize(Policy = Permissions.UserManage)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeactivateUser(
         Guid id,
-        [FromBody] DeactivateUserCommand command,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] DeactivateUserRequest? request,
         CancellationToken cancellationToken)
     {
-        if (id != command.UserId)
-            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.UserIdMismatch, "User ID in URL does not match request body"));
-
+        var command = new DeactivateUserCommand(id, request?.Reason ?? string.Empty);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
@@ -146,10 +145,10 @@ public class UsersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SuspendUser(
         Guid id,
-        [FromBody] SuspendUserRequest request,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] SuspendUserRequest? request,
         CancellationToken cancellationToken)
     {
-        var command = new SuspendUserCommand(id, request.Reason);
+        var command = new SuspendUserCommand(id, request?.Reason);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
@@ -203,12 +202,16 @@ public class UsersController : ControllerBase
     [HttpPut("preferences")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> UpdatePreferences(
         [FromBody] UpdateUserPreferencesRequest request,
         CancellationToken cancellationToken)
     {
+        if (_currentUserService.UserId is not { } userId)
+            return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+
         var command = new UpdateUserPreferencesCommand(
-            request.UserId,
+            userId,
             request.Theme,
             request.Language,
             request.TimeZone,

@@ -25,6 +25,7 @@ using Meetings.Application.Queries.ListMeetings;
 using Meetings.Application.Queries.SearchMeetings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Authorization;
 using SharedKernel.Domain.Enums;
 
 namespace Meetings.API.Controllers;
@@ -42,6 +43,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = Permissions.MeetingCreate)]
     public async Task<IActionResult> CreateMeeting([FromBody] CreateMeetingRequest request, CancellationToken cancellationToken)
     {
         var command = new CreateMeetingCommand(
@@ -62,6 +64,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(Policy = Permissions.MeetingRead)]
     public async Task<IActionResult> GetMeetingDetails(Guid id, CancellationToken cancellationToken)
     {
         var query = new GetMeetingDetailsQuery(id);
@@ -71,6 +74,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPut("{id:guid}/reschedule")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> RescheduleMeeting(Guid id, [FromBody] RescheduleMeetingRequest request, CancellationToken cancellationToken)
     {
         var command = new RescheduleMeetingCommand(id, request.NewStartTime, request.NewEndTime);
@@ -80,6 +84,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/start")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> StartMeeting(Guid id, CancellationToken cancellationToken)
     {
         var command = new StartMeetingCommand(id);
@@ -89,6 +94,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/end")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> EndMeeting(Guid id, CancellationToken cancellationToken)
     {
         var command = new EndMeetingCommand(id);
@@ -98,6 +104,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/attendees")]
+    [Authorize(Policy = Permissions.MeetingManageAttendees)]
     public async Task<IActionResult> AddAttendee(Guid id, [FromBody] AddAttendeeRequest request, CancellationToken cancellationToken)
     {
         var command = new AddAttendeeCommand(id, request.UserId, request.IsRequired);
@@ -107,6 +114,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/agenda")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> AddAgendaItem(Guid id, [FromBody] AddAgendaItemRequest request, CancellationToken cancellationToken)
     {
         var command = new AddAgendaItemCommand(id, request.Title, request.Description, request.DurationMinutes);
@@ -116,6 +124,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/minutes")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> AddMinutes(Guid id, [FromBody] AddMinutesRequest request, CancellationToken cancellationToken)
     {
         var actionItems = request.ActionItems?
@@ -129,19 +138,23 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = Permissions.MeetingRead)]
     public async Task<IActionResult> ListMeetings(
         [FromQuery] DateTime? startDate,
         [FromQuery] DateTime? endDate,
         [FromQuery] MeetingStatus? status,
-        CancellationToken cancellationToken)
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var query = new ListMeetingsQuery(startDate, endDate, status);
+        var query = new ListMeetingsQuery(startDate, endDate, status, pageNumber, pageSize);
         var result = await _sender.Send(query, cancellationToken);
 
         return result.ToActionResult(Ok);
     }
 
     [HttpPut("{id:guid}/respond")]
+    [Authorize(Policy = Permissions.MeetingRead)]
     public async Task<IActionResult> RespondToMeeting(Guid id, [FromBody] RespondToMeetingRequest request, CancellationToken cancellationToken)
     {
         var command = new RespondToMeetingCommand(id, request.Response);
@@ -151,6 +164,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPost("{id:guid}/cancel")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> CancelMeeting(Guid id, [FromBody] CancelMeetingRequest request, CancellationToken cancellationToken)
     {
         var command = new CancelMeetingCommand(id, request.CancellationReason);
@@ -160,6 +174,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpPut("{id:guid}/agenda/{agendaItemId:guid}")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> UpdateAgendaItem(
         Guid id,
         Guid agendaItemId,
@@ -179,6 +194,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/agenda/{agendaItemId:guid}")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> DeleteAgendaItem(
         Guid id,
         Guid agendaItemId,
@@ -191,6 +207,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpGet("search")]
+    [Authorize(Policy = Permissions.MeetingRead)]
     public async Task<IActionResult> SearchMeetings(
         [FromQuery] SearchMeetingsRequest request,
         CancellationToken cancellationToken)
@@ -211,6 +228,7 @@ public sealed class MeetingsController : ControllerBase
     }
 
     [HttpGet("upcoming")]
+    [Authorize(Policy = Permissions.MeetingRead)]
     public async Task<IActionResult> GetUpcomingMeetings(
         [FromQuery] Guid organizationId,
         [FromQuery] Guid? userId,
@@ -236,6 +254,7 @@ public sealed class MeetingsController : ControllerBase
         }
 
         [HttpPut("{id:guid}/minutes")]
+        [Authorize(Policy = Permissions.MeetingUpdate)]
         public async Task<IActionResult> UpdateMinutes(
             Guid id,
             [FromBody] UpdateMinutesRequest request,
@@ -248,6 +267,7 @@ public sealed class MeetingsController : ControllerBase
         }
 
         [HttpGet("{id:guid}/attendees")]
+        [Authorize(Policy = Permissions.MeetingRead)]
         public async Task<IActionResult> GetMeetingAttendees(Guid id, CancellationToken cancellationToken)
         {
             var query = new GetMeetingAttendeesQuery(id);
@@ -257,6 +277,7 @@ public sealed class MeetingsController : ControllerBase
         }
 
         [HttpGet("{id:guid}/agenda")]
+        [Authorize(Policy = Permissions.MeetingRead)]
         public async Task<IActionResult> GetMeetingAgenda(Guid id, CancellationToken cancellationToken)
         {
             var query = new GetMeetingAgendaQuery(id);
@@ -266,6 +287,7 @@ public sealed class MeetingsController : ControllerBase
         }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = Permissions.MeetingUpdate)]
     public async Task<IActionResult> UpdateMeeting(Guid id, [FromBody] UpdateMeetingRequest request, CancellationToken cancellationToken)
     {
         var command = new UpdateMeetingCommand(

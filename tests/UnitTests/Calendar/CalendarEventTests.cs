@@ -13,6 +13,7 @@ public class CalendarEventTests
         var now = DateTime.UtcNow;
         var input = new CreateCalendarEventParams(
             CreatorId: Guid.NewGuid(),
+            OrganizationId: Guid.NewGuid(),
             Title: "Sprint Planning",
             StartTime: now.AddHours(1),
             EndTime: now.AddHours(1),
@@ -69,6 +70,7 @@ public class CalendarEventTests
         var creatorId = Guid.NewGuid();
         var input = new CreateCalendarEventParams(
             CreatorId: creatorId,
+            OrganizationId: Guid.NewGuid(),
             Title: "Live Event",
             StartTime: DateTime.UtcNow.AddMinutes(-1),
             EndTime: DateTime.UtcNow.AddHours(1),
@@ -89,6 +91,7 @@ public class CalendarEventTests
         var attendeeId = Guid.NewGuid();
         var input = new CreateCalendarEventParams(
             CreatorId: creatorId,
+            OrganizationId: Guid.NewGuid(),
             Title: "Planning",
             StartTime: DateTime.UtcNow.AddMinutes(30),
             EndTime: DateTime.UtcNow.AddHours(2),
@@ -110,6 +113,7 @@ public class CalendarEventTests
         var attendeeId = Guid.NewGuid();
         var input = new CreateCalendarEventParams(
             CreatorId: creatorId,
+            OrganizationId: Guid.NewGuid(),
             Title: "Live Event",
             StartTime: DateTime.UtcNow.AddMinutes(-1),
             EndTime: DateTime.UtcNow.AddHours(1),
@@ -143,6 +147,7 @@ public class CalendarEventTests
         var attendeeId = Guid.NewGuid();
         var input = new CreateCalendarEventParams(
             CreatorId: creatorId,
+            OrganizationId: Guid.NewGuid(),
             Title: "Design Review",
             StartTime: DateTime.UtcNow.AddMinutes(30),
             EndTime: DateTime.UtcNow.AddHours(2),
@@ -164,6 +169,7 @@ public class CalendarEventTests
         var attendeeId = Guid.NewGuid();
         var input = new CreateCalendarEventParams(
             CreatorId: creatorId,
+            OrganizationId: Guid.NewGuid(),
             Title: "Retro",
             StartTime: DateTime.UtcNow.AddMinutes(-4),
             EndTime: DateTime.UtcNow.AddMinutes(-1),
@@ -185,6 +191,7 @@ public class CalendarEventTests
         var attendeeId = Guid.NewGuid();
         var input = new CreateCalendarEventParams(
             CreatorId: creatorId,
+            OrganizationId: Guid.NewGuid(),
             Title: "Design Review",
             StartTime: DateTime.UtcNow.AddMinutes(30),
             EndTime: DateTime.UtcNow.AddHours(2),
@@ -215,6 +222,7 @@ public class CalendarEventTests
     {
         var input = new CreateCalendarEventParams(
             CreatorId: creatorId,
+            OrganizationId: Guid.NewGuid(),
             Title: "Sprint Planning",
             StartTime: DateTime.UtcNow.AddMinutes(30),
             EndTime: DateTime.UtcNow.AddHours(3),

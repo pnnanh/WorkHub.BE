@@ -28,4 +28,13 @@ public interface IOrganizationMembershipIntegrationService
         Guid organizationId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Returns the highest role the user holds across all their organizations.
+    /// Useful for encoding the most elevated JWT role claim.
+    /// Returns null when the user has no org memberships.
+    /// </summary>
+    Task<string?> GetHighestOrgRoleForUserAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
 }

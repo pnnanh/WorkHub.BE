@@ -193,7 +193,7 @@ public sealed class Task : AggregateRoot<TaskId>, IOrganizationScoped, ISoftDele
         return Result.Success();
     }
 
-    public Result AddComment(Guid userId, string content, DateTime utcNow)
+    public Result AddComment(Guid userId, string content, DateTime utcNow, IReadOnlyList<Guid>? mentionedUserIds = null)
     {
         if (string.IsNullOrWhiteSpace(content))
             return Result.Failure(
@@ -209,7 +209,11 @@ public sealed class Task : AggregateRoot<TaskId>, IOrganizationScoped, ISoftDele
         var comment = new TaskComment(commentId, Id.Value, userId, content.Trim(), utcNow);
         _comments.Add(comment);
 
-        RaiseDomainEvent(new TaskCommentAddedDomainEvent(Id.Value, userId, content));
+        RaiseDomainEvent(new TaskCommentAddedDomainEvent(
+            Id.Value,
+            userId,
+            content,
+            mentionedUserIds ?? []));
 
         return Result.Success();
     }

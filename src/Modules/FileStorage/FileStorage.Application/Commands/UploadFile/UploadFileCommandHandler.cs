@@ -8,7 +8,7 @@ using FileMetadataAggregate = FileStorage.Domain.Aggregates.FileMetadata;
 
 namespace FileStorage.Application.Commands.UploadFile;
 
-internal sealed class UploadFileCommandHandler : ICommandHandler<UploadFileCommand, Result<Guid>>
+internal sealed class UploadFileCommandHandler : ICommandHandler<UploadFileCommand, Result<FileUploadResult>>
 {
     private readonly IFileStorageService _fileStorageService;
     private readonly IFileMetadataRepository _fileMetadataRepository;
@@ -30,17 +30,17 @@ internal sealed class UploadFileCommandHandler : ICommandHandler<UploadFileComma
         _dateTimeProvider = dateTimeProvider;
     }
 
-    public async Task<Result<Guid>> Handle(UploadFileCommand request, CancellationToken cancellationToken)
+    public async Task<Result<FileUploadResult>> Handle(UploadFileCommand request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } currentUserId)
-            return Result<Guid>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+            return Result<FileUploadResult>.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         // Validate file
         if (request.File.Length == 0)
-            return Result<Guid>.Failure(Error.Validation(ErrorCodes.FileEmpty, "File cannot be empty"));
+            return Result<FileUploadResult>.Failure(Error.Validation(ErrorCodes.FileEmpty, "File cannot be empty"));
 
         if (request.File.Length > 52428800) // 50MB
-            return Result<Guid>.Failure(Error.Validation(ErrorCodes.FileTooLarge, "File size cannot exceed 50MB"));
+            return Result<FileUploadResult>.Failure(Error.Validation(ErrorCodes.FileTooLarge, "File size cannot exceed 50MB"));
 
         // Generate unique file name
         var extension = Path.GetExtension(request.File.FileName);
@@ -54,7 +54,7 @@ internal sealed class UploadFileCommandHandler : ICommandHandler<UploadFileComma
             cancellationToken);
 
         if (saveResult.IsFailure)
-            return Result<Guid>.Failure(saveResult.Error);
+            return Result<FileUploadResult>.Failure(saveResult.Error);
 
         // Create file metadata
         var metadataResult = FileMetadataAggregate.Create(
@@ -70,11 +70,12 @@ internal sealed class UploadFileCommandHandler : ICommandHandler<UploadFileComma
             request.AccessControl);
 
         if (metadataResult.IsFailure)
-            return Result<Guid>.Failure(metadataResult.Error);
+            return Result<FileUploadResult>.Failure(metadataResult.Error);
 
         await _fileMetadataRepository.AddAsync(metadataResult.Value, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result<Guid>.Success(metadataResult.Value.Id.Value);
+        var file = metadataResult.Value;
+        return Result<FileUploadResult>.Success(new FileUploadResult(file.Id.Value, file.OriginalFileName, file.Size));
     }
 }

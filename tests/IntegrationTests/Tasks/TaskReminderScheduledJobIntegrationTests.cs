@@ -9,6 +9,7 @@ using SharedKernel.Domain.Enums;
 using SharedKernel.Interfaces;
 using System.Text.Json;
 using Tasks.Application.Events;
+using Tasks.Domain.Entities;
 using Tasks.Domain.Events;
 using Tasks.Domain.Repositories;
 using TaskAggregate = Tasks.Domain.Aggregates.Task;
@@ -188,6 +189,15 @@ public sealed class TaskReminderScheduledJobIntegrationTests
 
         public Task<bool> ExistsByTitleAsync(Guid organizationId, string title, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
+
+        public Task<TaskAggregate?> GetByIdWithBlockersAsync(TaskId id, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<List<TaskAggregate>> GetOverdueAsync(DateTime utcNow, int batchSize = 500, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<TaskDependency>> GetAllDependenciesAsync(Guid organizationId, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
     }
 
     private sealed class StubUserIdentityIntegrationService : IUserIdentityIntegrationService
@@ -208,7 +218,7 @@ public sealed class TaskReminderScheduledJobIntegrationTests
         public Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
-        public Task<Result<Guid>> RegisterAsync(string email, string firstName, string lastName, string password, CancellationToken cancellationToken = default)
+        public Task<Result<Guid>> RegisterAsync(string email, string firstName, string lastName, string password, string? phoneNumber, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
         public Task<Result> ChangePasswordAsync(Guid userId, string oldPassword, string newPassword, CancellationToken cancellationToken = default)

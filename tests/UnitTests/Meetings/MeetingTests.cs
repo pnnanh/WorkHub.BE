@@ -16,6 +16,7 @@ public class MeetingTests
             Title: "Weekly",
             StartTime: now.AddHours(2),
             EndTime: now.AddHours(1),
+            OrganizationId: Guid.NewGuid(),
             AttendeeIds: new List<Guid> { Guid.NewGuid() });
 
         var result = Meeting.Create(input, DateTime.UtcNow);
@@ -32,6 +33,7 @@ public class MeetingTests
             Title: "Weekly",
             StartTime: DateTime.UtcNow.AddHours(2),
             EndTime: DateTime.UtcNow.AddHours(3),
+            OrganizationId: Guid.NewGuid(),
             AttendeeIds: new List<Guid>());
 
         var result = Meeting.Create(input, DateTime.UtcNow);
@@ -148,6 +150,7 @@ public class MeetingTests
             Title: "Project Meeting",
             StartTime: startTime,
             EndTime: endTime,
+            OrganizationId: Guid.NewGuid(),
             AttendeeIds: effectiveAttendees);
 
         return Meeting.Create(input, DateTime.UtcNow).Value;

@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Auth.API.Responses;
 using SharedKernel.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Auth.API.Controllers;
 
@@ -26,11 +27,13 @@ public class AuthController : ControllerBase
 {
     private readonly IRequestSender _sender;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ILogger<AuthController> _logger;
 
-    public AuthController(IRequestSender sender, ICurrentUserService currentUserService)
+    public AuthController(IRequestSender sender, ICurrentUserService currentUserService, ILogger<AuthController> logger)
     {
         _sender = sender;
         _currentUserService = currentUserService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -173,7 +176,10 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordCommand command, CancellationToken cancellationToken)
     {
-        await _sender.Send(command, cancellationToken);
+        var result = await _sender.Send(command, cancellationToken);
+
+        if (result.IsFailure)
+            _logger.LogWarning("ForgotPassword failed for request: {Error}", result.Error.Code);
 
         // Always return success for security (don't reveal if email exists)
         return Ok(new AuthMessageResponse("If the email exists, a password reset link has been sent"));

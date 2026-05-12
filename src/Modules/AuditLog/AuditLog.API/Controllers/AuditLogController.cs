@@ -1,6 +1,4 @@
-﻿using AuditLog.API.Requests;
-using AuditLog.Application.Commands.LogAction;
-using AuditLog.Application.Queries.ExportAuditLogs;
+﻿using AuditLog.Application.Queries.ExportAuditLogs;
 using AuditLog.Application.Queries.GetEntityAudit;
 using AuditLog.Application.Queries.GetUserActivity;
 using AuditLog.Application.Queries.SearchAuditLogs;
@@ -9,6 +7,7 @@ using BuildingBlocks.Results;
 using BuildingBlocks.Cqrs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SharedKernel.Authorization;
 using SharedKernel.Domain.Enums;
 using AuditLog.API.Responses;
 
@@ -16,7 +15,7 @@ namespace AuditLog.API.Controllers;
 
 [ApiController]
 [Route("api/v1/audit")]
-[Authorize]
+[Authorize(Policy = Permissions.AuditLogRead)]
 public sealed class AuditLogController : ControllerBase
 {
     private readonly IRequestSender _sender;
@@ -24,28 +23,6 @@ public sealed class AuditLogController : ControllerBase
     public AuditLogController(IRequestSender sender)
     {
         _sender = sender;
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> LogAction(
-        [FromBody] LogActionRequest request,
-        CancellationToken cancellationToken)
-    {
-        var command = new LogActionCommand(
-            request.UserId,
-            request.UserEmail,
-            request.Action,
-            request.EntityType,
-            request.EntityId,
-            request.OldValues,
-            request.NewValues,
-            request.IpAddress,
-            request.UserAgent,
-            request.AdditionalData);
-
-        var result = await _sender.Send(command, cancellationToken);
-
-        return result.ToActionResult(value => Ok(new AuditLogCreatedResponse(value)));
     }
 
     [HttpGet("entities/{type}/{id:guid}")]
@@ -132,17 +109,4 @@ public sealed class AuditLogController : ControllerBase
                 return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
             }
         }
-
-        // Request DTO
-public record LogActionRequest(
-    Guid UserId,
-    string UserEmail,
-    AuditAction Action,
-    string EntityType,
-    Guid EntityId,
-    string? OldValues,
-    string? NewValues,
-    string? IpAddress,
-    string? UserAgent,
-    string? AdditionalData);
 

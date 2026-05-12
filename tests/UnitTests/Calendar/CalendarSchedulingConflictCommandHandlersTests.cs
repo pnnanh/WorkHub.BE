@@ -51,7 +51,8 @@ public sealed class CalendarSchedulingConflictCommandHandlersTests
             unitOfWork,
             dateTimeProvider,
             meetingScheduleIntegrationService,
-            userScheduleLockService);
+            userScheduleLockService,
+            CreateOrganizationContext());
 
         var result = await handler.Handle(
             new CreateEventCommand(
@@ -168,6 +169,7 @@ public sealed class CalendarSchedulingConflictCommandHandlersTests
         var result = CalendarEvent.Create(
             new CreateCalendarEventParams(
                 CreatorId: creatorId,
+                OrganizationId: Guid.NewGuid(),
                 Title: "Architecture Sync",
                 StartTime: startTime,
                 EndTime: endTime,
@@ -184,5 +186,13 @@ public sealed class CalendarSchedulingConflictCommandHandlersTests
         public static readonly TestScheduleLock Instance = new();
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private static IOrganizationContext CreateOrganizationContext()
+    {
+        var ctx = NSubstitute.Substitute.For<IOrganizationContext>();
+        ctx.OrganizationId.Returns(Guid.NewGuid());
+        ctx.HasOrganizationContext.Returns(true);
+        return ctx;
     }
 }

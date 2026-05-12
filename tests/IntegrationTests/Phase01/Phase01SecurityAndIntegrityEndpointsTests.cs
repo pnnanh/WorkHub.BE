@@ -180,5 +180,8 @@ public class Phase01SecurityAndIntegrityEndpointsTests
 
         public Task<List<Guid>> GetMemberUserIdsAsync(Guid organizationId, CancellationToken cancellationToken = default)
             => Task.FromResult(new List<Guid> { Guid.NewGuid() });
+
+        public Task<string?> GetHighestOrgRoleForUserAsync(Guid userId, CancellationToken cancellationToken = default)
+            => Task.FromResult<string?>(SharedKernel.Authorization.Roles.Member);
     }
 }

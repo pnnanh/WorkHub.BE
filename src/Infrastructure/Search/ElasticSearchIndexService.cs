@@ -184,7 +184,7 @@ public sealed class ElasticSearchIndexService : ISearchIndexService
             new GetAliasRequest((Elastic.Clients.Elasticsearch.Names)resolvedAlias), cancellationToken);
 
         string? currentIndexName = null;
-        if (aliasResp.IsValidResponse && aliasResp.Aliases.Count > 0)
+        if (aliasResp.IsValidResponse && aliasResp.Aliases is { Count: > 0 })
             currentIndexName = aliasResp.Aliases.Keys.First();
 
         var targetIndex = currentIndexName ?? resolvedAlias;

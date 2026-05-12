@@ -160,7 +160,8 @@ public class MvpP0IntegrationScenarios
             null,
             null,
             DateTime.UtcNow,
-            null);
+            null,
+            new List<string>());
 
         await using var factory = new TestWebApplicationFactory(r => r is GetUserProfileQuery
             ? Result<UserProfileDto>.Success(dto)

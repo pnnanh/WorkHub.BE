@@ -24,7 +24,7 @@ public class MarkLeaveCommandHandlerTests
         var dateTimeProvider = Substitute.For<IDateTimeProvider>();
         dateTimeProvider.UtcNow.Returns(DateTime.UtcNow);
 
-        var handler = new MarkLeaveCommandHandler(repository, currentUserService, unitOfWork, dateTimeProvider);
+        var handler = new MarkLeaveCommandHandler(repository, currentUserService, unitOfWork, dateTimeProvider, CreateOrganizationContext());
 
         var result = await handler.Handle(
             new MarkLeaveCommand(DateTime.UtcNow.Date, DateTime.UtcNow.Date, LeaveType.Annual),
@@ -59,7 +59,7 @@ public class MarkLeaveCommandHandlerTests
         var dateTimeProvider = Substitute.For<IDateTimeProvider>();
         dateTimeProvider.UtcNow.Returns(new DateTime(2026, 4, 10, 8, 0, 0, DateTimeKind.Utc));
 
-        var handler = new MarkLeaveCommandHandler(repository, currentUserService, unitOfWork, dateTimeProvider);
+        var handler = new MarkLeaveCommandHandler(repository, currentUserService, unitOfWork, dateTimeProvider, CreateOrganizationContext());
 
         var result = await handler.Handle(
             new MarkLeaveCommand(
@@ -76,5 +76,13 @@ public class MarkLeaveCommandHandlerTests
         addedEvent.TimeRange.StartTime.Should().Be(new DateTime(2026, 4, 14, 0, 0, 0, DateTimeKind.Utc));
         addedEvent.TimeRange.EndTime.Should().Be(new DateTime(2026, 4, 16, 23, 59, 59, DateTimeKind.Utc));
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    private static IOrganizationContext CreateOrganizationContext()
+    {
+        var ctx = Substitute.For<IOrganizationContext>();
+        ctx.OrganizationId.Returns(Guid.NewGuid());
+        ctx.HasOrganizationContext.Returns(true);
+        return ctx;
     }
 }

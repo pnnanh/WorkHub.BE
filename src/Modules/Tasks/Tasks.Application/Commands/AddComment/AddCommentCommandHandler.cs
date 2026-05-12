@@ -38,7 +38,7 @@ internal sealed class AddCommentCommandHandler : ICommandHandler<AddCommentComma
         if (_currentUserService.UserId is not { } currentUserId)
             return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
-        var commentResult = task.AddComment(currentUserId, request.Content, _dateTimeProvider.UtcNow);
+        var commentResult = task.AddComment(currentUserId, request.Content, _dateTimeProvider.UtcNow, request.MentionedUserIds);
         if (commentResult.IsFailure)
             return commentResult;
 
