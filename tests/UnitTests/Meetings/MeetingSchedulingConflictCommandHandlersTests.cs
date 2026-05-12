@@ -50,7 +50,8 @@ public sealed class MeetingSchedulingConflictCommandHandlersTests
             dateTimeProvider,
             calendarScheduleIntegrationService,
             meetingScheduleIntegrationService,
-            userScheduleLockService);
+            userScheduleLockService,
+            CreateOrganizationContext());
 
         var result = await handler.Handle(
             new CreateMeetingCommand(
@@ -164,6 +165,7 @@ public sealed class MeetingSchedulingConflictCommandHandlersTests
                 Title: "Project Sync",
                 StartTime: startTime,
                 EndTime: endTime,
+                OrganizationId: Guid.NewGuid(),
                 AttendeeIds: [attendeeId],
                 RequiredAttendees: true),
             DateTime.UtcNow);
@@ -177,5 +179,13 @@ public sealed class MeetingSchedulingConflictCommandHandlersTests
         public static readonly TestScheduleLock Instance = new();
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private static IOrganizationContext CreateOrganizationContext()
+    {
+        var ctx = NSubstitute.Substitute.For<IOrganizationContext>();
+        ctx.OrganizationId.Returns(Guid.NewGuid());
+        ctx.HasOrganizationContext.Returns(true);
+        return ctx;
     }
 }

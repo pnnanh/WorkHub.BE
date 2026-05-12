@@ -20,6 +20,7 @@ internal sealed class RegisterCommandHandler : ICommandHandler<RegisterCommand, 
             request.FirstName,
             request.LastName,
             request.Password,
+            request.PhoneNumber,
             cancellationToken);
     }
 }

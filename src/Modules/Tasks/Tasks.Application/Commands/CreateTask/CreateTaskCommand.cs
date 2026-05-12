@@ -10,4 +10,5 @@ public sealed record CreateTaskCommand(
     string Title,
     string? Description,
     TaskPriorityEnum Priority,
-    DateTime? DueDate) : ICommand<Result<Guid>>, IRequiresOrganizationContext;
+    DateTime? DueDate,
+    Guid? AssigneeId = null) : ICommand<Result<Guid>>, IRequiresOrganizationContext;

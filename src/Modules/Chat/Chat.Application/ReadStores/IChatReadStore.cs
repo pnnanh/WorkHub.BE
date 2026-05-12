@@ -11,6 +11,11 @@ public interface IChatReadStore
         Guid userId,
         CancellationToken cancellationToken = default);
 
+    Task<ChatRoomDto?> GetRoomAsync(
+        Guid roomId,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
     Task<List<MessageDto>> GetMessagesByRoomAsync(
         Guid roomId,
         int pageSize,

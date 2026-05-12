@@ -5,4 +5,5 @@ namespace Tasks.Application.Commands.AddComment;
 
 public sealed record AddCommentCommand(
     Guid TaskId,
-    string Content) : ICommand<Result>;
+    string Content,
+    IReadOnlyList<Guid>? MentionedUserIds = null) : ICommand<Result>;

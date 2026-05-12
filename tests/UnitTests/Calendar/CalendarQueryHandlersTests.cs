@@ -186,6 +186,7 @@ public class CalendarQueryHandlersTests
     {
         var input = new CreateCalendarEventParams(
             CreatorId: creatorId,
+            OrganizationId: Guid.NewGuid(),
             Title: title,
             StartTime: start,
             EndTime: end,

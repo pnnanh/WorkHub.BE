@@ -6,10 +6,11 @@ public sealed record FileMetadataDto(
     Guid Id,
     string FileName,
     string OriginalFileName,
-    string ContentType,
-    long Size,
+    string MimeType,
+    long FileSize,
     Guid UploadedBy,
     DateTime UploadedAt,
-    string? RelatedEntityType,
-    Guid? RelatedEntityId,
-    FileAccessControl AccessControl);
+    string? EntityType,
+    Guid? EntityId,
+    FileAccessControl Visibility,
+    int FileType);

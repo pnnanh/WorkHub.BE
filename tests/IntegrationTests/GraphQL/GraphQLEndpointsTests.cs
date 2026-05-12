@@ -334,7 +334,7 @@ public class GraphQLEndpointsTests
                     new UserProfileDto(
                         userId, "test@example.com", "Test", "User",
                         SharedKernel.Domain.Enums.UserStatus.Active,
-                        null, null, null, DateTime.UtcNow, null)),
+                        null, null, null, DateTime.UtcNow, null, new List<string>())),
             GetTeamsByUserIdQuery q when q.UserId == userId
                 => Result<PagedList<TeamListItemDto>>.Success(
                     PagedList<TeamListItemDto>.Create(
@@ -390,7 +390,7 @@ public class GraphQLEndpointsTests
                     {
                         new(leadId, "jane@example.com", "Jane", "Doe",
                             SharedKernel.Domain.Enums.UserStatus.Active,
-                            null, null, null, DateTime.UtcNow, null)
+                            null, null, null, DateTime.UtcNow, null, new List<string>())
                     }),
             GetTeamMembersQuery q when q.TeamId == teamId
                 => Result<PagedList<TeamMemberDto>>.Success(
@@ -441,7 +441,7 @@ public class GraphQLEndpointsTests
                     {
                         new(organizerId, "organizer@example.com", "Bob", "Smith",
                             SharedKernel.Domain.Enums.UserStatus.Active,
-                            null, null, null, DateTime.UtcNow, null)
+                            null, null, null, DateTime.UtcNow, null, new List<string>())
                     }),
             _ => throw new InvalidOperationException($"Unexpected request: {request.GetType().Name}")
         });

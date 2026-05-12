@@ -10,6 +10,9 @@ public class PagedList<T>
     public int PageNumber { get; }
     public int PageSize { get; }
     public int TotalCount { get; }
+    public int TotalPages => PageSize > 0 ? (int)Math.Ceiling(TotalCount / (double)PageSize) : 0;
+    public bool HasNextPage => PageNumber < TotalPages;
+    public bool HasPreviousPage => PageNumber > 1;
 
     public PagedList(List<T> items, int pageNumber, int pageSize, int totalCount)
     {

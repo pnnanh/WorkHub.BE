@@ -12,5 +12,5 @@ public record UserProfileDto(
     string? Avatar,
     string? Bio,
     DateTime CreatedAt,
-    DateTime? UpdatedAt
-);
+    DateTime? UpdatedAt,
+    IReadOnlyList<string> Roles);

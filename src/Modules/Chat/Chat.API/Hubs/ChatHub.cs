@@ -7,8 +7,7 @@ using SharedKernel.Interfaces;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Chat.Application.Commands.SendMessage;
-using Chat.Domain.Aggregates;
-using Chat.Domain.Repositories;
+using Chat.Application.Queries.GetRoom;
 using System.Collections.Concurrent;
 
 namespace Chat.API.Hubs;
@@ -17,22 +16,20 @@ namespace Chat.API.Hubs;
 public sealed class ChatHub : Hub
 {
     private static readonly TimeSpan TypingDebounceInterval = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan TypingEvictionAge = TimeSpan.FromMinutes(5);
     private static readonly ConcurrentDictionary<string, DateTime> LastTypingSignals = new(StringComparer.Ordinal);
 
     private readonly IConnectionTracker _connectionTracker;
     private readonly IRequestSender _sender;
-    private readonly IChatRoomRepository _chatRoomRepository;
     private readonly ILogger<ChatHub> _logger;
 
     public ChatHub(
         IConnectionTracker connectionTracker,
         IRequestSender sender,
-        IChatRoomRepository chatRoomRepository,
         ILogger<ChatHub> logger)
     {
         _connectionTracker = connectionTracker;
         _sender = sender;
-        _chatRoomRepository = chatRoomRepository;
         _logger = logger;
     }
 
@@ -116,16 +113,15 @@ public sealed class ChatHub : Hub
         try
         {
             var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (userId == null || !Guid.TryParse(userId, out var userGuid))
+            if (userId == null || !Guid.TryParse(userId, out _))
                 throw new HubException("User not authenticated");
 
             if (!Guid.TryParse(roomId, out var roomGuid))
                 throw new HubException("Invalid room ID");
 
-            var room = await _chatRoomRepository.GetByIdAsync(
-                ChatRoomId.From(roomGuid));
+            var result = await _sender.Send(new GetRoomQuery(roomGuid));
 
-            if (room is null || !room.IsMember(userGuid))
+            if (result.IsFailure)
                 throw new HubException("You are not a member of this chat room");
 
             await Groups.AddToGroupAsync(Context.ConnectionId, roomId);
@@ -279,6 +275,14 @@ public sealed class ChatHub : Hub
                 RoomId = roomId,
                 Timestamp = DateTime.UtcNow
             });
+
+            // Evict stale entries to prevent unbounded memory growth.
+            var cutoff = now - TypingEvictionAge;
+            foreach (var key in LastTypingSignals.Keys)
+            {
+                if (LastTypingSignals.TryGetValue(key, out var ts) && ts < cutoff)
+                    LastTypingSignals.TryRemove(key, out _);
+            }
         }
         catch (Exception ex)
         {
@@ -286,9 +290,33 @@ public sealed class ChatHub : Hub
         }
     }
 
-    /// <summary>
-    /// Broadcasts to all clients in a room that a member has been added
-    /// </summary>
+    public async Task StopTyping(string roomId)
+    {
+        try
+        {
+            var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrWhiteSpace(userId))
+                return;
+
+            var throttleKey = $"{roomId}:{userId}";
+            LastTypingSignals.TryRemove(throttleKey, out _);
+
+            var userName = GetSenderDisplayName();
+            await Clients.OthersInGroup(roomId).SendAsync("TypingStopped", new
+            {
+                UserName = userName,
+                UserId = userId,
+                RoomId = roomId,
+                Timestamp = DateTime.UtcNow
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in StopTyping");
+        }
+    }
+
+    
     public async Task MemberAddedToRoom(string roomId, string userId, string userName)
     {
         try

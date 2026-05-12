@@ -126,18 +126,9 @@ internal sealed class LoginCommandHandler : ICommandHandler<LoginCommand, Result
 
     private async Task<List<string>> ResolveUserRolesAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var roles = new List<string> { Roles.Member };
-        var orgIds = await _orgMembershipService.GetOrganizationIdsForUserAsync(userId, cancellationToken);
-
-        foreach (var orgId in orgIds)
-        {
-            if (await _orgMembershipService.IsUserOrgAdminOrOwnerAsync(orgId, userId, cancellationToken))
-            {
-                roles.Add(Roles.Admin);
-                break;
-            }
-        }
-
-        return roles;
+        var highestRole = await _orgMembershipService.GetHighestOrgRoleForUserAsync(userId, cancellationToken);
+        return highestRole is not null && highestRole != Roles.Member
+            ? new List<string> { Roles.Member, highestRole }
+            : new List<string> { Roles.Member };
     }
 }

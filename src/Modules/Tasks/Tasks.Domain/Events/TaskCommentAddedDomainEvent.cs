@@ -5,4 +5,5 @@ namespace Tasks.Domain.Events;
 public sealed record TaskCommentAddedDomainEvent(
     Guid TaskId,
     Guid UserId,
-    string Content) : DomainEvent;
+    string Content,
+    IReadOnlyList<Guid> MentionedUserIds) : DomainEvent;

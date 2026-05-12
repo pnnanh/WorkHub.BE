@@ -1,6 +1,6 @@
 namespace Organization.API.Requests;
 
 public sealed record BulkInviteMembersRequest(
-    List<string> EmailAddresses,
+    List<string> Emails,
     string Role
 );

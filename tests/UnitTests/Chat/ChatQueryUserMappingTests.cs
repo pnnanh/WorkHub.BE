@@ -54,7 +54,7 @@ public class ChatQueryUserMappingTests
         var senderId = Guid.NewGuid();
 
         var room = CreateGroupRoom(currentUserId, senderId);
-        var message = Message.Create(room.Id.Value, senderId, "hello world", DateTime.UtcNow).Value;
+        var message = Message.Create(room.Id.Value, senderId, "hello world", DateTime.UtcNow, 1).Value;
 
         var roomRepository = Substitute.For<IChatRoomRepository>();
         roomRepository.GetByIdAsync(Arg.Any<ChatRoomId>(), Arg.Any<CancellationToken>())
@@ -92,7 +92,7 @@ public class ChatQueryUserMappingTests
         var senderId = Guid.NewGuid();
 
         var room = CreateGroupRoom(currentUserId, senderId);
-        var message = Message.Create(room.Id.Value, senderId, "fallback", DateTime.UtcNow).Value;
+        var message = Message.Create(room.Id.Value, senderId, "fallback", DateTime.UtcNow, 1).Value;
 
         var roomRepository = Substitute.For<IChatRoomRepository>();
         roomRepository.GetByIdAsync(Arg.Any<ChatRoomId>(), Arg.Any<CancellationToken>())
@@ -128,6 +128,7 @@ public class ChatQueryUserMappingTests
             type: ChatRoomType.Group,
             creatorId: creatorId,
             memberIds: [creatorId, memberId],
+            organizationId: Guid.NewGuid(),
             utcNow: DateTime.UtcNow).Value;
     }
 }

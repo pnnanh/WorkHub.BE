@@ -1,4 +1,5 @@
 using BuildingBlocks.Cqrs;
+using BuildingBlocks.Pagination;
 using BuildingBlocks.Results;
 using SharedKernel.Domain.Enums;
 
@@ -17,4 +18,6 @@ public sealed record MeetingListItemDto(
 public sealed record ListMeetingsQuery(
     DateTime? StartDate,
     DateTime? EndDate,
-    MeetingStatus? Status) : IQuery<Result<List<MeetingListItemDto>>>;
+    MeetingStatus? Status,
+    int PageNumber = 1,
+    int PageSize = 20) : IQuery<Result<PagedList<MeetingListItemDto>>>;

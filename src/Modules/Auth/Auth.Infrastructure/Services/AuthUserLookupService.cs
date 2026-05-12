@@ -41,9 +41,10 @@ public sealed class AuthUserLookupService : IAuthUserLookupService
         string firstName,
         string lastName,
         string password,
+        string? phoneNumber,
         CancellationToken cancellationToken = default)
     {
-        return await _identityService.RegisterAsync(email, firstName, lastName, password, cancellationToken);
+        return await _identityService.RegisterAsync(email, firstName, lastName, password, phoneNumber, cancellationToken);
     }
 
     public async Task<Result> ChangePasswordAsync(

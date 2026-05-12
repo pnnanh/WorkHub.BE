@@ -4,6 +4,10 @@ using TaskPriorityEnum = SharedKernel.Domain.Enums.TaskPriority;
 
 namespace Tasks.Application.Queries.GetTaskDetails;
 
+/// <summary>
+/// Full details of a task.
+/// Comments are not embedded — use the dedicated GET /tasks/{id}/comments endpoint for paginated comments.
+/// </summary>
 public sealed record TaskDetailsDto(
     Guid Id,
     Guid OrganizationId,
@@ -17,6 +21,7 @@ public sealed record TaskDetailsDto(
     Guid? AssigneeId,
     string? AssigneeName,
     DateTime? DueDate,
+    DateTime? ReminderAt,
     DateTime? CompletedAt,
     int CommentCount,
     List<TaskLabelDto> Labels,

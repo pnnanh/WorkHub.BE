@@ -70,6 +70,13 @@ internal sealed class CreateTaskCommandHandler : ICommandHandler<CreateTaskComma
         if (taskResult.IsFailure)
             return Result<Guid>.Failure(taskResult.Error);
 
+        if (request.AssigneeId.HasValue && request.AssigneeId.Value != currentUserId)
+        {
+            var assignResult = taskResult.Value.Assign(request.AssigneeId.Value, currentUserId);
+            if (assignResult.IsFailure)
+                return Result<Guid>.Failure(assignResult.Error);
+        }
+
         await _taskRepository.AddAsync(taskResult.Value, cancellationToken);
 
         try

@@ -6,6 +6,7 @@ using Chat.Application.ReadStores;
 using BuildingBlocks.Pagination;
 using Chat.Infrastructure.EF;
 using Microsoft.EntityFrameworkCore;
+using SharedKernel.Domain.Enums;
 
 namespace Chat.Infrastructure.ReadStores;
 
@@ -33,6 +34,11 @@ public sealed class ChatReadStore : IChatReadStore
                 r.CreatorId,
                 r.CreatedAt,
                 MemberCount = r.Members.Count,
+                Members = r.Members.Select(m => new RoomMemberDto(m.UserId, null, null, m.Role, m.JoinedAt)).ToList(),
+                MutedUntil = r.Members
+                    .Where(m => m.UserId == userId)
+                    .Select(m => m.MutedUntil)
+                    .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
@@ -107,7 +113,9 @@ public sealed class ChatReadStore : IChatReadStore
                 room.MemberCount,
                 room.CreatedAt,
                 roomStats.TryGetValue(room.RoomId, out var stat) ? stat.UnreadCount : 0,
-                lastMessageByRoom.TryGetValue(room.RoomId, out var lastMessage) ? lastMessage : null))
+                lastMessageByRoom.TryGetValue(room.RoomId, out var lastMessage) ? lastMessage : null,
+                room.Members,
+                room.MutedUntil))
             .ToList();
     }
 
@@ -137,12 +145,18 @@ public sealed class ChatReadStore : IChatReadStore
             .Take(pageSize)
             .Select(m => new MessageDto(
                 m.Id.Value,
+                m.ChatRoomId,
                 m.SenderId,
+                null,
+                null,
                 m.IsDeleted ? "[Deleted]" : m.Content.Value,
                 m.IsDeleted ? new List<string>() : m.AttachmentUrls,
                 m.SentAt,
                 m.EditedAt,
+                m.EditedAt.HasValue,
                 m.IsDeleted,
+                m.IsPinned,
+                m.PinnedAt,
                 new List<MessageReactionDto>(),
                 m.ParentMessageId,
                 m.ReplyCount))
@@ -150,6 +164,60 @@ public sealed class ChatReadStore : IChatReadStore
 
         await FillReactionsAsync(messages, cancellationToken);
         return messages;
+    }
+
+    public async Task<ChatRoomDto?> GetRoomAsync(
+        Guid roomId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var room = await _context.ChatRooms
+            .AsNoTracking()
+            .Where(r => r.Id.Value == roomId && r.Members.Any(m => m.UserId == userId))
+            .Select(r => new
+            {
+                RoomId = r.Id.Value,
+                r.Name,
+                r.Type,
+                r.CreatorId,
+                r.CreatedAt,
+                MemberCount = r.Members.Count,
+                Members = r.Members.Select(m => new RoomMemberDto(m.UserId, null, null, m.Role, m.JoinedAt)).ToList(),
+                MutedUntil = r.Members
+                    .Where(m => m.UserId == userId)
+                    .Select(m => m.MutedUntil)
+                    .FirstOrDefault(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (room is null)
+            return null;
+
+        var unreadCount = await GetUnreadCountAsync(roomId, userId, cancellationToken);
+
+        var lastMessage = await _context.Messages
+            .AsNoTracking()
+            .Where(m => m.ChatRoomId == roomId && !m.IsDeleted)
+            .OrderByDescending(m => m.SentAt)
+            .Select(m => new LastMessageDto(
+                m.Id.Value,
+                m.SenderId,
+                null,
+                m.Content.Value.Length > 100 ? m.Content.Value.Substring(0, 100) + "..." : m.Content.Value,
+                m.SentAt))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new ChatRoomDto(
+            room.RoomId,
+            room.Name,
+            room.Type,
+            room.CreatorId,
+            room.MemberCount,
+            room.CreatedAt,
+            unreadCount,
+            lastMessage,
+            room.Members,
+            room.MutedUntil);
     }
 
     public async Task<(List<SearchMessageDto> Messages, int TotalCount)> SearchMessagesAsync(
@@ -246,12 +314,18 @@ public sealed class ChatReadStore : IChatReadStore
             .Take(pageSize)
             .Select(m => new MessageDto(
                 m.Id.Value,
+                m.ChatRoomId,
                 m.SenderId,
+                null,
+                null,
                 m.IsDeleted ? "[Deleted]" : m.Content.Value,
                 m.IsDeleted ? new List<string>() : m.AttachmentUrls,
                 m.SentAt,
                 m.EditedAt,
+                m.EditedAt.HasValue,
                 m.IsDeleted,
+                m.IsPinned,
+                m.PinnedAt,
                 new List<MessageReactionDto>(),
                 m.ParentMessageId,
                 m.ReplyCount))
@@ -271,12 +345,18 @@ public sealed class ChatReadStore : IChatReadStore
             .OrderByDescending(m => m.PinnedAt)
             .Select(m => new MessageDto(
                 m.Id.Value,
+                m.ChatRoomId,
                 m.SenderId,
+                null,
+                null,
                 m.Content.Value,
                 m.AttachmentUrls,
                 m.SentAt,
                 m.EditedAt,
+                m.EditedAt.HasValue,
                 m.IsDeleted,
+                m.IsPinned,
+                m.PinnedAt,
                 new List<MessageReactionDto>(),
                 m.ParentMessageId,
                 m.ReplyCount))
@@ -295,12 +375,14 @@ public sealed class ChatReadStore : IChatReadStore
 
         var reactions = await _context.MessageReactions
             .AsNoTracking()
-            .Where(reaction => messageIds.Contains(Microsoft.EntityFrameworkCore.EF.Property<Guid>(reaction, "MessageId_FK")))
+            .Where(reaction => messageIds.Contains(reaction.MessageId))
             .Select(reaction => new
             {
-                MessageId = Microsoft.EntityFrameworkCore.EF.Property<Guid>(reaction, "MessageId_FK"),
+                reaction.Id,
+                reaction.MessageId,
                 reaction.UserId,
-                reaction.Reaction
+                reaction.Reaction,
+                reaction.CreatedAt
             })
             .ToListAsync(cancellationToken);
 
@@ -309,7 +391,7 @@ public sealed class ChatReadStore : IChatReadStore
             .ToDictionary(
                 group => group.Key,
                 group => group
-                    .Select(reaction => new MessageReactionDto(reaction.UserId, reaction.Reaction))
+                    .Select(reaction => new MessageReactionDto(reaction.Id, reaction.MessageId, reaction.UserId, null, reaction.Reaction, reaction.CreatedAt))
                     .ToList());
 
         for (var i = 0; i < messages.Count; i++)

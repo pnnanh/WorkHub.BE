@@ -29,7 +29,7 @@ public class AdvancedFeatureScenarios
             PinMessageCommand command when command.MessageId == messageId => Result.Success(),
             GetPinnedMessagesQuery query when query.RoomId == roomId => Result<List<MessageDto>>.Success(new List<MessageDto>
             {
-                new(messageId, Guid.NewGuid(), "Pinned message", new List<string>(), DateTime.UtcNow, null, false, new List<MessageReactionDto>(), null, 0)
+                new(messageId, Guid.NewGuid(), Guid.NewGuid(), null, null, "Pinned message", new List<string>(), DateTime.UtcNow, null, false, false, true, null, new List<MessageReactionDto>(), null, 0)
             }),
             MuteRoomCommand command when command.RoomId == roomId && command.MutedUntil == mutedUntil => Result.Success(),
             DeleteRoomCommand command when command.RoomId == roomId => MarkDeleted(),

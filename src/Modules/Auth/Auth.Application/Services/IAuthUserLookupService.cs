@@ -36,6 +36,7 @@ public interface IAuthUserLookupService
         string firstName,
         string lastName,
         string password,
+        string? phoneNumber,
         CancellationToken cancellationToken = default);
 
     Task<Result> ChangePasswordAsync(

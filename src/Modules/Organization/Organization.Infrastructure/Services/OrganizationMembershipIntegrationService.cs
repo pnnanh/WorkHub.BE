@@ -1,5 +1,6 @@
 using Organization.Domain.Aggregates;
 using Organization.Domain.Repositories;
+using SharedKernel.Authorization;
 using SharedKernel.Domain.Enums;
 using SharedKernel.Interfaces;
 
@@ -115,6 +116,36 @@ public sealed class OrganizationMembershipIntegrationService : IOrganizationMemb
                     .ToList();
             },
             cancellationToken);
+    }
+
+    public async Task<string?> GetHighestOrgRoleForUserAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var orgIds = await GetOrganizationIdsForUserAsync(userId, cancellationToken);
+        if (orgIds.Count == 0)
+            return null;
+
+        string highestRole = Roles.Member;
+
+        foreach (var orgId in orgIds)
+        {
+            var organization = await _organizationRepository.GetByIdAsync(OrganizationId.From(orgId), cancellationToken);
+            if (organization is null)
+                continue;
+
+            var member = organization.Members.FirstOrDefault(m => m.UserId == userId);
+            if (member is null)
+                continue;
+
+            if (member.Role == OrganizationMemberRole.Owner)
+                return Roles.Owner; // Highest possible — short-circuit
+
+            if (member.Role == OrganizationMemberRole.Admin && highestRole == Roles.Member)
+                highestRole = Roles.Admin;
+        }
+
+        return highestRole;
     }
 
 }

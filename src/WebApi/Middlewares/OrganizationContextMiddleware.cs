@@ -17,6 +17,11 @@ public sealed class OrganizationContextMiddleware
         "/hubs"
     ];
 
+    // POST /api/v1/organizations is exempt so that users with no org can create their first one.
+    private static bool IsExemptOrganizationCreate(HttpContext context) =>
+        context.Request.Method.Equals("POST", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(context.Request.Path.Value?.TrimEnd('/'), "/api/v1/organizations", StringComparison.OrdinalIgnoreCase);
+
     private readonly RequestDelegate _next;
     private readonly IHostEnvironment _environment;
 
@@ -47,7 +52,7 @@ public sealed class OrganizationContextMiddleware
 
         var path = context.Request.Path.Value ?? string.Empty;
 
-        if (IsExempt(path) || !currentUser.IsAuthenticated)
+        if (IsExempt(path) || IsExemptOrganizationCreate(context) || !currentUser.IsAuthenticated)
         {
             await _next(context);
             return;

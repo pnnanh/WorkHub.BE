@@ -1,5 +1,6 @@
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using Chat.Application.Queries.GetRoomMembers;
 using SharedKernel.Domain.Enums;
 
 namespace Chat.Application.Queries.GetRooms;
@@ -12,7 +13,9 @@ public sealed record ChatRoomDto(
     int MemberCount,
     DateTime CreatedAt,
     int UnreadCount,
-    LastMessageDto? LastMessage);
+    LastMessageDto? LastMessage,
+    List<RoomMemberDto> Members,
+    DateTime? MutedUntil);
 
 public sealed record LastMessageDto(
     Guid MessageId,

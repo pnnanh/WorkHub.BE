@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SharedKernel.Authorization;
+using Teams.API.Requests;
 using Teams.Application.Commands.AddTeamMember;
 using Teams.Application.Commands.ArchiveTeam;
 using Teams.Application.Commands.CreateTeam;
@@ -66,12 +67,10 @@ public sealed class TeamsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateTeam(
         Guid id,
-        [FromBody] UpdateTeamCommand command,
+        [FromBody] UpdateTeamRequest request,
         CancellationToken cancellationToken)
     {
-        if (id != command.TeamId)
-            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.TeamIdMismatch, "Team ID mismatch"));
-
+        var command = new UpdateTeamCommand(id, request.Name, request.Description);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
@@ -98,12 +97,10 @@ public sealed class TeamsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> AddMember(
         Guid id,
-        [FromBody] AddTeamMemberCommand command,
+        [FromBody] AddTeamMemberRequest request,
         CancellationToken cancellationToken)
     {
-        if (id != command.TeamId)
-            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.TeamIdMismatch, "Team ID mismatch"));
-
+        var command = new AddTeamMemberCommand(id, request.UserId);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
@@ -132,12 +129,10 @@ public sealed class TeamsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> TransferLead(
         Guid id,
-        [FromBody] TransferLeadCommand command,
+        [FromBody] TransferLeadRequest request,
         CancellationToken cancellationToken)
     {
-        if (id != command.TeamId)
-            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.TeamIdMismatch, "Team ID mismatch"));
-
+        var command = new TransferLeadCommand(id, request.NewLeadId);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());

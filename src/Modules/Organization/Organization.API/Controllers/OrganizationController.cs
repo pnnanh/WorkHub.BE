@@ -71,12 +71,10 @@ public sealed class OrganizationController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateOrganization(
         Guid id,
-        [FromBody] UpdateOrganizationCommand command,
+        [FromBody] UpdateOrganizationRequest request,
         CancellationToken cancellationToken)
     {
-        if (id != command.OrganizationId)
-            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.OrganizationIdMismatch, "Organization ID mismatch"));
-
+        var command = new UpdateOrganizationCommand(id, request.Name, request.Description, request.Industry, request.LogoUrl);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
@@ -102,12 +100,10 @@ public sealed class OrganizationController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> AddMember(
         Guid id,
-        [FromBody] AddMemberCommand command,
+        [FromBody] AddOrganizationMemberRequest request,
         CancellationToken cancellationToken)
     {
-        if (id != command.OrganizationId)
-            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.OrganizationIdMismatch, "Organization ID mismatch"));
-
+        var command = new AddMemberCommand(id, request.UserId, request.Role);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
@@ -137,12 +133,10 @@ public sealed class OrganizationController : ControllerBase
     public async Task<IActionResult> UpdateMemberRole(
         Guid id,
         Guid userId,
-        [FromBody] UpdateMemberRoleCommand command,
+        [FromBody] UpdateOrganizationMemberRoleRequest request,
         CancellationToken cancellationToken)
     {
-        if (id != command.OrganizationId || userId != command.UserId)
-            return ResultExtensions.ToProblemDetails(Error.Validation(ErrorCodes.OrganizationIdMismatch, "ID mismatch"));
-
+        var command = new UpdateMemberRoleCommand(id, userId, request.Role);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
@@ -203,7 +197,7 @@ public sealed class OrganizationController : ControllerBase
         [FromBody] BulkInviteMembersRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new BulkInviteMembersCommand(id, request.EmailAddresses, request.Role);
+        var command = new BulkInviteMembersCommand(id, request.Emails, request.Role);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(Ok);

@@ -71,6 +71,7 @@ internal sealed class GetTaskDetailsQueryHandler
             task.AssigneeId,
             assignee is not null ? FormatDisplayName(assignee) : null,
             task.DueDate,
+            task.ReminderAt,
             task.CompletedAt,
             task.Comments.Count,
             task.Labels.Select(l => new TaskLabelDto(l.Id, l.Name, l.Color, l.CreatedAt)).ToList(),

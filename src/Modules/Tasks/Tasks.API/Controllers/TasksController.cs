@@ -72,7 +72,8 @@ public sealed class TasksController : ControllerBase
             request.Title,
             request.Description,
             request.Priority,
-            request.DueDate);
+            request.DueDate,
+            request.AssigneeId);
 
         var result = await _sender.Send(command, cancellationToken);
 
@@ -126,6 +127,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPut("{id:guid}/status")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> ChangeTaskStatus(Guid id, [FromBody] ChangeTaskStatusRequest request, CancellationToken cancellationToken)
     {
         var command = new ChangeTaskStatusCommand(id, request.NewStatus);
@@ -155,15 +157,17 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPost("{id:guid}/comments")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> AddComment(Guid id, [FromBody] AddCommentRequest request, CancellationToken cancellationToken)
     {
-        var command = new AddCommentCommand(id, request.Content);
+        var command = new AddCommentCommand(id, request.Content, request.MentionedUserIds);
         var result = await _sender.Send(command, cancellationToken);
 
         return result.ToActionResult(NoContent());
     }
 
     [HttpPut("{id:guid}/comments/{commentId:guid}")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> UpdateComment(Guid id, Guid commentId, [FromBody] UpdateCommentRequest request, CancellationToken cancellationToken)
     {
         var command = new UpdateCommentCommand(id, commentId, request.Content);
@@ -173,6 +177,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/comments/{commentId:guid}")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> DeleteComment(Guid id, Guid commentId, CancellationToken cancellationToken)
     {
         var command = new DeleteCommentCommand(id, commentId);
@@ -182,6 +187,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("{id:guid}/comments")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> GetComments(
         Guid id,
         [FromQuery] int pageNumber,
@@ -195,6 +201,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPost("{id:guid}/checklist")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> AddChecklistItem(Guid id, [FromBody] AddChecklistItemRequest request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -207,6 +214,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPut("{id:guid}/checklist/{itemId:guid}/toggle")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> ToggleChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -219,6 +227,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/checklist/{itemId:guid}")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> DeleteChecklistItem(Guid id, Guid itemId, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -231,6 +240,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPut("{id:guid}/checklist/reorder")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> ReorderChecklistItems(Guid id, [FromBody] ReorderChecklistItemsRequest request, CancellationToken cancellationToken)
     {
         var command = new ReorderChecklistItemsCommand(id, request.OrderedItemIds);
@@ -240,6 +250,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPost("{id:guid}/reminder")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> SetReminder(Guid id, [FromBody] SetReminderRequest request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -252,6 +263,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/reminder")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> RemoveReminder(Guid id, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -264,11 +276,16 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> ListTasks(
         [FromQuery] Guid? organizationId,
         [FromQuery] Guid? teamId,
+        [FromQuery] Guid? assigneeId,
         [FromQuery] TaskStatusEnum? status,
         [FromQuery] TaskPriorityEnum? priority,
+        [FromQuery] string? search,
+        [FromQuery] DateTime? dueDateFrom,
+        [FromQuery] DateTime? dueDateTo,
         [FromQuery] TaskSortBy sortBy = TaskSortBy.CreatedAt,
         [FromQuery] SortOrder sortOrder = SortOrder.Descending,
         [FromQuery] int pageNumber = 1,
@@ -278,9 +295,12 @@ public sealed class TasksController : ControllerBase
         var query = new ListTasksQuery(
             organizationId,
             teamId,
-            null, // assigneeId - not filtered in this endpoint
+            assigneeId,
             status,
             priority,
+            search,
+            dueDateFrom,
+            dueDateTo,
             sortBy,
             sortOrder,
             pageNumber > 0 ? pageNumber : 1,
@@ -305,15 +325,18 @@ public sealed class TasksController : ControllerBase
             return ResultExtensions.ToProblemDetails(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
 
         var query = new ListTasksQuery(
-            null,
-            null,
-            userId,
-            status,
-            null,
-            sortBy,
-            sortOrder,
-            pageNumber > 0 ? pageNumber : 1,
-            pageSize > 0 ? pageSize : 10);
+            OrganizationId: null,
+            TeamId: null,
+            AssigneeId: userId,
+            Status: status,
+            Priority: null,
+            Search: null,
+            DueDateFrom: null,
+            DueDateTo: null,
+            SortBy: sortBy,
+            SortOrder: sortOrder,
+            PageNumber: pageNumber > 0 ? pageNumber : 1,
+            PageSize: pageSize > 0 ? pageSize : 10);
         
         var result = await _sender.Send(query, cancellationToken);
 
@@ -424,6 +447,16 @@ public sealed class TasksController : ControllerBase
         return result.ToActionResult(value => CreatedAtAction(nameof(GetTaskDetails), new { id }, new { labelId = value }));
     }
 
+    [HttpGet("{id:guid}/labels")]
+    [Authorize(Policy = Permissions.TaskRead)]
+    public async Task<IActionResult> GetLabels(Guid id, CancellationToken cancellationToken)
+    {
+        var query = new GetTaskDetailsQuery(id);
+        var result = await _sender.Send(query, cancellationToken);
+
+        return result.ToActionResult(dto => Ok(dto.Labels));
+    }
+
     [HttpDelete("{id:guid}/labels/{labelId:guid}")]
     public async Task<IActionResult> RemoveLabel(Guid id, Guid labelId, CancellationToken cancellationToken)
     {
@@ -434,6 +467,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPut("bulk/status")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> BulkUpdateStatus([FromBody] BulkUpdateTaskStatusRequest request, CancellationToken cancellationToken)
     {
         var command = new BulkUpdateTaskStatusCommand(request.TaskIds, request.NewStatus);
@@ -443,6 +477,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPut("bulk/assign")]
+    [Authorize(Policy = Permissions.TaskAssign)]
     public async Task<IActionResult> BulkAssign([FromBody] BulkAssignTaskRequest request, CancellationToken cancellationToken)
     {
         var command = new BulkAssignTaskCommand(request.TaskIds, request.AssigneeId);
@@ -452,6 +487,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPost("bulk/cancel")]
+    [Authorize(Policy = Permissions.TaskDelete)]
     public async Task<IActionResult> BulkCancel([FromBody] BulkCancelTasksRequest request, CancellationToken cancellationToken)
     {
         var command = new BulkCancelTasksCommand(request.TaskIds);
@@ -461,6 +497,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("bulk")]
+    [Authorize(Policy = Permissions.TaskDelete)]
     public async Task<IActionResult> BulkDelete([FromBody] BulkDeleteTasksRequest request, CancellationToken cancellationToken)
     {
         var command = new BulkDeleteTasksCommand(request.TaskIds);
@@ -468,6 +505,13 @@ public sealed class TasksController : ControllerBase
 
         return result.ToActionResult(NoContent());
     }
+
+    /// <summary>
+    /// POST alias for bulk delete to avoid DELETE+body being stripped by intermediate proxies (AWS ALB, Nginx, etc.).
+    /// </summary>
+    [HttpPost("bulk/delete")]
+    public Task<IActionResult> BulkDeletePost([FromBody] BulkDeleteTasksRequest request, CancellationToken cancellationToken)
+        => BulkDelete(request, cancellationToken);
 
     [HttpPost("{taskId:guid}/blockers")]
     public async Task<IActionResult> AddBlocker(Guid taskId, [FromBody] AddTaskBlockerRequest request, CancellationToken cancellationToken)
