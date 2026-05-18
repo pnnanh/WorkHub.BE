@@ -21,7 +21,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
+
 using SharedKernel.Application;
 using SharedKernel.Infrastructure;
 using SharedKernel.Interfaces;
@@ -56,7 +56,7 @@ public static class InfrastructureModule
         services.AddSingleton<IDeadLetterRetryOperationTracker, InMemoryDeadLetterRetryOperationTracker>();
         services.AddSingleton<DeadLetterRetryOperationProcessor>();
 
-        RegisterMediatorMigrationServices(services, configuration);
+        RegisterCqrsServices(services);
 
         // Register Scheduled Jobs repository (same schema as Outbox)
         services.AddScoped<BuildingBlocks.ScheduledJobs.IScheduledJobRepository, ScheduledJobRepository>();
@@ -175,48 +175,18 @@ public static class InfrastructureModule
         services.AddScoped<IEmailService, SmtpEmailService>();
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
-        RegisterMediatorMigrationServices(services, configuration);
+        RegisterCqrsServices(services);
 
         return services;
     }
 
-    private static void RegisterMediatorMigrationServices(
-        IServiceCollection services,
-        IConfiguration configuration)
+    private static void RegisterCqrsServices(IServiceCollection services)
     {
-        services.Configure<MediatorMigrationOptions>(
-            configuration.GetSection(MediatorMigrationOptions.SectionName));
-
-        services.AddSingleton<IMediatorMigrationTelemetry, MediatorMigrationTelemetry>();
-
-        services.AddScoped<DefaultRequestSenderAdapter>();
         services.AddScoped<CustomRequestSender>();
-        services.AddScoped<DualRunRequestSender>();
+        services.AddScoped<IRequestSender, CustomRequestSender>();
 
-        services.AddScoped<DefaultEventPublisherAdapter>();
         services.AddScoped<CustomEventPublisher>();
-
-        services.AddScoped<IRequestSender>(sp =>
-        {
-            var options = sp.GetRequiredService<IOptionsSnapshot<MediatorMigrationOptions>>().Value;
-
-            return options.Mode.ToLowerInvariant() switch
-            {
-                "custom" => sp.GetRequiredService<CustomRequestSender>(),
-                "dualrun" => sp.GetRequiredService<DualRunRequestSender>(),
-                _ => sp.GetRequiredService<DefaultRequestSenderAdapter>()
-            };
-        });
-
-        services.AddScoped<IEventPublisher>(sp =>
-        {
-            var options = sp.GetRequiredService<IOptionsSnapshot<MediatorMigrationOptions>>().Value;
-
-            // Event dual-run is intentionally disabled to avoid duplicate side effects.
-            return options.Mode.Equals("custom", StringComparison.OrdinalIgnoreCase)
-                ? sp.GetRequiredService<CustomEventPublisher>()
-                : sp.GetRequiredService<DefaultEventPublisherAdapter>();
-        });
+        services.AddScoped<IEventPublisher, CustomEventPublisher>();
     }
 
     /// <summary>

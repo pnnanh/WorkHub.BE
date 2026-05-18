@@ -39,8 +39,16 @@ public class ArchitectureRulesTests
     private static readonly string[] InfrastructureAssemblyNames =
     [
         "Auth.Infrastructure",
+        "Users.Infrastructure",
+        "Tasks.Infrastructure",
         "Organization.Infrastructure",
-        "Teams.Infrastructure"
+        "Teams.Infrastructure",
+        "Calendar.Infrastructure",
+        "Meetings.Infrastructure",
+        "Chat.Infrastructure",
+        "Notifications.Infrastructure",
+        "FileStorage.Infrastructure",
+        "AuditLog.Infrastructure"
     ];
 
     [Fact(DisplayName = "ARCH-P0 Domain assemblies should not depend on EF Core")]
