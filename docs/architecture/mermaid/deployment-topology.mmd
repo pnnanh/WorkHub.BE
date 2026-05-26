@@ -1,0 +1,91 @@
+graph TD
+    subgraph LoadBalancer["Load Balancer / Reverse Proxy (nginx / Azure Front Door)"]
+        LB[Load Balancer\nTLS Termination\nHTTPS → HTTP internal]
+    end
+
+    subgraph WebApiInstances["WebApi Instances (N instances, stateless)"]
+        API1[WebApi Instance 1\nPort 7117\nASP.NET Core 10]
+        API2[WebApi Instance 2\nPort 7117\nASP.NET Core 10]
+        API3[WebApi Instance N\n...]
+    end
+
+    subgraph WorkerInstances["OutboxWorker (1 instance recommended)"]
+        WKR1[OutboxWorker Instance\nOutboxBackgroundService\nScheduledJobProcessor\nCleanupBackgroundService]
+        NOTE_WKR[NOTE: No leader election\nMultiple instances = duplicate processing\nUse distributed lock or single instance]
+    end
+
+    subgraph SharedState["Shared State Layer (required for multi-instance)"]
+        REDIS[Redis Cluster\nCache + Rate Limiting + Backplane\nPrefix: WorkHub:\nPort 6379]
+    end
+
+    subgraph Database["Primary Database"]
+        SQL_PRIMARY[SQL Server Primary\nAll writes\nAll module schemas\nPort 1433]
+        SQL_REPLICA[SQL Server Read Replica\nOptional: ReadReplica:Enabled\nQuery handlers only]
+    end
+
+    subgraph MessageBroker["Message Broker (optional)"]
+        RABBIT[RabbitMQ Cluster\nPort 5672\nVirtualHost: /\nFeature-flagged]
+    end
+
+    subgraph ExternalServices["External Services"]
+        SENDGRID[SendGrid API]
+        S3_AZURE[S3 / Azure Blob\nFile storage]
+        ES[Elasticsearch Cluster\nPort 9200]
+        SENTRY[Sentry]
+        OTEL_COLL[OTel Collector\nPort 4317\nGrafana / Jaeger]
+    end
+
+    subgraph HealthEndpoints["Health Probes"]
+        LIVE[GET /health/live\nLiveness: process alive]
+        READY[GET /health/ready\nReadiness: all infra checks]
+        OUTBOX[GET /health/outbox\nOutbox processing lag]
+    end
+
+    %% Client → LB → WebApi
+    Internet((Internet)) -->|HTTPS :443| LB
+    LB -->|HTTP round-robin| API1
+    LB -->|HTTP round-robin| API2
+    LB -->|HTTP round-robin| API3
+
+    %% WebApi → Shared State
+    API1 <-->|Cache + Rate Limit\n+ Session + Backplane| REDIS
+    API2 <-->|Cache + Rate Limit\n+ Session + Backplane| REDIS
+    API3 <-->|Cache + Rate Limit\n+ Session + Backplane| REDIS
+
+    %% WebApi → DB
+    API1 -->|Writes + Reads| SQL_PRIMARY
+    API2 -->|Writes + Reads| SQL_PRIMARY
+    API3 -->|Writes + Reads| SQL_PRIMARY
+    API1 -.->|Read queries optional| SQL_REPLICA
+    API2 -.->|Read queries optional| SQL_REPLICA
+    API3 -.->|Read queries optional| SQL_REPLICA
+
+    %% Worker → DB
+    WKR1 -->|Outbox poll + write| SQL_PRIMARY
+    WKR1 -->|Scheduled job queries| SQL_PRIMARY
+
+    %% Worker → Broker
+    WKR1 -->|Publish messages| RABBIT
+    RABBIT -->|Consume messages| WKR1
+
+    %% WebApi → External
+    API1 -->|Search queries| ES
+    API1 -->|File ops| S3_AZURE
+    API1 -->|Errors| SENTRY
+    API1 -->|Traces| OTEL_COLL
+
+    %% Worker → External
+    WKR1 -->|Email delivery| SENDGRID
+    WKR1 -->|Errors| SENTRY
+
+    %% Health checks
+    LB -->|Liveness probe| LIVE
+    LB -->|Readiness probe| READY
+
+    %% Docker Compose local setup
+    subgraph DockerCompose["Docker Compose (local dev)"]
+        DC_SQL[SQL Server container]
+        DC_REDIS[Redis container]
+        DC_RABBIT[RabbitMQ container]
+        DC_ES[Elasticsearch container]
+    end

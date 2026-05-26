@@ -1,0 +1,75 @@
+graph TD
+    subgraph WorkHub["WorkHub.BE Backend"]
+        API[WebApi Host]
+        WKR[OutboxWorker]
+        MODULES[Business Modules]
+    end
+
+    subgraph EmailProviders["Email Delivery"]
+        SG[SendGrid v3 API\nhttps://api.sendgrid.com\nTransactional + Templates]
+        SMTP[SMTP Server\nPort 25/587/465\nDev / self-hosted]
+    end
+
+    subgraph FileProviders["File Storage"]
+        S3[Amazon S3\nAWS SDK\nObject storage]
+        AZURE[Azure Blob Storage\nAzure.Storage.Blobs\nObject storage]
+        LOCAL[Local Disk\nSystem.IO\nDev only]
+    end
+
+    subgraph Observability["Observability"]
+        SENTRY[Sentry\nError tracking\n10% traces, 5% profiles]
+        OTEL[OTel Collector\nGrafana / Jaeger\nTraces + Metrics]
+        SERILOG[Serilog\nStructured logs\nSeq / console]
+    end
+
+    subgraph Search["Search"]
+        ES[Elasticsearch\nFull-text search\nTask / Message / User indexes]
+    end
+
+    subgraph RealtimeInfra["Realtime Infrastructure"]
+        REDIS_BP[Redis Backplane\nSignalR multi-instance\nPrefix: WorkHub]
+        REDIS_CACHE[Redis Cache\nDistributed cache\nRate limiting\nSession]
+    end
+
+    subgraph MessageBroker["Message Broker"]
+        RABBIT[RabbitMQ\n3 exchanges\nFeature-flagged]
+    end
+
+    subgraph Database["Primary Database"]
+        SQL[SQL Server\nAll 11 module schemas\n+ outbox schema]
+    end
+
+    %% WebApi connections
+    API -->|emails via handler| SG
+    API -->|fallback email| SMTP
+    API -->|file upload/download| S3
+    API -->|file upload/download| AZURE
+    API -->|file upload/download| LOCAL
+    API -->|error events| SENTRY
+    API -->|traces + metrics| OTEL
+    API -->|structured logs| SERILOG
+    API -->|full-text search| ES
+    API -->|cache / rate limit / session| REDIS_CACHE
+    API -->|SignalR backplane| REDIS_BP
+    API -->|DB reads + writes| SQL
+
+    %% OutboxWorker connections
+    WKR -->|poll outbox| SQL
+    WKR -->|dispatch messages| RABBIT
+    WKR -->|emails| SG
+    WKR -->|logs| SERILOG
+    WKR -->|errors| SENTRY
+
+    %% Integration styles
+    classDef critical fill:#ff6b6b,color:#fff,stroke:#c0392b
+    classDef high fill:#ffd93d,color:#333,stroke:#f39c12
+    classDef low fill:#6bcb77,color:#fff,stroke:#27ae60
+
+    class SQL critical
+    class REDIS_CACHE critical
+    class REDIS_BP high
+    class SG high
+    class RABBIT high
+    class ES low
+    class SENTRY low
+    class OTEL low

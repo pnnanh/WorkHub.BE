@@ -1,0 +1,264 @@
+erDiagram
+    %% Auth Schema
+    REFRESH_TOKENS {
+        uniqueidentifier Id PK
+        uniqueidentifier UserId
+        nvarchar500 Token UK
+        datetime2 ExpiresAt
+        datetime2 RevokedAt
+        rowversion RowVersion
+        bit IsDeleted
+    }
+    LOGIN_ATTEMPTS {
+        uniqueidentifier Id PK
+        uniqueidentifier UserId
+        datetime2 CreatedAt
+        bit IsSuccessful
+    }
+
+    %% Users Schema
+    USERS {
+        uniqueidentifier Id PK
+        nvarchar256 Email_Value UK
+        nvarchar200 DisplayName
+        nvarchar500 AvatarUrl
+        int Status
+        nvarchar500 PasswordHash
+        rowversion RowVersion
+        bit IsDeleted
+    }
+
+    %% Organization Schema
+    ORGANIZATIONS {
+        uniqueidentifier Id PK
+        nvarchar200 Name
+        nvarchar100 Slug UK
+        bit IsArchived
+        rowversion RowVersion
+        bit IsDeleted
+    }
+    ORGANIZATION_MEMBERS {
+        uniqueidentifier Id PK
+        uniqueidentifier OrganizationId FK
+        uniqueidentifier UserId
+        int Role
+        datetime2 JoinedAt
+        rowversion RowVersion
+    }
+    INVITATIONS {
+        uniqueidentifier Id PK
+        uniqueidentifier OrganizationId FK
+        nvarchar256 InvitedEmail
+        nvarchar500 Token UK
+        datetime2 ExpiresAt
+        int Status
+    }
+
+    %% Teams Schema
+    TEAMS {
+        uniqueidentifier Id PK
+        uniqueidentifier OrgId
+        nvarchar200 Name
+        uniqueidentifier LeadUserId
+        bit IsArchived
+        rowversion RowVersion
+        bit IsDeleted
+    }
+    TEAM_MEMBERS {
+        uniqueidentifier Id PK
+        uniqueidentifier TeamId_FK FK
+        uniqueidentifier UserId
+        datetime2 JoinedAt
+    }
+
+    %% Tasks Schema
+    TASKS {
+        uniqueidentifier Id PK
+        uniqueidentifier OrgId
+        nvarchar500 Title
+        int Status
+        int Priority
+        datetime2 DueDate
+        bit IsOverdue
+        uniqueidentifier AssignedUserId
+        uniqueidentifier TeamId
+        rowversion RowVersion
+        bit IsDeleted
+    }
+    TASK_COMMENTS {
+        uniqueidentifier Id PK
+        uniqueidentifier TaskId FK
+        uniqueidentifier AuthorId
+        nvarcharmax Content
+        datetime2 CreatedAt
+        datetime2 EditedAt
+    }
+    CHECKLIST_ITEMS {
+        uniqueidentifier Id PK
+        uniqueidentifier TaskId FK
+        nvarchar500 Title
+        bit IsCompleted
+        int Order
+    }
+    TASK_LABELS {
+        uniqueidentifier Id PK
+        uniqueidentifier TaskId FK
+        nvarchar100 Name
+        nvarchar20 Color
+    }
+    TASK_DEPENDENCIES {
+        uniqueidentifier TaskId PK_FK
+        uniqueidentifier DependsOnTaskId PK_FK
+    }
+
+    %% Calendar Schema
+    CALENDAR_EVENTS {
+        uniqueidentifier Id PK
+        uniqueidentifier OrgId
+        nvarchar200 Title
+        datetime2 StartTime
+        datetime2 EndTime
+        uniqueidentifier OwnerId
+        rowversion RowVersion
+        bit IsDeleted
+    }
+    CALENDAR_PARTICIPANTS {
+        uniqueidentifier Id PK
+        uniqueidentifier EventId FK
+        uniqueidentifier UserId
+        int Status
+    }
+
+    %% Meetings Schema
+    MEETINGS {
+        uniqueidentifier Id PK
+        uniqueidentifier OrgId
+        nvarchar200 Title
+        datetime2 StartTime
+        datetime2 EndTime
+        uniqueidentifier OrganizerUserId
+        int Status
+        rowversion RowVersion
+    }
+    MEETING_ATTENDEES {
+        uniqueidentifier Id PK
+        uniqueidentifier MeetingId FK
+        uniqueidentifier UserId
+        int Status
+    }
+    AGENDA_ITEMS {
+        uniqueidentifier Id PK
+        uniqueidentifier MeetingId FK
+        nvarchar500 Title
+        int DurationMinutes
+        int Order
+    }
+    ACTION_ITEMS {
+        uniqueidentifier Id PK
+        uniqueidentifier MeetingId FK
+        nvarchar500 Title
+        uniqueidentifier AssignedUserId
+        datetime2 DueDate
+        bit IsCompleted
+    }
+
+    %% Chat Schema
+    CHAT_ROOMS {
+        uniqueidentifier Id PK
+        uniqueidentifier OrgId
+        nvarchar200 Name
+        int Type
+        uniqueidentifier CreatedByUserId
+        rowversion RowVersion
+        bit IsDeleted
+    }
+    MESSAGES {
+        uniqueidentifier Id PK
+        uniqueidentifier RoomId FK
+        uniqueidentifier AuthorId
+        nvarcharmax Content
+        bigint SequenceNumber UK_per_room
+        uniqueidentifier ClientMessageId UK
+        datetime2 EditedAt
+        datetime2 DeletedAt
+    }
+    ROOM_MEMBERS {
+        uniqueidentifier Id PK
+        uniqueidentifier RoomId FK
+        uniqueidentifier UserId
+        int Role
+        datetime2 JoinedAt
+        bigint LastReadSequenceNumber
+    }
+    MESSAGE_REACTIONS {
+        uniqueidentifier Id PK
+        uniqueidentifier MessageId FK
+        uniqueidentifier UserId
+        nvarchar50 ReactionType
+    }
+
+    %% Notifications Schema
+    NOTIFICATIONS {
+        uniqueidentifier Id PK
+        uniqueidentifier UserId
+        uniqueidentifier OrgId
+        int Type
+        nvarchar200 Title
+        nvarcharmax Body
+        bit IsRead
+        datetime2 ReadAt
+        datetime2 CreatedAt
+    }
+
+    %% FileStorage Schema
+    STORED_FILES {
+        uniqueidentifier Id PK
+        uniqueidentifier OrgId
+        uniqueidentifier UploadedByUserId
+        nvarchar500 OriginalFileName
+        nvarchar500 StorageKey
+        nvarchar200 MimeType
+        bigint SizeBytes
+        datetime2 CreatedAt
+    }
+
+    %% AuditLog Schema
+    AUDIT_ENTRIES {
+        uniqueidentifier Id PK
+        uniqueidentifier OrgId
+        nvarchar200 EntityType
+        uniqueidentifier EntityId
+        nvarchar100 Action
+        uniqueidentifier ActorUserId
+        nvarcharmax OldValues
+        nvarcharmax NewValues
+        datetime2 Timestamp
+    }
+
+    %% Outbox Schema
+    OUTBOX_MESSAGES {
+        uniqueidentifier Id PK
+        datetime2 OccurredOn
+        nvarchar500 Type
+        nvarcharmax Content
+        datetime2 ProcessedAt
+        nvarcharmax Error
+        int Priority
+        int RetryCount
+    }
+
+    %% Relationships
+    ORGANIZATIONS ||--o{ ORGANIZATION_MEMBERS : "has members"
+    ORGANIZATIONS ||--o{ INVITATIONS : "has invitations"
+    TEAMS ||--o{ TEAM_MEMBERS : "has members"
+    TASKS ||--o{ TASK_COMMENTS : "has comments"
+    TASKS ||--o{ CHECKLIST_ITEMS : "has checklist"
+    TASKS ||--o{ TASK_LABELS : "has labels"
+    TASKS ||--o{ TASK_DEPENDENCIES : "depends on"
+    CALENDAR_EVENTS ||--o{ CALENDAR_PARTICIPANTS : "has participants"
+    MEETINGS ||--o{ MEETING_ATTENDEES : "has attendees"
+    MEETINGS ||--o{ AGENDA_ITEMS : "has agenda"
+    MEETINGS ||--o{ ACTION_ITEMS : "has actions"
+    CHAT_ROOMS ||--o{ MESSAGES : "has messages"
+    CHAT_ROOMS ||--o{ ROOM_MEMBERS : "has members"
+    MESSAGES ||--o{ MESSAGE_REACTIONS : "has reactions"

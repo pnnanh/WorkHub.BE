@@ -98,7 +98,6 @@ try
     builder.Services.AddScoped<IScheduledJobHandler, TaskReminderPushNotificationHandler>();
     builder.Services.AddScoped<IScheduledJobHandler, OverdueTaskDetectionHandler>();
 
-    builder.Services.AddScoped<IReminderService, ReminderService>();
     builder.Services.AddScoped<ICleanupService, CleanupService>();
     builder.Services.AddScoped<IRetentionCleanupOrchestrator, RetentionCleanupOrchestrator>();
 
@@ -148,7 +147,6 @@ try
 
     builder.Services.AddHostedService<OutboxBackgroundService>();
     builder.Services.AddHostedService<ScheduledJobBackgroundService>();
-    builder.Services.AddHostedService<ReminderBackgroundService>();
     builder.Services.AddHostedService<CleanupBackgroundService>();
 
     builder.Services.AddHealthChecks()

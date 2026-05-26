@@ -1,0 +1,131 @@
+graph TD
+    subgraph BB["BuildingBlocks (shared technical)"]
+        CQRS[CQRS Interfaces\nIRequestSender\nICommandHandler\nIQueryHandler]
+        RESULT[Result Pattern\nResult / Result-T\nError / ErrorType]
+        DOMAIN[Domain Base Types\nEntity / AggregateRoot\nDomainEvent / ValueObject]
+        OUTBOX[Outbox\nOutboxInterceptor\nOutboxMessage]
+        IDEM[Idempotency\nIIdempotencyStore\nIdempotentDomainEventHandler]
+        SCHED[ScheduledJobs\nIScheduledJobHandler\nScheduledJobProcessor]
+        PAGE[Pagination\nPagedList / PaginationRequest]
+        VAL[Validation\nValidationBehavior]
+    end
+
+    subgraph SK["SharedKernel (cross-module contracts)"]
+        PERM[Permissions\nRole hierarchy\nICurrentUserService]
+        CACHE_KEYS[Cache Keys\nCacheKeys.*]
+        ORG_SVC[IOrganizationMembershipIntegrationService]
+        USER_SVC[IUserIdentityIntegrationService]
+        TEAM_SVC[ITeamMembershipIntegrationService]
+        TASK_SVC[ITaskAccessIntegrationService]
+        MEET_SVC[IMeetingAccessIntegrationService]
+        CAL_SVC[ICalendarAccessIntegrationService]
+        CHAT_SVC[IChatRoomAccessIntegrationService]
+        REALTIME[IRealtimeEventPublisher\nIConnectionTracker\nIUserPresenceService]
+    end
+
+    subgraph INFRA["Infrastructure (cross-cutting)"]
+        REDIS_IMPL[RedisCacheService\nRedisTaggedCacheService]
+        RABBIT_IMPL[RabbitMqBus\nRabbitMqConsumerService]
+        EF_BASE[WriteDbContextBase\nReadOnlyDbContextBase]
+        EMAIL_IMPL[SendGridEmailService\nSmtpEmailService]
+        STORE_IMPL[S3FileStorageService\nAzureBlobStorageService]
+        OBS[OpenTelemetry\nSerilog\nSentry]
+        RATELIMIT[RedisDistributedRateLimiter]
+        SEARCH[ElasticsearchService]
+        SIGNALR[RedisNotificationPushService]
+    end
+
+    subgraph AUTH_MOD["Auth Module"]
+        AUTH_DOM[Domain:\nRefreshToken\nLoginAttempt]
+        AUTH_APP[Application:\nLogin / Refresh\nVerifyEmail\nResetPassword]
+        AUTH_INF[Infrastructure:\nAuthDbContext\nRefreshTokenRepository]
+        AUTH_API[API:\nAuthController]
+    end
+
+    subgraph USERS_MOD["Users Module"]
+        USERS_DOM[Domain: User]
+        USERS_APP[Application:\nActivate / Update\nGetProfile]
+        USERS_INF[Infrastructure:\nUsersDbContext\nUserRepository\nIUserIdentityIntegrationService impl]
+        USERS_API[API: UsersController]
+    end
+
+    subgraph ORG_MOD["Organization Module"]
+        ORG_DOM[Domain:\nOrganization\nOrganizationMember\nInvitation]
+        ORG_APP[Application:\nCreate / Archive\nAddMember / Invite]
+        ORG_INF[Infrastructure:\nOrgDbContext\nIOrganizationMembershipIntegrationService impl]
+        ORG_API[API: OrganizationsController]
+    end
+
+    subgraph TEAMS_MOD["Teams Module"]
+        TEAMS_DOM[Domain: Team, TeamMember]
+        TEAMS_APP[Application:\nCreateTeam / AddMember\nTransferLead]
+        TEAMS_INF[Infrastructure:\nTeamsDbContext\nITeamMembershipIntegrationService impl]
+        TEAMS_API[API: TeamsController]
+    end
+
+    subgraph TASKS_MOD["Tasks Module"]
+        TASKS_DOM[Domain:\nTask / Comment\nChecklist / Label\nDependency]
+        TASKS_APP[Application:\nCreateTask / Assign\nChangeStatus / Search]
+        TASKS_INF[Infrastructure:\nTasksDbContext\nITaskAccessIntegrationService impl]
+        TASKS_API[API: TasksController]
+    end
+
+    subgraph CHAT_MOD["Chat Module"]
+        CHAT_DOM[Domain:\nChatRoom / Message\nRoomMember / Reaction]
+        CHAT_APP[Application:\nSendMessage / EditMessage\nCreateRoom]
+        CHAT_INF[Infrastructure:\nChatDbContext\nIChatRoomAccessIntegrationService impl]
+        CHAT_API[API: ChatController + ChatHub]
+    end
+
+    subgraph OTHER_MODS["Other Modules"]
+        CAL_MOD[Calendar\nCalendarEvent + Participant]
+        MEET_MOD[Meetings\nMeeting + Attendee]
+        NOTIF_MOD[Notifications\nNotification]
+        FILES_MOD[FileStorage\nStoredFile]
+        AUDIT_MOD[AuditLog\nAuditEntry]
+    end
+
+    %% All modules depend on BuildingBlocks
+    AUTH_MOD --> BB
+    USERS_MOD --> BB
+    ORG_MOD --> BB
+    TEAMS_MOD --> BB
+    TASKS_MOD --> BB
+    CHAT_MOD --> BB
+    OTHER_MODS --> BB
+
+    %% All modules use SharedKernel contracts
+    AUTH_MOD --> SK
+    USERS_MOD --> SK
+    ORG_MOD --> SK
+    TEAMS_MOD --> SK
+    TASKS_MOD --> SK
+    CHAT_MOD --> SK
+    OTHER_MODS --> SK
+
+    %% Infrastructure implements SharedKernel interfaces
+    INFRA --> BB
+    USERS_INF -->|implements| USER_SVC
+    ORG_INF -->|implements| ORG_SVC
+    TEAMS_INF -->|implements| TEAM_SVC
+    TASKS_INF -->|implements| TASK_SVC
+
+    %% Cross-module dependencies via SharedKernel interfaces
+    AUTH_APP -->|uses| USER_SVC
+    AUTH_APP -->|uses| ORG_SVC
+    TEAMS_APP -->|uses| ORG_SVC
+    TASKS_APP -->|uses| ORG_SVC
+    TASKS_APP -->|uses| TEAM_SVC
+    CHAT_APP -->|uses| ORG_SVC
+    CHAT_APP -->|uses| CHAT_SVC
+    MEET_MOD -->|uses| CAL_SVC
+    MEET_MOD -->|uses| MEET_SVC
+
+    %% All modules use Infrastructure implementations
+    AUTH_INF --> EF_BASE
+    USERS_INF --> EF_BASE
+    ORG_INF --> EF_BASE
+    TEAMS_INF --> EF_BASE
+    TASKS_INF --> EF_BASE
+    CHAT_INF --> EF_BASE
+    OTHER_MODS --> EF_BASE

@@ -1,0 +1,88 @@
+graph TD
+    subgraph Clients["Clients"]
+        WEB[Web SPA]
+        MOB[Mobile App]
+        API_CLIENT[API Consumer]
+    end
+
+    subgraph WebApi["WebApi Host (src/WebApi)"]
+        REST[REST Controllers\n/api/v1/...]
+        GQL[GraphQL Server\n/graphql]
+        HUB_CHAT[ChatHub\n/hubs/chat]
+        HUB_NOTIF[NotificationHub\n/hubs/notifications]
+
+        subgraph Middleware["Middleware Pipeline"]
+            MW1[SecurityHeaders]
+            MW2[Logging]
+            MW3[ExceptionHandler]
+            MW4[RateLimiting]
+            MW5[Authentication\nJWT]
+            MW6[TokenValidation]
+            MW7[OrgContext]
+            MW8[Authorization]
+        end
+
+        subgraph Modules["Business Modules"]
+            AUTH[Auth]
+            USERS[Users]
+            ORG[Organization]
+            TEAMS[Teams]
+            TASKS[Tasks]
+            CAL[Calendar]
+            MEET[Meetings]
+            CHAT[Chat]
+            NOTIF[Notifications]
+            FILES[FileStorage]
+            AUDIT[AuditLog]
+        end
+    end
+
+    subgraph Worker["WorkHub.OutboxWorker"]
+        OUTBOX_SVC[OutboxBackgroundService]
+        SCHED[ScheduledJobProcessor]
+        CLEANUP[CleanupBackgroundService]
+    end
+
+    subgraph Infrastructure["External Infrastructure"]
+        SQLSERVER[(SQL Server\nper-module schemas)]
+        REDIS[(Redis\nCache + Backplane)]
+        RABBIT[RabbitMQ\n3 exchanges]
+        ES[Elasticsearch]
+        STORAGE[Object Storage\nS3/Azure Blob]
+        SENDGRID[SendGrid]
+        SENTRY[Sentry]
+        OTEL[OTel Collector]
+    end
+
+    WEB -->|HTTPS REST| REST
+    WEB -->|GraphQL| GQL
+    WEB -->|WebSocket| HUB_CHAT
+    WEB -->|WebSocket| HUB_NOTIF
+    MOB --> REST
+    API_CLIENT --> REST
+
+    REST --> Middleware
+    GQL --> Middleware
+    HUB_CHAT --> Middleware
+    HUB_NOTIF --> Middleware
+
+    Middleware --> Modules
+
+    Modules -->|SaveChanges + Outbox| SQLSERVER
+    Modules -->|Cache| REDIS
+    Modules -->|Search| ES
+
+    OUTBOX_SVC -->|Poll pending messages| SQLSERVER
+    OUTBOX_SVC -->|Dispatch events| Modules
+    SCHED -->|Scheduled jobs| SQLSERVER
+    CLEANUP -->|Purge old data| SQLSERVER
+
+    Worker -->|Optional messages| RABBIT
+    RABBIT -->|Email/Notif delivery| SENDGRID
+
+    FILES -->|Store bytes| STORAGE
+    WebApi -->|Error tracking| SENTRY
+    WebApi -->|Traces + Metrics| OTEL
+
+    HUB_CHAT <-->|Backplane| REDIS
+    HUB_NOTIF <-->|Backplane| REDIS

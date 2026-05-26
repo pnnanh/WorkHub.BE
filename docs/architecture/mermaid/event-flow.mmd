@@ -1,0 +1,73 @@
+flowchart TD
+    subgraph Publishers["Event Publishers (WebApi)"]
+        USERS_PUB[Users Module\nUserRegisteredIntegrationEvent\nUserDeactivatedIntegrationEvent\nUserProfileUpdatedIntegrationEvent]
+        ORG_PUB[Organization Module\nOrganizationCreatedIntegrationEvent\nOrganizationArchivedIntegrationEvent\nMemberAddedToOrganizationIntegrationEvent\nMemberRemovedFromOrganizationIntegrationEvent]
+        TEAMS_PUB[Teams Module\nTeamMemberAddedIntegrationEvent\nTeamMemberRemovedIntegrationEvent\nTeamArchivedIntegrationEvent]
+        TASKS_PUB[Tasks Module\nTaskCreatedIntegrationEvent\nTaskAssignedIntegrationEvent\nTaskCompletedIntegrationEvent\nTaskOverdueDomainEvent via Scheduler]
+        CHAT_PUB[Chat Module\nMessageSentIntegrationEvent]
+        CAL_PUB[Calendar Module\nCalendarEventCreatedDomainEvent\nCalendarEventCancelledDomainEvent]
+        MEET_PUB[Meetings Module\nMeetingCreatedIntegrationEvent]
+    end
+
+    subgraph Outbox["Transactional Outbox (Atomic with state change)"]
+        OB_TABLE[(outbox.OutboxMessages\nPriority + OccurredOn ordering)]
+    end
+
+    subgraph Worker["WorkHub.OutboxWorker"]
+        OB_SVC[OutboxBackgroundService\npoll every 5s, batch 20 msgs]
+        OB_PROC[OutboxProcessor\ndeserialize + dispatch]
+        IDEM[IdempotencyStore\noutbox.ProcessedMessages]
+    end
+
+    subgraph Handlers["Integration Event Handlers"]
+        NOTIF_H[Notifications Module Handlers\n→ Create Notification rows\n→ Push via SignalR]
+        AUDIT_H[AuditLog Module Handlers\n→ Create AuditEntry rows]
+        TEAMS_H[Teams Module Handlers\n← MemberRemovedFromOrg\n← UserDeactivated\n→ Remove from all teams]
+        TASKS_H[Tasks Module Handlers\n← UserDeactivated\n← TeamArchived\n→ Unassign / archive tasks]
+        CACHE_H[Cache Invalidation Handlers\n← MemberAdded/Removed\n→ Redis DELETE]
+        EMAIL_H[Email Handlers\nvia RabbitMQ or direct\n→ SendGrid / SMTP]
+    end
+
+    subgraph Realtime["Realtime Push"]
+        SIGNALR_PUSH[SignalR Push\nRedisNotificationPushService\nNotificationHub.NotificationReceived]
+    end
+
+    %% Event flows into Outbox
+    USERS_PUB -->|SaveChanges atomic| OB_TABLE
+    ORG_PUB -->|SaveChanges atomic| OB_TABLE
+    TEAMS_PUB -->|SaveChanges atomic| OB_TABLE
+    TASKS_PUB -->|SaveChanges atomic| OB_TABLE
+    CHAT_PUB -->|SaveChanges atomic| OB_TABLE
+    CAL_PUB -->|SaveChanges atomic| OB_TABLE
+    MEET_PUB -->|SaveChanges atomic| OB_TABLE
+
+    %% Outbox processing
+    OB_TABLE -->|poll| OB_SVC
+    OB_SVC --> OB_PROC
+    OB_PROC -->|check idempotency| IDEM
+    IDEM -->|not processed| OB_PROC
+
+    %% Dispatch to handlers
+    OB_PROC -->|UserRegistered| NOTIF_H
+    OB_PROC -->|TaskAssigned| NOTIF_H
+    OB_PROC -->|TaskCompleted| NOTIF_H
+    OB_PROC -->|MeetingCreated| NOTIF_H
+    OB_PROC -->|MessageSent| NOTIF_H
+    OB_PROC -->|CalendarEventCancelled| NOTIF_H
+
+    OB_PROC -->|all events| AUDIT_H
+
+    OB_PROC -->|MemberRemovedFromOrg| TEAMS_H
+    OB_PROC -->|UserDeactivated| TEAMS_H
+    OB_PROC -->|UserDeactivated| TASKS_H
+    OB_PROC -->|TeamArchived| TASKS_H
+
+    OB_PROC -->|MemberAdded/Removed| CACHE_H
+
+    OB_PROC -->|UserRegistered welcome| EMAIL_H
+
+    %% Realtime push
+    NOTIF_H -->|IRealtimeEventPublisher| SIGNALR_PUSH
+
+    %% Mark processed
+    OB_PROC -->|success| IDEM

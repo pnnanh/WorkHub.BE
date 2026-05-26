@@ -35,7 +35,7 @@ Read these documents instead of duplicating them in generated content:
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for local setup, migrations, and developer workflow
 - [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) for Redis, RabbitMQ, Elasticsearch, email, health checks, and deployment concerns
 - [docs/API_REFERENCE.md](docs/API_REFERENCE.md) for REST, GraphQL, and SignalR contracts
-- [docs/SYSTEM_DEEP_AUDIT.md](docs/SYSTEM_DEEP_AUDIT.md) and [docs/UNIFIED_SYSTEM_SPECIFICATION.md](docs/UNIFIED_SYSTEM_SPECIFICATION.md) for audit findings and broader system context
+- [docs/AUDIT.md](docs/AUDIT.md) and [docs/SPEC.md](docs/SPEC.md) for audit findings and broader system context
 
 Use links to those docs in explanations and markdown output instead of copying their content.
 

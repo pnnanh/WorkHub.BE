@@ -5,7 +5,7 @@ namespace Auth.Domain.ValueObjects;
 
 public sealed record PasswordHash : ValueObject
 {
-    private const int Iterations = 10000;
+    private const int Iterations = 600000;
     private const int SaltSize = 16;
     private const int KeySize = 32;
 
