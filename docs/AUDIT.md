@@ -1,7 +1,7 @@
 # WorkHub. BE — Deep Architecture Audit & Redesign Analysis V2
 
 > **Reviewer Role:** Principal Backend Engineer + System Architect + Product-minded Engineer + Staff QA Reviewer  
-> **Input Document:** `UNIFIED_SYSTEM_SPECIFICATION.md` v1.0  
+> **Input Document:** `SPEC.md` v1.0  
 > **Date:** 2026-04-17  
 > **Target Scale:** 10k–100k concurrent users
 

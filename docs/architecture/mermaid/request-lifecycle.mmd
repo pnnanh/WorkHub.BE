@@ -1,0 +1,80 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant K as Kestrel (TLS)
+    participant MW as Middleware Pipeline
+    participant CTL as Controller
+    participant RS as RequestSender
+    participant VB as ValidationBehavior
+    participant H as CommandHandler
+    participant IS as Integration Service
+    participant DB as DbContext (Write)
+    participant OB as OutboxInterceptor
+    participant SQL as SQL Server
+    participant WKR as OutboxWorker
+    participant EH as EventHandler(s)
+    participant RDS as Redis
+
+    C->>K: POST /api/v1/organizations/{orgId}/tasks
+    K->>MW: (SecurityHeaders → Logger → ExceptionHandler → RateLimit → Auth → TokenValidation → OrgContext → Authorize)
+    Note over MW: Rate limit check (Redis)
+    Note over MW: JWT validation + token blacklist check (Redis)
+    Note over MW: Org context resolved + validated
+    Note over MW: Permission "task:create" checked
+
+    MW->>CTL: Route to TasksController.CreateTask()
+    CTL->>RS: _sender.Send(CreateTaskCommand)
+
+    RS->>RS: SystemGuardBehavior (org context guard)
+    RS->>RS: IdempotencyBehavior (check Idempotency-Key header)
+
+    RS->>VB: ValidationBehavior.ValidateAsync()
+    VB-->>RS: Validation result (ok or errors)
+
+    alt Validation fails
+        RS-->>CTL: Result.Failure(ValidationError)
+        CTL-->>C: 400 Bad Request (ProblemDetails + field errors)
+    end
+
+    RS->>H: CreateTaskCommandHandler.Handle()
+    H->>IS: IOrganizationMembershipIntegrationService.IsMemberAsync(orgId, userId)
+    IS->>RDS: Cache lookup (org:membership:{orgId}:{userId})
+
+    alt Cache miss
+        IS->>SQL: SELECT membership from organization schema
+        IS->>RDS: Cache set
+    end
+
+    IS-->>H: membership confirmed
+
+    H->>H: Task.Create(orgId, title, ...) [raises TaskCreatedDomainEvent]
+    H->>DB: _taskRepository.AddAsync(task)
+    DB->>OB: SavingChangesAsync (OutboxInterceptor)
+    OB->>OB: Collect DomainEvents from tracked entities
+    OB->>OB: Serialize events to OutboxMessage rows
+
+    DB->>SQL: BEGIN TRANSACTION
+    DB->>SQL: INSERT INTO tasks.Tasks (...)
+    DB->>SQL: INSERT INTO outbox.OutboxMessages (...)
+    DB->>SQL: COMMIT
+
+    DB-->>H: saved
+    H-->>RS: Result<TaskId>.Success(taskId)
+    RS-->>CTL: Result<TaskId>
+    CTL-->>C: 201 Created { taskId }
+
+    Note over WKR,EH: Async continuation (5s later in OutboxWorker)
+
+    WKR->>SQL: SELECT pending OutboxMessages
+    WKR->>EH: Dispatch TaskCreatedIntegrationEvent to handlers
+
+    par Handler 1: Notifications
+        EH->>SQL: Check idempotency (outbox.ProcessedMessages)
+        EH->>SQL: INSERT INTO notifications.Notifications (...)
+        EH->>RDS: SignalR push (NotificationReceived)
+        EH->>SQL: INSERT INTO outbox.ProcessedMessages (...)
+    and Handler 2: AuditLog
+        EH->>SQL: INSERT INTO auditlog.AuditEntries (...)
+    end
+
+    WKR->>SQL: UPDATE OutboxMessages SET ProcessedAt = now

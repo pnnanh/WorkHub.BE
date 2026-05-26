@@ -1,0 +1,78 @@
+flowchart TD
+    subgraph Request["Incoming Request"]
+        REQ[HTTP Request]
+    end
+
+    subgraph RedisLayer["Redis Cache Layer"]
+        L1_AUTH[Auth Permissions Cache\ncache:auth:permissions:{userId}\nTTL: 2 min]
+        L1_MEMBER[Membership Cache\norg:membership:{orgId}:{userId}\nTTL: 15 min]
+        L1_PROFILE[User Profile Cache\nusers:profile:{userId}\nTTL: 15 min]
+        L1_TEAM[Team Membership Cache\nteams:membership:{teamId}:{userId}\nTTL: 15 min]
+        L1_FEATURE[Feature Flags Cache\nfeatures:{name}\nTTL: 5 min]
+        L1_RATE[Rate Limit Counters\nratelimit:{userId}:{endpoint}\nWindow: varies]
+        L1_SEQ[Chat Sequence Numbers\nchat:sequence:{roomId}\nRedis INCR]
+        L1_PRESENCE[User Presence\npresence:{userId}\nTTL: real-time]
+        L1_CONN[Connection Tracking\nconnections:{userId}\nTTL: session]
+        L1_BLACKLIST[Token Blacklist\ntokens:blacklist:{jti}\nTTL: JWT remaining lifetime]
+        L1_REVOKE[User Revoke Timestamp\ntokens:user:{userId}:revoke-before\nPermanent until cleared]
+    end
+
+    subgraph Stampede["Stampede Prevention"]
+        SEM[SemaphoreSlim per key\nDouble-check after acquire\nRedisCacheService]
+    end
+
+    subgraph Database["Database (SQL Server)"]
+        DB[SQL Server\nSource of Truth]
+    end
+
+    subgraph Invalidation["Cache Invalidation"]
+        INV_SYNC[Synchronous Invalidation\nDirect Redis DELETE\non command completion]
+        INV_ASYNC[Async Invalidation via Outbox\n→ Cache invalidation handler\n→ Redis DELETE\n~5s delay]
+        INV_TTL[TTL-based Expiry\nAutomatic\nno explicit invalidation needed]
+        TAG_INV[Tag-based Invalidation\ncache:tag:{tag} → SMEMBERS\nbulk key deletion]
+    end
+
+    %% Request flow through cache
+    REQ -->|1. Auth middleware| L1_BLACKLIST
+    REQ -->|2. Token validation| L1_REVOKE
+    REQ -->|3. Permission check| L1_AUTH
+    REQ -->|4. Org context / membership| L1_MEMBER
+    REQ -->|5. Rate limiting| L1_RATE
+
+    %% Cache miss → DB
+    L1_AUTH -->|miss| SEM
+    L1_MEMBER -->|miss| SEM
+    L1_PROFILE -->|miss| SEM
+    L1_TEAM -->|miss| SEM
+    SEM -->|fetch| DB
+    SEM -->|populate| L1_AUTH
+    SEM -->|populate| L1_MEMBER
+    SEM -->|populate| L1_PROFILE
+    SEM -->|populate| L1_TEAM
+
+    %% Cache invalidation triggers
+    DB -->|role changed domain event| INV_ASYNC
+    DB -->|member removed domain event| INV_ASYNC
+    DB -->|profile updated - direct| INV_SYNC
+    INV_SYNC -->|Redis DELETE| L1_PROFILE
+    INV_ASYNC -->|Redis DELETE after Outbox poll| L1_AUTH
+    INV_ASYNC -->|Redis DELETE after Outbox poll| L1_MEMBER
+    INV_TTL -.->|auto-expire| L1_AUTH
+    INV_TTL -.->|auto-expire| L1_MEMBER
+    TAG_INV -->|bulk invalidate user cache| L1_PROFILE
+    TAG_INV -->|bulk invalidate user cache| L1_MEMBER
+
+    %% Special flows
+    L1_SEQ -->|INCR for each new message| L1_SEQ
+    L1_PRESENCE -->|updated on connect/disconnect| L1_PRESENCE
+
+    %% Cache TTL Legend
+    subgraph TTL_Legend["TTL Reference"]
+        T1[VeryShort: 1 min]
+        T2[RealTime: 2 min]
+        T3[Short: 5 min]
+        T4[Medium: 15 min]
+        T5[Long: 30 min]
+        T6[VeryLong: 1 hr]
+        T7[Day: 24 hr]
+    end

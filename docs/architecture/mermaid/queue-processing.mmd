@@ -1,0 +1,74 @@
+flowchart TD
+    subgraph Publishers["Message Producers (WebApi + OutboxWorker)"]
+        P1[Email Domain Event Handlers\nSendEmailEvent\nSendTemplatedEmailEvent\nSendBulkEmailEvent]
+        P2[Notification Domain Event Handlers\nSendNotificationEvent\nSendBatchNotificationEvent]
+    end
+
+    subgraph RabbitMQ["RabbitMQ Broker"]
+        subgraph Exchanges["Exchanges"]
+            EX_EVENTS[workhub.events\nType: Topic\nDomain event fan-out]
+            EX_COMMANDS[workhub.commands\nType: Direct\nTargeted commands]
+            EX_DELAYED[workhub.delayed\nType: Headers\nTime-delayed delivery]
+        end
+
+        subgraph Queues["Queues"]
+            Q_EMAIL[email.queue\nSendEmailEvent]
+            Q_TEMPLATED[email.templated.queue\nSendTemplatedEmailEvent]
+            Q_BULK_EMAIL[email.bulk.queue\nSendBulkEmailEvent]
+            Q_NOTIF[notification.queue\nSendNotificationEvent]
+            Q_BATCH_NOTIF[notification.batch.queue\nSendBatchNotificationEvent]
+            Q_DLX[dead-letter.queue\nFailed after 3 retries]
+        end
+    end
+
+    subgraph Consumers["Message Consumers (OutboxWorker)"]
+        C1[SendEmailMessageConsumer]
+        C2[SendTemplatedEmailMessageConsumer]
+        C3[SendBulkEmailMessageConsumer]
+        C4[SendNotificationMessageConsumer]
+        C5[SendBatchNotificationMessageConsumer]
+    end
+
+    subgraph ExternalDelivery["External Delivery"]
+        SENDGRID[SendGrid API\nv3 REST]
+        SMTP[SMTP Server\nfallback]
+        SIGNALR_HUB[SignalR NotificationHub\nreal-time push]
+        SQL_NOTIF[(notifications.Notifications\nDB persistence)]
+    end
+
+    %% Producers → Exchanges
+    P1 -->|publish| EX_EVENTS
+    P2 -->|publish| EX_EVENTS
+
+    %% Exchange routing → Queues
+    EX_EVENTS -->|routing key: email.*| Q_EMAIL
+    EX_EVENTS -->|routing key: email.templated| Q_TEMPLATED
+    EX_EVENTS -->|routing key: email.bulk| Q_BULK_EMAIL
+    EX_EVENTS -->|routing key: notification.*| Q_NOTIF
+    EX_EVENTS -->|routing key: notification.batch| Q_BATCH_NOTIF
+
+    %% Queue → Consumer
+    Q_EMAIL --> C1
+    Q_TEMPLATED --> C2
+    Q_BULK_EMAIL --> C3
+    Q_NOTIF --> C4
+    Q_BATCH_NOTIF --> C5
+
+    %% Retry mechanism
+    C1 -->|retry 1-3 attempts, 5s delay| Q_EMAIL
+    C1 -->|max retries exhausted| Q_DLX
+
+    %% Consumer → External
+    C1 -->|SMTP or SendGrid| SENDGRID
+    C1 -->|fallback| SMTP
+    C2 --> SENDGRID
+    C3 --> SENDGRID
+    C4 --> SQL_NOTIF
+    C4 --> SIGNALR_HUB
+    C5 --> SQL_NOTIF
+    C5 --> SIGNALR_HUB
+
+    %% Consumer config
+    subgraph Config["Consumer Configuration"]
+        CFG[PrefetchCount: 10\nMaxRetryAttempts: 3\nRetryDelay: 5s\nPublisherConfirms: true]
+    end
