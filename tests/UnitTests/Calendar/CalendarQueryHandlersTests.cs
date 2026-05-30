@@ -24,7 +24,7 @@ public class CalendarQueryHandlersTests
             OverlappingEvents = new List<CalendarEvent> { overlap }
         };
 
-        var handler = new CheckConflictQueryHandler(repository, new FixedDateTimeProvider(eventStart.AddDays(-1)));
+        var handler = new CheckConflictQueryHandler(repository, new FixedDateTimeProvider(eventStart.AddDays(-1)), MockCurrentUser(userId));
 
         var result = await handler.Handle(new CheckConflictQuery(
             userId,
@@ -44,7 +44,7 @@ public class CalendarQueryHandlersTests
         var userId = Guid.NewGuid();
         var start = new DateTime(2026, 4, 14, 10, 0, 0, DateTimeKind.Utc);
 
-        var handler = new CheckConflictQueryHandler(new InMemoryCalendarRepository(), new FixedDateTimeProvider(start));
+        var handler = new CheckConflictQueryHandler(new InMemoryCalendarRepository(), new FixedDateTimeProvider(start), MockCurrentUser(userId));
 
         var result = await handler.Handle(new CheckConflictQuery(userId, start, start), CancellationToken.None);
 
@@ -93,7 +93,7 @@ public class CalendarQueryHandlersTests
             UseRangeFilteringForOverlap = true
         };
 
-        var handler = new CheckConflictQueryHandler(repository, new FixedDateTimeProvider(existingStart.AddDays(-1)));
+        var handler = new CheckConflictQueryHandler(repository, new FixedDateTimeProvider(existingStart.AddDays(-1)), MockCurrentUser(userId));
 
         var result = await handler.Handle(
             new CheckConflictQuery(userId, existingEnd, existingEnd.AddHours(1)),

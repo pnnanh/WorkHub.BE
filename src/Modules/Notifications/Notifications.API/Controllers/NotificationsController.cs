@@ -96,6 +96,9 @@ public sealed class NotificationsController : ControllerBase
         if (targetUserId is not { } userId)
             return Unauthorized();
 
+        if (userId != currentUserId)
+            return Forbid();
+
         var command = new UpdateNotificationSettingsCommand(
             userId,
             request.EmailNotifications,
@@ -152,6 +155,10 @@ public sealed class NotificationsController : ControllerBase
     [HttpGet("settings/{userId:guid}")]
     public async Task<IActionResult> GetSettingsByUserId(Guid userId, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUserService.UserId;
+        if (currentUserId != userId)
+            return Forbid();
+
         var query = new GetNotificationSettingsQuery(userId);
         var result = await _sender.Send(query, cancellationToken);
 

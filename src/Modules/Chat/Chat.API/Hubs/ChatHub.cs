@@ -271,6 +271,7 @@ public sealed class ChatHub : Hub
             
             await Clients.OthersInGroup(roomId).SendAsync("UserTyping", new
             {
+                UserId = userId,
                 UserName = userName,
                 RoomId = roomId,
                 Timestamp = DateTime.UtcNow
@@ -317,7 +318,7 @@ public sealed class ChatHub : Hub
     }
 
     
-    public async Task MemberAddedToRoom(string roomId, string userId, string userName)
+    private async Task MemberAddedToRoom(string roomId, string userId, string userName)
     {
         try
         {
@@ -338,7 +339,7 @@ public sealed class ChatHub : Hub
     /// <summary>
     /// Broadcasts to all clients in a room that a member has been removed
     /// </summary>
-    public async Task RoomMemberRemoved(string roomId, string userId, string userName)
+    private async Task RoomMemberRemoved(string roomId, string userId, string userName)
     {
         try
         {
@@ -359,7 +360,7 @@ public sealed class ChatHub : Hub
     /// <summary>
     /// Broadcasts to all clients in a room that a member has left
     /// </summary>
-    public async Task RoomMemberLeft(string roomId, string userId, string userName)
+    private async Task RoomMemberLeft(string roomId, string userId, string userName)
     {
         try
         {

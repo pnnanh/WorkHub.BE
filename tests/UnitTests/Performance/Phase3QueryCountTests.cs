@@ -112,44 +112,11 @@ public sealed class Phase3QueryCountTests
             .Options;
 
         await using var context = new CalendarDbContext(options, CreateOrganizationContext());
-        await context.Database.ExecuteSqlRawAsync(
-            """
-            CREATE TABLE CalendarEvents (
-                Id TEXT NOT NULL PRIMARY KEY,
-                Id1 TEXT NOT NULL,
-                CreatorId TEXT NOT NULL,
-                Title TEXT NOT NULL,
-                Description TEXT NULL,
-                StartTime TEXT NOT NULL,
-                EndTime TEXT NOT NULL,
-                EventType TEXT NOT NULL,
-                Location TEXT NULL,
-                IsAllDay INTEGER NOT NULL,
-                CreatedAt TEXT NOT NULL,
-                UpdatedAt TEXT NULL,
-                DeletedAt TEXT NULL,
-                IsDeleted INTEGER NOT NULL DEFAULT 0,
-                RowVersion BLOB NOT NULL DEFAULT X'00'
-            );
-
-            CREATE TABLE EventAttendees (
-                Id TEXT NOT NULL PRIMARY KEY,
-                CalendarEventId_FK TEXT NOT NULL,
-                UserId TEXT NOT NULL,
-                ResponseStatus TEXT NOT NULL,
-                AddedAt TEXT NOT NULL,
-                RespondedAt TEXT NULL,
-                CreatedAt TEXT NOT NULL,
-                UpdatedAt TEXT NULL,
-                DeletedAt TEXT NULL,
-                IsDeleted INTEGER NOT NULL DEFAULT 0,
-                RowVersion BLOB NOT NULL DEFAULT X'00'
-            );
-            """,
-            ct);
+        await context.Database.EnsureCreatedAsync(ct);
 
         var targetUserId = Guid.NewGuid();
         var creatorId = Guid.NewGuid();
+        var organizationId = Guid.NewGuid();
         var now = DateTime.UtcNow;
 
         for (var i = 0; i < 250; i++)
@@ -158,11 +125,11 @@ public sealed class Phase3QueryCountTests
             await context.Database.ExecuteSqlInterpolatedAsync(
                 $"""
                 INSERT INTO CalendarEvents (
-                    Id, Id1, CreatorId, Title, Description, StartTime, EndTime,
-                    EventType, Location, IsAllDay, CreatedAt, UpdatedAt)
+                    Id, Id1, CreatorId, OrganizationId, Title, Description, StartTime, EndTime,
+                    EventType, Location, IsAllDay, CancelledOccurrences, IsDeleted, RowVersion, CreatedAt, UpdatedAt)
                 VALUES (
-                    {creatorEventId}, {creatorEventId}, {targetUserId}, {$"creator-event-{i}"}, {null}, {now.AddDays(i)}, {now.AddDays(i).AddHours(1)},
-                    {"Meeting"}, {null}, {0}, {now}, {null});
+                    {creatorEventId}, {creatorEventId}, {targetUserId}, {organizationId}, {$"creator-event-{i}"}, {null}, {now.AddDays(i)}, {now.AddDays(i).AddHours(1)},
+                    {"Meeting"}, {null}, {0}, {"[]"}, {false}, {new byte[]{0}}, {now}, {null});
                 """,
                 ct);
 
@@ -170,20 +137,20 @@ public sealed class Phase3QueryCountTests
             await context.Database.ExecuteSqlInterpolatedAsync(
                 $"""
                 INSERT INTO CalendarEvents (
-                    Id, Id1, CreatorId, Title, Description, StartTime, EndTime,
-                    EventType, Location, IsAllDay, CreatedAt, UpdatedAt)
+                    Id, Id1, CreatorId, OrganizationId, Title, Description, StartTime, EndTime,
+                    EventType, Location, IsAllDay, CancelledOccurrences, IsDeleted, RowVersion, CreatedAt, UpdatedAt)
                 VALUES (
-                    {attendeeEventId}, {attendeeEventId}, {creatorId}, {$"attendee-event-{i}"}, {null}, {now.AddDays(i)}, {now.AddDays(i).AddHours(2)},
-                    {"Meeting"}, {null}, {0}, {now}, {null});
+                    {attendeeEventId}, {attendeeEventId}, {creatorId}, {organizationId}, {$"attendee-event-{i}"}, {null}, {now.AddDays(i)}, {now.AddDays(i).AddHours(2)},
+                    {"Meeting"}, {null}, {0}, {"[]"}, {false}, {new byte[]{0}}, {now}, {null});
                 """,
                 ct);
 
             await context.Database.ExecuteSqlInterpolatedAsync(
                 $"""
                 INSERT INTO EventAttendees (
-                    Id, CalendarEventId_FK, UserId, ResponseStatus, AddedAt, RespondedAt, CreatedAt)
+                    Id, CalendarEventId_FK, UserId, ResponseStatus, AddedAt, RespondedAt, IsDeleted, CreatedAt)
                 VALUES (
-                    {Guid.NewGuid()}, {attendeeEventId}, {targetUserId}, {"Pending"}, {now}, {null}, {now});
+                    {Guid.NewGuid()}, {attendeeEventId}, {targetUserId}, {"Pending"}, {now}, {null}, {false}, {now});
                 """,
                 ct);
         }
