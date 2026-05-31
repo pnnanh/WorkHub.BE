@@ -248,7 +248,6 @@ public class AuthEndpointsTests
     public async Task VerificationStatus_ShouldReturnOk_WithStatusPayload()
     {
         var status = new VerificationStatusResponse(
-            UserExists: true,
             IsVerified: false,
             VerificationTokenExpiresAt: DateTime.UtcNow.AddHours(12));
 
@@ -267,7 +266,6 @@ public class AuthEndpointsTests
         var body = await response.Content.ReadAsStringAsyncCt();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        body.Should().Contain("userExists");
         body.Should().Contain("isVerified");
     }
 }

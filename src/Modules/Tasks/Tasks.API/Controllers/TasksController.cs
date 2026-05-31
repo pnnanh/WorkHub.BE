@@ -250,7 +250,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPost("{id:guid}/reminder")]
-    [Authorize(Policy = Permissions.TaskRead)]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> SetReminder(Guid id, [FromBody] SetReminderRequest request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -263,7 +263,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/reminder")]
-    [Authorize(Policy = Permissions.TaskRead)]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> RemoveReminder(Guid id, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -312,6 +312,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("my")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> ListMyTasks(
         [FromServices] ICurrentUserService currentUserService,
         [FromQuery] TaskStatusEnum? status,
@@ -344,6 +345,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("search")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> SearchTasks(
         [FromQuery] SearchTasksRequest request,
         CancellationToken cancellationToken)
@@ -366,6 +368,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("overdue")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> GetOverdueTasks(
         [FromQuery] Guid organizationId,
         [FromQuery] Guid? teamId,

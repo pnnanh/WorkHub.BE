@@ -16,7 +16,7 @@ public static class StartupValidationExtensions
         ValidateRequired(config, "ConnectionStrings:DefaultConnection", errors);
 
         // JWT settings are required for auth
-        ValidateRequired(config, "Jwt:Secret", errors);
+        ValidateRequired(config, "Jwt:SecretKey", errors);
         ValidateRequired(config, "Jwt:Issuer", errors);
         ValidateRequired(config, "Jwt:Audience", errors);
 

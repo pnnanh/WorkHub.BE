@@ -32,6 +32,8 @@ public sealed class UserIdentityIntegrationService : IUserIdentityIntegrationSer
         var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
         if (user is null)
         {
+            // Always perform password hashing to prevent timing-based user enumeration
+            User.PerformDummyPasswordVerification(password);
             return Result<IntegrationUserInfo>.Failure(
                 Error.Unauthorized(ErrorCodes.AuthInvalidCredentials, "Invalid email or password"));
         }

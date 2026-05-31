@@ -10,21 +10,27 @@ namespace Tasks.Application.Commands.UpdateTask;
 internal sealed class UpdateTaskCommandHandler : ICommandHandler<UpdateTaskCommand, Result>
 {
     private readonly ITaskRepository _taskRepository;
+    private readonly ICurrentUserService _currentUserService;
     private readonly ITasksUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
     public UpdateTaskCommandHandler(
         ITaskRepository taskRepository,
+        ICurrentUserService currentUserService,
         ITasksUnitOfWork unitOfWork,
         IDateTimeProvider dateTimeProvider)
     {
         _taskRepository = taskRepository;
+        _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Result> Handle(UpdateTaskCommand request, CancellationToken cancellationToken)
     {
+        if (_currentUserService.UserId is null)
+            return Result.Failure(Error.Unauthorized(ErrorCodes.UserNotAuthenticated, "User must be authenticated"));
+
         var task = await _taskRepository.GetByIdAsync(
             TaskId.From(request.TaskId),
             cancellationToken);

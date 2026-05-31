@@ -2,6 +2,7 @@ using AuditLog.Application.DTOs;
 using AuditLog.Application.ReadStores;
 using BuildingBlocks.Cqrs;
 using BuildingBlocks.Results;
+using Microsoft.Extensions.Logging;
 using System.Text;
 using System.Text.Json;
 
@@ -10,18 +11,23 @@ namespace AuditLog.Application.Queries.ExportAuditLogs;
 internal sealed class ExportAuditLogsQueryHandler
     : IQueryHandler<ExportAuditLogsQuery, Result<ExportAuditLogsResult>>
 {
-    private readonly IAuditLogReadStore _readStore;
+    private const int MaxExportRows = 10000;
 
-    public ExportAuditLogsQueryHandler(IAuditLogReadStore readStore)
+    private readonly IAuditLogReadStore _readStore;
+    private readonly ILogger<ExportAuditLogsQueryHandler> _logger;
+
+    public ExportAuditLogsQueryHandler(
+        IAuditLogReadStore readStore,
+        ILogger<ExportAuditLogsQueryHandler> logger)
     {
         _readStore = readStore;
+        _logger = logger;
     }
 
     public async Task<Result<ExportAuditLogsResult>> Handle(
         ExportAuditLogsQuery request,
         CancellationToken cancellationToken)
     {
-        // Fetch all matching audit logs (no pagination for export)
         var dtos = await _readStore.SearchAsync(
             request.UserId,
             request.EntityType,
@@ -29,9 +35,17 @@ internal sealed class ExportAuditLogsQueryHandler
             request.Action,
             request.StartDate,
             request.EndDate,
-            10000, // Max export limit
+            MaxExportRows,
             1,
             cancellationToken);
+
+        if (dtos.Count >= MaxExportRows)
+        {
+            _logger.LogWarning(
+                "AuditLog export reached the {Limit}-row cap for query (UserId={UserId}, EntityType={EntityType}). " +
+                "Results are truncated. Consider narrowing the date range or filters.",
+                MaxExportRows, request.UserId, request.EntityType);
+        }
 
         byte[] data;
         string contentType;

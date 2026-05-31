@@ -58,11 +58,12 @@ public class GenericDomainEventAuditHandler<TEvent> : IdempotentDomainEventHandl
 
         if (auditLogResult.IsFailure)
         {
-            Logger.LogWarning(
-                "Failed to create audit log entry for {EventType}: {Error}",
+            Logger.LogCritical(
+                "Failed to create audit log entry for {EventType}: {Error}. Audit record will be lost if not retried.",
                 eventTypeName,
                 auditLogResult.Error);
-            return $"EventType: {eventTypeName}, AuditSkipped: true";
+            throw new InvalidOperationException(
+                $"Audit log entry creation failed for {eventTypeName}: {auditLogResult.Error.Message}");
         }
 
         await _repository.AddAsync(auditLogResult.Value, cancellationToken);

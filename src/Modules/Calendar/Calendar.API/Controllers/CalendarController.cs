@@ -207,8 +207,9 @@ public sealed class CalendarController : ControllerBase
             return result.ToActionResult(Ok);
         }
 
-        // L-6: Cancel a single occurrence of a recurring event
-        [HttpDelete("events/{id:guid}/occurrences")]
+        // L-6: Cancel a single occurrence of a recurring event.
+        // POST is used (not DELETE) because DELETE+body is stripped by some proxies (RFC 7231 §4.3.5).
+        [HttpPost("events/{id:guid}/occurrences/cancel")]
         [Authorize(Policy = Permissions.CalendarManage)]
         public async Task<IActionResult> CancelOccurrence(
             Guid id,

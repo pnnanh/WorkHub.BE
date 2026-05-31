@@ -100,39 +100,48 @@ public sealed class RateLimitingMiddleware
         await _next(context);
     }
 
+    // Thread-safe in-memory counters used as a last-resort fallback when Redis is unavailable.
+    // ConcurrentDictionary.AddOrUpdate provides atomic increment, eliminating the read-modify-write race.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> _fallbackCounters
+        = new(StringComparer.Ordinal);
+
     /// <summary>
-    /// Fallback rate limiting using IDistributedCache when Redis rate limiter is not available
+    /// Fallback rate limiting using atomic in-memory counters when Redis is unavailable.
+    /// Protects a single instance only; distributed consistency is not guaranteed in this path.
     /// </summary>
-    private static async Task<RateLimitResult> FallbackRateLimitAsync(
-        IDistributedCache cache,
+    private static Task<RateLimitResult> FallbackRateLimitAsync(
+        IDistributedCache _cache,
         string clientId,
         string limitName,
         int maxRequests,
         int windowSeconds)
     {
         var cacheKey = $"ratelimit:{limitName}:{clientId}";
-        var requestCountStr = await cache.GetStringAsync(cacheKey);
-        var requestCount = string.IsNullOrEmpty(requestCountStr) ? 0 : int.Parse(requestCountStr);
 
-        if (requestCount >= maxRequests)
+        // AddOrUpdate is atomic — no TOCTOU race between read and increment
+        var count = _fallbackCounters.AddOrUpdate(cacheKey, 1L, (_, existing) => existing + 1);
+
+        // Schedule key expiry after the window to prevent unbounded memory growth
+        if (count == 1)
         {
-            return new RateLimitResult(
-                IsAllowed: false,
-                CurrentCount: requestCount,
-                Limit: maxRequests,
-                RetryAfterSeconds: windowSeconds);
+            _ = Task.Delay(TimeSpan.FromSeconds(windowSeconds))
+                    .ContinueWith(t => _fallbackCounters.TryRemove(cacheKey, out long _removed),
+                                  TaskScheduler.Default);
         }
 
-        requestCount++;
-        await cache.SetStringAsync(cacheKey, requestCount.ToString(), new DistributedCacheEntryOptions
+        if (count > maxRequests)
         {
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(windowSeconds)
-        });
+            return Task.FromResult(new RateLimitResult(
+                IsAllowed: false,
+                CurrentCount: (int)count,
+                Limit: maxRequests,
+                RetryAfterSeconds: windowSeconds));
+        }
 
-        return new RateLimitResult(
+        return Task.FromResult(new RateLimitResult(
             IsAllowed: true,
-            CurrentCount: requestCount,
-            Limit: maxRequests);
+            CurrentCount: (int)count,
+            Limit: maxRequests));
     }
 
     private static bool ShouldSkipRateLimiting(HttpContext context)

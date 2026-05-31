@@ -42,6 +42,15 @@ internal sealed class UploadFileCommandHandler : ICommandHandler<UploadFileComma
         if (request.File.Length > 52428800) // 50MB
             return Result<FileUploadResult>.Failure(Error.Validation(ErrorCodes.FileTooLarge, "File size cannot exceed 50MB"));
 
+        // Validate file content against magic bytes to prevent Content-Type spoofing
+        var signatureResult = await FileSignatureValidator.ValidateAsync(
+            request.File.FileStream,
+            Path.GetExtension(request.File.FileName),
+            cancellationToken);
+
+        if (signatureResult.IsFailure)
+            return Result<FileUploadResult>.Failure(signatureResult.Error);
+
         // Generate unique file name
         var extension = Path.GetExtension(request.File.FileName);
         var uniqueFileName = $"{Guid.NewGuid()}{extension}";
