@@ -126,6 +126,7 @@ public static class ErrorCodes
     public const string InvitationCancelled = "Invitation.Cancelled";
     public const string InvitationExpired = "Invitation.Expired";
     public const string InvitationInvalid = "Invitation.Invalid";
+    public const string InvitationEmailMismatch = "Invitation.EmailMismatch";
     public const string InvitationNotFound = "Invitation.NotFound";
     public const string InvitationNotPending = "Invitation.NotPending";
     public const string MeetingAlreadyStarted = "Meeting.AlreadyStarted";

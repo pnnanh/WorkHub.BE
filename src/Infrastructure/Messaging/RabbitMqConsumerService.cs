@@ -151,7 +151,7 @@ public sealed class RabbitMqConsumerService<TMessage> : BackgroundService
         // Ensure delayed exchange exists for deferred message delivery.
         await _channel.ExchangeDeclareAsync(
             exchange: _options.DelayedExchange,
-            type: "x-delayed-message",
+            type: ExchangeType.Topic,
             durable: true,
             autoDelete: false,
             arguments: new Dictionary<string, object?> { ["x-delayed-type"] = ExchangeType.Topic },

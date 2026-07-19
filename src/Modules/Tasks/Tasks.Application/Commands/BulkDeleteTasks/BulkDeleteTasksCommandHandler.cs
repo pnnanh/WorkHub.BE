@@ -43,6 +43,10 @@ internal sealed class BulkDeleteTasksCommandHandler : ICommandHandler<BulkDelete
         if (tasks.Count != taskIds.Count)
             return Result.Failure(Error.NotFound(ErrorCodes.TaskBulkPartialNotFound, "One or more tasks were not found"));
 
+        var unauthorizedTask = tasks.FirstOrDefault(t => t.CreatorId != currentUserId && t.AssigneeId != currentUserId);
+        if (unauthorizedTask is not null)
+            return Result.Failure(Error.Forbidden(ErrorCodes.OrganizationNotAuthorized, "User is not authorized to delete one or more tasks"));
+
         var utcNow = _dateTimeProvider.UtcNow;
 
         foreach (var task in tasks)

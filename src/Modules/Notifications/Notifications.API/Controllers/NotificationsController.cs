@@ -116,13 +116,13 @@ public sealed class NotificationsController : ControllerBase
     [HttpGet("statistics")]
     public async Task<IActionResult> GetStatistics([FromQuery] Guid? userId, CancellationToken cancellationToken)
     {
-        var currentUserId = _currentUserService.UserId;
-        var targetUserId = userId ?? currentUserId;
-
-        if (targetUserId is not { } resolvedUserId)
+        if (_currentUserService.UserId is not { } currentUserId)
             return Unauthorized();
 
-        var query = new GetNotificationStatisticsQuery(resolvedUserId);
+        if (userId.HasValue && userId.Value != currentUserId)
+            return Forbid();
+
+        var query = new GetNotificationStatisticsQuery(currentUserId);
         var result = await _sender.Send(query, cancellationToken);
 
         return result.ToActionResult(Ok);
