@@ -375,11 +375,11 @@ public sealed class ChatReadStore : IChatReadStore
 
         var reactions = await _context.MessageReactions
             .AsNoTracking()
-            .Where(reaction => messageIds.Contains(reaction.MessageId))
+            .Where(reaction => messageIds.Contains(Microsoft.EntityFrameworkCore.EF.Property<Guid>(reaction, "MessageId_FK")))
             .Select(reaction => new
             {
                 reaction.Id,
-                reaction.MessageId,
+                MessageId = Microsoft.EntityFrameworkCore.EF.Property<Guid>(reaction, "MessageId_FK"),
                 reaction.UserId,
                 reaction.Reaction,
                 reaction.CreatedAt

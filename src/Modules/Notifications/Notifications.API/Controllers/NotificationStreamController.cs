@@ -32,7 +32,7 @@ public class NotificationStreamController : ControllerBase
     /// Keeps connection open and pushes notifications as they arrive
     /// </summary>
     /// <response code="200">SSE stream established</response>
-    [HttpGet("stream")]
+    [HttpGet]
     [ProducesResponseType(200)]
     public async Task StreamNotifications(CancellationToken ct)
     {

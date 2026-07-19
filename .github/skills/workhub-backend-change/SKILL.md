@@ -26,7 +26,11 @@ Open the repo guidance before editing code:
 - [docs/API_REFERENCE.md](../../../docs/API_REFERENCE.md)
 - [docs/INFRASTRUCTURE.md](../../../docs/INFRASTRUCTURE.md)
 
+If any linked document is inaccessible, stop and notify the user before proceeding. Do not infer architectural rules from the change request alone.
+
 ## Workflow
+
+When rules conflict, apply them in this order: (1) hard architectural boundaries, (2) reliability/idempotency, (3) coding conventions.
 
 1. Identify the affected bounded context and stay inside its slice first:
    - `src/Modules/<Module>/<Module>.API`
@@ -39,9 +43,11 @@ Open the repo guidance before editing code:
    - Controllers stay thin and dispatch through `IRequestSender` or `IEventPublisher`.
    - Commands return `Result` or `Result<T>`; queries return DTOs or read models.
    - Use `Result.Failure(...)` for business-rule failures instead of exceptions.
+   - Query handlers return a DTO or read model directly (not wrapped in Result); place DTOs in the Application layer under `Queries/<QueryName>/`.
 3. Reuse existing examples before introducing a new pattern:
    - [src/Modules/Tasks/Tasks.API/Controllers/TasksController.cs](../../../src/Modules/Tasks/Tasks.API/Controllers/TasksController.cs)
    - [src/Modules/Users/Users.Application/Commands/ActivateUser/ActivateUserCommandHandler.cs](../../../src/Modules/Users/Users.Application/Commands/ActivateUser/ActivateUserCommandHandler.cs)
+   - [src/Modules/Tasks/Tasks.Application/Queries/GetTaskById/GetTaskByIdQueryHandler.cs](../../../src/Modules/Tasks/Tasks.Application/Queries/GetTaskById/GetTaskByIdQueryHandler.cs)
    - [src/BuildingBlocks/Api/ResultExtensions.cs](../../../src/BuildingBlocks/Api/ResultExtensions.cs)
    - [src/WebApi/Extensions/ModuleExtensions.cs](../../../src/WebApi/Extensions/ModuleExtensions.cs)
 4. Treat reliability concerns as first-class behavior:
@@ -55,7 +61,11 @@ Open the repo guidance before editing code:
 
 ## Validation
 
-Use the smallest relevant validation set first, then expand only if the change touches broader surfaces.
+Stop at the first failing command, report the failure output to the user, and do not proceed to subsequent build or test steps until the failure is resolved.
+
+Run only `tests/UnitTests/UnitTests.csproj` unless the change touches:
+- an API controller or route → also run `tests/IntegrationTests/IntegrationTests.csproj`
+- host wiring, outbox worker, or cross-process flows → also run `tests/EndToEndTests/EndToEndTests.csproj`
 
 ```powershell
 dotnet restore WorkHub.BE.sln
@@ -66,11 +76,7 @@ dotnet test tests/IntegrationTests/IntegrationTests.csproj --configuration Relea
 dotnet test tests/EndToEndTests/EndToEndTests.csproj --configuration Release
 ```
 
-Prefer targeted checks when possible:
-
-- Run module-specific or handler-specific tests first.
-- Run `tests/UnitTests/UnitTests.csproj` when touching architecture boundaries, validators, handlers, or shared abstractions.
-- Run integration or end-to-end tests when changing API contracts, persistence behavior, host wiring, or cross-process flows.
+Prefer targeted checks when possible: run module-specific or handler-specific tests before the full suite.
 
 ## Common Failure Modes
 

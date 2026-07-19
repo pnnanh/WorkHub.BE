@@ -18,7 +18,6 @@ internal sealed class GetVerificationStatusQueryHandler : IQueryHandler<GetVerif
         var status = await _authUserLookupService.GetVerificationStatusAsync(request.Email, cancellationToken);
 
         var response = new VerificationStatusResponse(
-            status.UserExists,
             status.IsVerified,
             status.VerificationTokenExpiresAt);
 

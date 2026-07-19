@@ -26,6 +26,8 @@ Default priorities:
 5. performance and maintainability
 6. delivery speed
 
+Minimal-diff is a scope constraint, not a quality trade-off: always satisfy priorities 1–5 within the smallest possible change surface.
+
 ## 2. Start Here
 
 Read these documents instead of duplicating them in generated content:
@@ -38,6 +40,8 @@ Read these documents instead of duplicating them in generated content:
 - [docs/AUDIT.md](docs/AUDIT.md) and [docs/SPEC.md](docs/SPEC.md) for audit findings and broader system context
 
 Use links to those docs in explanations and markdown output instead of copying their content.
+
+If any of these files cannot be located, state which file is missing and ask the user to provide the relevant section before proceeding. Do not infer or reconstruct their contents from context.
 
 All markdown documentation or generated explanations written into repository markdown files must be in English only.
 
@@ -124,10 +128,10 @@ Never invert this direction.
 - Application:
   - commands, queries, handlers, validators, DTOs, read-store contracts, application event handlers
   - orchestrates use cases only
-  - must not directly use module DbContext implementations
+  - Application handlers must not reference EF Core types (DbContext, DbSet<T>, IQueryable backed by EF) directly. All persistence access must go through repository interfaces defined in Domain or read-store contracts defined in Application.
 - Infrastructure:
   - EF Core, repository implementations, read stores, external integrations, decorators, infrastructure event handlers
-  - must not contain business-rule decisions that belong in Domain or Application
+  - Infrastructure implementations must not evaluate domain invariants, enforce aggregate consistency, or make decisions that change the observable business state of an aggregate. Those decisions belong in Domain methods or Application handlers.
 - API:
   - thin controllers and host wiring
   - dispatches via `IRequestSender` and `IEventPublisher`
@@ -176,6 +180,7 @@ Follow existing examples such as:
 - Cross-module handlers must be idempotent.
 - Prefer existing idempotency abstractions instead of custom dedup logic.
 - Worker services must inherit `BackgroundService`, propagate `CancellationToken`, and be safe to retry.
+- When modifying the payload of an existing integration or domain event type, treat the change as a breaking schema change. Either introduce a new event type/version and keep the old handler until all in-flight messages are drained, or ensure the new shape is backward-compatible (additive fields only, all new fields nullable with safe defaults).
 
 ### 7.4 Caching, GraphQL, and Performance
 
@@ -267,12 +272,7 @@ dotnet test --filter "FullyQualifiedName~Tasks"
 
 ### 9.4 Validation Before Commit
 
-Before finishing a non-trivial change:
-
-1. build the affected host project or projects
-2. run targeted tests for the touched module or feature first
-3. run `tests/UnitTests/UnitTests.csproj` when changing architecture, handlers, validation, or shared abstractions
-4. run relevant integration and end-to-end tests when changing API contracts, persistence behavior, host wiring, or cross-process flows
+See Section 13 for the full done checklist and test-trigger conditions.
 
 CI currently expects restore, build of both hosts, then Unit, Integration, and End-to-End tests.
 
@@ -315,6 +315,15 @@ A task is complete when all of these are true:
 - affected code builds, or the blocker is clearly stated
 - relevant tests were run, or the inability to run them is clearly stated
 - the summary explains what changed, why the approach fits the architecture, and what was validated
+
+Before finishing a non-trivial change, apply these test-trigger rules:
+
+1. build the affected host project or projects
+2. run targeted tests for the touched module or feature first
+3. run `tests/UnitTests/UnitTests.csproj` when changing architecture, handlers, validation, or shared abstractions
+4. run relevant integration and end-to-end tests when changing API contracts, persistence behavior, host wiring, or cross-process flows
+
+If the change requires a new EF Core migration, generate it using `dotnet ef migrations add <Name> --project <Module>.Infrastructure --startup-project src/WebApi` and include it in the diff. If the migration cannot be safely generated in the current environment, state this explicitly and provide the model change so the developer can generate it manually.
 
 ## 14. Related Customization Files
 

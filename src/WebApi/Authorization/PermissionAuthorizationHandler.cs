@@ -33,33 +33,39 @@ public sealed class PermissionAuthorizationHandler : AuthorizationHandler<Permis
         AuthorizationHandlerContext context,
         PermissionRequirement requirement)
     {
-        // Get user's role from claims
-        var roleClaim = context.User.FindFirst(ClaimTypes.Role)?.Value;
+        var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-        if (string.IsNullOrEmpty(roleClaim))
+        // Collect all role claims — a user may hold multiple roles (e.g., Member and Owner)
+        var roleClaims = context.User
+            .FindAll(ClaimTypes.Role)
+            .Select(c => c.Value)
+            .Where(r => !string.IsNullOrEmpty(r))
+            .ToList();
+
+        if (roleClaims.Count == 0)
         {
-            _logger.LogWarning("User {UserId} has no role claim", 
-                context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value);
+            _logger.LogWarning("User {UserId} has no role claims", userId);
             return Task.CompletedTask;
         }
 
-        // Check if the role has the required permission
-        if (Roles.RolePermissions.TryGetValue(roleClaim, out var permissions) &&
-            permissions.Contains(requirement.Permission))
+        // Grant access if any of the user's roles carries the required permission
+        var grantingRole = roleClaims.FirstOrDefault(role =>
+            Roles.RolePermissions.TryGetValue(role, out var perms) &&
+            perms.Contains(requirement.Permission));
+
+        if (grantingRole is not null)
         {
-            _logger.LogDebug("User {UserId} with role {Role} granted permission {Permission}",
-                context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value,
-                roleClaim,
-                requirement.Permission);
+            _logger.LogDebug(
+                "User {UserId} with role {Role} granted permission {Permission}",
+                userId, grantingRole, requirement.Permission);
 
             context.Succeed(requirement);
         }
         else
         {
-            _logger.LogWarning("User {UserId} with role {Role} denied permission {Permission}",
-                context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value,
-                roleClaim,
-                requirement.Permission);
+            _logger.LogWarning(
+                "User {UserId} with roles [{Roles}] denied permission {Permission}",
+                userId, string.Join(", ", roleClaims), requirement.Permission);
         }
 
         return Task.CompletedTask;

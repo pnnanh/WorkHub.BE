@@ -18,8 +18,14 @@ public sealed class LocalFileStorageService : IFileStorageService
     {
         _uploadPath = configuration["FileStorage:LocalPath"] ?? "uploads";
         _logger = logger;
-            _urlSigningKey = configuration["FileStorage:UrlSigningKey"] ?? "defaultkey";
-        
+        _urlSigningKey = configuration["FileStorage:UrlSigningKey"]
+            ?? throw new InvalidOperationException(
+                "FileStorage:UrlSigningKey is required. Set it via configuration or environment variable FileStorage__UrlSigningKey.");
+
+        if (_urlSigningKey.Length < 32)
+            throw new InvalidOperationException(
+                "FileStorage:UrlSigningKey must be at least 32 characters for HMAC-SHA256 security.");
+
         // Ensure upload directory exists
         if (!Directory.Exists(_uploadPath))
         {
@@ -69,7 +75,16 @@ public sealed class LocalFileStorageService : IFileStorageService
     {
         try
         {
-            var fullPath = Path.Combine(_uploadPath, storagePath);
+            var uploadRoot = Path.GetFullPath(_uploadPath);
+            var fullPath = Path.GetFullPath(Path.Combine(_uploadPath, storagePath));
+
+            // Prevent path traversal attacks
+            if (!fullPath.StartsWith(uploadRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                !fullPath.Equals(uploadRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                return Result<Stream>.Failure(
+                    Error.Validation(ErrorCodes.FileStorageFileNotFound, "Invalid file path"));
+            }
 
             if (!File.Exists(fullPath))
             {
@@ -98,7 +113,15 @@ public sealed class LocalFileStorageService : IFileStorageService
     {
         try
         {
-            var fullPath = Path.Combine(_uploadPath, storagePath);
+            var uploadRoot = Path.GetFullPath(_uploadPath);
+            var fullPath = Path.GetFullPath(Path.Combine(_uploadPath, storagePath));
+
+            // Prevent path traversal attacks
+            if (!fullPath.StartsWith(uploadRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+                !fullPath.Equals(uploadRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                return System.Threading.Tasks.Task.FromResult(Result.Success());
+            }
 
             if (File.Exists(fullPath))
             {

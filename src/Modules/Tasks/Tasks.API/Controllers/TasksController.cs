@@ -250,7 +250,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpPost("{id:guid}/reminder")]
-    [Authorize(Policy = Permissions.TaskRead)]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> SetReminder(Guid id, [FromBody] SetReminderRequest request, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -263,7 +263,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/reminder")]
-    [Authorize(Policy = Permissions.TaskRead)]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> RemoveReminder(Guid id, CancellationToken cancellationToken)
     {
         if (_currentUserService.UserId is not { } userId)
@@ -312,6 +312,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("my")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> ListMyTasks(
         [FromServices] ICurrentUserService currentUserService,
         [FromQuery] TaskStatusEnum? status,
@@ -344,6 +345,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("search")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> SearchTasks(
         [FromQuery] SearchTasksRequest request,
         CancellationToken cancellationToken)
@@ -366,6 +368,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("overdue")]
+    [Authorize(Policy = Permissions.TaskRead)]
     public async Task<IActionResult> GetOverdueTasks(
         [FromQuery] Guid organizationId,
         [FromQuery] Guid? teamId,
@@ -379,6 +382,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpGet("statistics")]
+    [Authorize(Policy = Permissions.TaskRead)]
         public async Task<IActionResult> GetTaskStatistics(
             [FromQuery] Guid organizationId,
             [FromQuery] Guid? teamId,
@@ -391,6 +395,7 @@ public sealed class TasksController : ControllerBase
         }
 
         [HttpGet("{id:guid}/history")]
+        [Authorize(Policy = Permissions.TaskRead)]
         public async Task<IActionResult> GetTaskHistory(Guid id, CancellationToken cancellationToken)
         {
             var query = new GetTaskHistoryQuery(id);
@@ -400,6 +405,7 @@ public sealed class TasksController : ControllerBase
         }
 
         [HttpPost("{id:guid}/duplicate")]
+        [Authorize(Policy = Permissions.TaskCreate)]
         public async Task<IActionResult> DuplicateTask(Guid id, CancellationToken cancellationToken)
         {
             var command = new DuplicateTaskCommand(id);
@@ -409,6 +415,7 @@ public sealed class TasksController : ControllerBase
         }
 
         [HttpPut("{id:guid}/unassign")]
+        [Authorize(Policy = Permissions.TaskAssign)]
         public async Task<IActionResult> UnassignTask(Guid id, CancellationToken cancellationToken)
         {
             var command = new UnassignTaskCommand(id);
@@ -418,6 +425,7 @@ public sealed class TasksController : ControllerBase
         }
 
         [HttpGet("{id:guid}/attachments")]
+        [Authorize(Policy = Permissions.TaskRead)]
         public async Task<IActionResult> GetTaskAttachments(Guid id, CancellationToken cancellationToken)
         {
             var query = new GetTaskAttachmentsQuery(id);
@@ -427,6 +435,7 @@ public sealed class TasksController : ControllerBase
         }
 
         [HttpPost("{id:guid}/attachments")]
+        [Authorize(Policy = Permissions.TaskUpdate)]
         public async Task<IActionResult> AddTaskAttachment(
             Guid id,
             [FromBody] AddTaskAttachmentRequest request,
@@ -439,6 +448,7 @@ public sealed class TasksController : ControllerBase
         }
 
     [HttpPost("{id:guid}/labels")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> AddLabel(Guid id, [FromBody] AddLabelRequest request, CancellationToken cancellationToken)
     {
         var command = new AddLabelCommand(id, request.Name, request.Color);
@@ -458,6 +468,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("{id:guid}/labels/{labelId:guid}")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> RemoveLabel(Guid id, Guid labelId, CancellationToken cancellationToken)
     {
         var command = new RemoveLabelCommand(id, labelId);
@@ -510,10 +521,12 @@ public sealed class TasksController : ControllerBase
     /// POST alias for bulk delete to avoid DELETE+body being stripped by intermediate proxies (AWS ALB, Nginx, etc.).
     /// </summary>
     [HttpPost("bulk/delete")]
+    [Authorize(Policy = Permissions.TaskDelete)]
     public Task<IActionResult> BulkDeletePost([FromBody] BulkDeleteTasksRequest request, CancellationToken cancellationToken)
         => BulkDelete(request, cancellationToken);
 
     [HttpPost("{taskId:guid}/blockers")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> AddBlocker(Guid taskId, [FromBody] AddTaskBlockerRequest request, CancellationToken cancellationToken)
     {
         var command = new AddTaskBlockerCommand(taskId, request.BlockerTaskId);
@@ -523,6 +536,7 @@ public sealed class TasksController : ControllerBase
     }
 
     [HttpDelete("{taskId:guid}/blockers/{blockerTaskId:guid}")]
+    [Authorize(Policy = Permissions.TaskUpdate)]
     public async Task<IActionResult> RemoveBlocker(Guid taskId, Guid blockerTaskId, CancellationToken cancellationToken)
     {
         var command = new RemoveTaskBlockerCommand(taskId, blockerTaskId);

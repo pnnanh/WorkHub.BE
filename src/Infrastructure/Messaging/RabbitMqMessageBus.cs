@@ -82,7 +82,7 @@ public sealed class RabbitMqMessageBus : IMessageBus, IAsyncDisposable
         // Delayed exchange for deferred delivery.
         await channel.ExchangeDeclareAsync(
             exchange: _options.DelayedExchange,
-            type: "x-delayed-message",
+            type: ExchangeType.Topic,
             durable: true,
             autoDelete: false,
             arguments: new Dictionary<string, object?> { ["x-delayed-type"] = ExchangeType.Topic },

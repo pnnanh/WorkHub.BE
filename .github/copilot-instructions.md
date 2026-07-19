@@ -96,7 +96,7 @@ Contains:
 Rules:
 
 * Orchestrates use cases.
-* Must not directly access `DbContext`.
+* Application handlers must not reference EF Core types (DbContext, DbSet<T>, IQueryable backed by EF) directly. All persistence access must go through repository interfaces defined in Domain or read-store contracts defined in Application.
 * Validators use FluentValidation. Call `ValidationBehavior.ValidateAsync<T>()` when not using a pipeline behavior.
 
 ---
@@ -112,7 +112,7 @@ Contains:
 
 Rules:
 
-* No business rules allowed.
+* Infrastructure implementations must not evaluate domain invariants, enforce aggregate consistency, or make decisions that change the observable business state of an aggregate. Those decisions belong in Domain methods or Application handlers.
 
 ---
 

@@ -235,6 +235,18 @@ public class User : AggregateRoot<UserId>
         return PasswordHashing.Verify(password, PasswordHash);
     }
 
+    /// <summary>
+    /// Performs a constant-time dummy password verification to prevent user enumeration via timing.
+    /// Call this when the user is not found so the response time matches a found-but-wrong-password path.
+    /// </summary>
+    public static void PerformDummyPasswordVerification(string password)
+    {
+        // A syntactically valid PBKDF2 hash so the verification loop runs to completion.
+        // The result is always false and is intentionally discarded.
+        const string dummyHash = "10000.AAAAAAAAAAAAAAAAAAAAAA==.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        PasswordHashing.Verify(password, dummyHash);
+    }
+
     private static Result<string> SetPasswordInternal(string password)
     {
         if (string.IsNullOrWhiteSpace(password))

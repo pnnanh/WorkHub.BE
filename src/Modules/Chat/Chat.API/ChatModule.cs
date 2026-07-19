@@ -40,8 +40,7 @@ public static class ChatModule
         // Search index event handlers (L-3)
         services.AddScoped<BuildingBlocks.Domain.IDomainEventHandler<Chat.Domain.Events.MessageSentDomainEvent>, MessageSentSearchIndexHandler>();
 
-        // SignalR
-        services.AddSignalR();
+        // SignalR is registered globally via AddCachingAndSignalR in WebApi startup.
 
         return services;
     }

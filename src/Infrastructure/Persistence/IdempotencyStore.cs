@@ -22,7 +22,7 @@ public sealed class IdempotencyStore : IIdempotencyStore
         CancellationToken cancellationToken = default)
     {
         var query = _dbContext.Set<ProcessedMessage>()
-            .Where(x => x.MessageId == messageId);
+            .Where(x => x.MessageId == messageId && x.Error == null);
 
         if (!string.IsNullOrEmpty(handlerType))
         {
@@ -41,7 +41,17 @@ public sealed class IdempotencyStore : IIdempotencyStore
         var processedMessage = ProcessedMessage.CreateSuccess(messageId, handlerType, metadata);
 
         _dbContext.Set<ProcessedMessage>().Add(processedMessage);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            // Another handler concurrently processed the same message — detach the conflicting entry
+            // and treat this as a silent no-op. The message was already successfully processed.
+            _dbContext.Entry(processedMessage).State = EntityState.Detached;
+        }
     }
 
     public async Task MarkAsFailedAsync(
@@ -54,5 +64,16 @@ public sealed class IdempotencyStore : IIdempotencyStore
 
         _dbContext.Set<ProcessedMessage>().Add(processedMessage);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+    {
+        // PostgreSQL error code 23505 = unique_violation; SQL Server code 2627 / 2601
+        var message = ex.InnerException?.Message ?? ex.Message;
+        return message.Contains("23505", StringComparison.Ordinal)      // PostgreSQL
+            || message.Contains("2627", StringComparison.Ordinal)       // SQL Server
+            || message.Contains("2601", StringComparison.Ordinal)       // SQL Server
+            || message.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)  // SQLite
+            || message.Contains("unique", StringComparison.OrdinalIgnoreCase);
     }
 }

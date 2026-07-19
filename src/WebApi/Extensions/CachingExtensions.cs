@@ -1,4 +1,6 @@
 using StackExchange.Redis;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.SignalR;
 using WebApi.Realtime;
 using WebApi.Hubs.Filters;
@@ -64,6 +66,11 @@ public static class CachingExtensions
                     options.MaximumReceiveMessageSize = 64 * 1024;
                     options.StreamBufferCapacity = 20;
                 })
+                .AddJsonProtocol(options =>
+                {
+                    options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+                    options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+                })
                 .AddStackExchangeRedis(redisConnection, options =>
                 {
                     options.Configuration.ChannelPrefix = RedisChannel.Literal("WorkHub");
@@ -78,6 +85,11 @@ public static class CachingExtensions
                 options.KeepAliveInterval = TimeSpan.FromSeconds(15);
                 options.MaximumReceiveMessageSize = 64 * 1024;
                 options.StreamBufferCapacity = 20;
+            })
+            .AddJsonProtocol(options =>
+            {
+                options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+                options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
             });
             logging.AddConsole().SetMinimumLevel(LogLevel.Warning);
             logging.AddDebug();
